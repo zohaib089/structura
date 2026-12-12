@@ -200,6 +200,7 @@ function showAllFindings() {
         :hotspots="graph?.hotspots ?? []"
         :quality="graph?.quality"
         :duplicates="graph?.duplicates"
+        :change-scope="report.changeScope"
       />
 
       <ReportFindingsTab
