@@ -31,7 +31,9 @@ export interface MarkScaleResult {
 }
 
 /** Pure zoom → CSS scale mapping (unit-tested). */
-export const EMBEDDED_MAX_MARK_SCALE = PHONE_MAX_MARK_SCALE
+/** Embedded panes (VS Code side bar, about 300px) may zoom out further than a phone page so the whole graph fits;
+ * labels and discs keep their on-screen size (11.5px / 20px) down to zoom ≈ 0.044. */
+export const EMBEDDED_MAX_MARK_SCALE = 24
 
 export function markScaleForZoom(zoom: number, phone: boolean, maxMarkOverride?: number): MarkScaleResult {
   const z = Math.max(zoom, 1e-6)

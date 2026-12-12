@@ -13,6 +13,8 @@ export interface RadialFitInput {
   /** Measured ring centre in flow units (defaults to 0,0). */
   center?: { x: number; y: number }
   padding: number
+  /** Screen px kept clear on every side of the fitted area (a disc radius plus a margin), so circles at the rim are not cut off. */
+  edge?: number
   maxZoom?: number
   minZoom?: number
 }
@@ -33,14 +35,17 @@ export function radialFitViewport(input: RadialFitInput): { x: number; y: number
   const bottom = Math.min(input.reserve.bottom, input.height * 0.35)
   const left = Math.min(input.reserve.left ?? 0, input.width * 0.35)
   const right = Math.min(input.reserve.right ?? 0, input.width * 0.35)
-  const availH = Math.max(input.height - top - bottom, input.height * 0.3)
-  const availW = Math.max(input.width - left - right, input.width * 0.3)
+  const edge = Math.max(input.edge ?? 0, 0)
+  const freeH = Math.max(input.height - top - bottom, input.height * 0.3)
+  const freeW = Math.max(input.width - left - right, input.width * 0.3)
+  const availH = Math.max(freeH - 2 * edge, freeH * 0.5)
+  const availW = Math.max(freeW - 2 * edge, freeW * 0.5)
   const scale = 1 + input.padding
   const zoom = Math.min(
     input.maxZoom ?? 1.15,
     Math.max(input.minZoom ?? 0.1, Math.min(availW / (2 * halfW * scale), availH / (2 * halfH * scale)))
   )
-  return { x: left + availW / 2 - cx * zoom, y: top + availH / 2 - cy * zoom, zoom }
+  return { x: left + freeW / 2 - cx * zoom, y: top + freeH / 2 - cy * zoom, zoom }
 }
 
 /** True when any fitted node box lands under the overlay rect (canvas px). */

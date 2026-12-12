@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { BaseEdge, type EdgeProps } from '@vue-flow/core'
-import { computed } from 'vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { EDGE_DASH, edgeClass, edgeStroke, edgeWidth } from '../edge-style'
 import type { EdgeVisual, OverviewEdgeModel, RadialEdgeRole } from '../overview'
 import { linearEdgePath } from '../linear'
-import { radialEdgePath } from '../radial-edge-path'
+import { trimmedRadialEdgePath } from '../radial-edge-path'
+import { DISC_RADIUS_PX, GRAPH_DISC_SCALE_KEY, NUCLEUS_RADIUS_PX } from '../edge-trim'
 
 const props = defineProps<EdgeProps<OverviewEdgeModel>>()
 const visual = computed<EdgeVisual>(() => props.data?.visual ?? 'extracted')
@@ -14,10 +15,19 @@ const fromX = computed(() => props.data?.sourceDisc?.x ?? props.sourceX)
 const fromY = computed(() => props.data?.sourceDisc?.y ?? props.sourceY)
 const toX = computed(() => props.data?.targetDisc?.x ?? props.targetX)
 const toY = computed(() => props.data?.targetDisc?.y ?? props.targetY)
+// The curve is radialEdgePath's, trimmed: lines start and end on the rim of the two circles, not at their centres (the circles are drawn
+// above the edge layer, so nothing runs across a dot). The disc size follows the zoom, so it is shared
+// by the canvas (FitFrame sets it).
+const discScale = inject<Ref<number>>(GRAPH_DISC_SCALE_KEY, ref(1))
+function radiusAt(x: number, y: number): number {
+  const c = centre.value
+  const nucleus = Math.hypot(x - c.x, y - c.y) < 1
+  return (nucleus ? NUCLEUS_RADIUS_PX : DISC_RADIUS_PX) * discScale.value
+}
 const path = computed(() =>
   props.data?.linear
     ? linearEdgePath(props.sourceX, props.sourceY, props.targetX, props.targetY, props.data.linear)
-    : radialEdgePath(fromX.value, fromY.value, toX.value, toY.value, centre.value, role.value)
+    : trimmedRadialEdgePath(fromX.value, fromY.value, toX.value, toY.value, centre.value, role.value, radiusAt(fromX.value, fromY.value), radiusAt(toX.value, toY.value))
 )
 /** Skip-column / back edges in the linear layout stay quiet until their file is selected or hovered. */
 const quiet = computed(() => props.data?.linear?.route === 'around' && !props.data?.emphasized && !props.selected)

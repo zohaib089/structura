@@ -67,7 +67,7 @@ import ErrorBanner from './components/ErrorBanner.vue'
 import FilterRail from './components/FilterRail.vue'
 import FocusBar from './components/FocusBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
-import { ArrowLeft, ChartPie, Compass, GitCompareArrows, PanelRightClose, PanelRightOpen, Waypoints } from '@lucide/vue'
+import { ArrowLeft, ChartPie, Compass, GitCompareArrows, PanelRightClose, PanelRightOpen, Waypoints, X } from '@lucide/vue'
 import GraphFloatingBar from './components/GraphFloatingBar.vue'
 import Tip from './components/Tip.vue'
 import GraphLegend from './components/GraphLegend.vue'
@@ -293,7 +293,12 @@ onBeforeUnmount(() => {
   inspectorResize?.disconnect()
 })
 /** Narrow hosts (VS Code webview below autoCollapseBelow): slimmer open panel, status line clipped cleanly. */
-const isNarrowHost = computed(() => Boolean(props.autoCollapseBelow) && viewerWidth.value > 640 && viewerWidth.value < (props.autoCollapseBelow ?? 0))
+/** Under about 480px the "what this change affects" card starts folded so it never covers the zoom pad or the graph. */
+const IMPACT_CARD_NARROW_BELOW = 480
+const impactCardNarrow = computed(() => viewerWidth.value > 0 && viewerWidth.value < IMPACT_CARD_NARROW_BELOW)
+const impactOpenChoice = ref<boolean | null>(null)
+const impactCardCollapsed = computed(() => impactCardNarrow.value && (impactOpenChoice.value === null ? true : !impactOpenChoice.value))
+const isNarrowHost = computed(() => () => Boolean(props.autoCollapseBelow) && viewerWidth.value > 640 && viewerWidth.value < (props.autoCollapseBelow ?? 0))
 const barDensity = computed<'full' | 'tight' | 'narrow' | 'xnarrow'>(() => {
   // Editor hosts squeezed below phone width (a VS Code split in a small window): icon-only controls that wrap.
   if (props.autoCollapseBelow && viewerWidth.value > 0 && viewerWidth.value < COMPACT_HOST_WIDTH) return 'xnarrow'
@@ -1478,12 +1483,40 @@ const snippet = 'layers: []\nrules: []\n'
       <p v-if="overview && graph && graph.nodes.length > 0" class="graph-hint" role="note">
         {{ messages.graphOverviewHint }}
       </p>
+      <Tip
+        v-if="showImpactBanner && overview && graph && graph.nodes.length > 0 && !(inspectorOpen && !panelCollapsed) && impactCardCollapsed"
+        class="impact-toggle-tip"
+        :text="impactLine || messages.impactAskTooltip"
+        placement="above"
+      >
+        <button
+          type="button"
+          class="impact-toggle"
+          data-testid="impact-toggle"
+          aria-expanded="false"
+          :aria-label="impactLine || messages.impactAskTooltip"
+          @click="impactOpenChoice = true"
+        >
+          <Waypoints :size="18" aria-hidden="true" />
+        </button>
+      </Tip>
       <aside
-        v-if="showImpactBanner && overview && graph && graph.nodes.length > 0 && !(inspectorOpen && !panelCollapsed)"
+        v-else-if="showImpactBanner && overview && graph && graph.nodes.length > 0 && !(inspectorOpen && !panelCollapsed)"
         class="impact-banner"
+        :class="{ 'is-narrow': impactCardNarrow }"
         data-testid="impact-alert"
         :aria-label="impactLine || messages.impactAskLabel"
       >
+        <button
+          v-if="impactCardNarrow"
+          type="button"
+          class="impact-collapse"
+          data-testid="impact-collapse"
+          aria-expanded="true"
+          :aria-label="messages.close"
+          :title="messages.close"
+          @click="impactOpenChoice = false"
+        ><X :size="14" aria-hidden="true" /></button>
         <p class="impact-banner-line">
           <Waypoints :size="16" aria-hidden="true" />
           <span>{{ impactLine || messages.impactAskTooltip }}</span>
@@ -2149,6 +2182,49 @@ const snippet = 'layers: []\nrules: []\n'
 @media (max-width: 640px) {
   .impact-banner { max-inline-size: calc(100% - var(--space-6, 24px)); }
 }
+/* Narrow panes: the card keeps clear of the zoom pad on the right (about 3.5rem) and can be folded to one button. */
+.impact-banner.is-narrow {
+  max-inline-size: calc(100% - var(--space-3, 12px) - 4.25rem);
+  padding-inline-end: calc(var(--space-3, 12px) + 1.5rem);
+}
+.impact-collapse {
+  position: absolute;
+  inset-block-start: var(--space-1, 4px);
+  inset-inline-end: var(--space-1, 4px);
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm, 6px);
+  background: transparent;
+  color: var(--color-text-secondary, #c9c1b2);
+  cursor: pointer;
+}
+.impact-collapse:hover { color: var(--color-brand-amber-ui, #d4a017); }
+.impact-collapse:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.impact-toggle-tip {
+  position: absolute;
+  z-index: var(--z-graph-controls, 6);
+  inset-inline-start: var(--space-3, 12px);
+  inset-block-end: calc(var(--space-3, 12px) + var(--viewer-statusbar-height, 0px) + 2.75rem + var(--space-2, 8px));
+}
+.impact-toggle {
+  display: grid;
+  place-items: center;
+  inline-size: var(--viewer-hit-target, 2.75rem);
+  block-size: var(--viewer-hit-target, 2.75rem);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 55%, var(--color-border, #3a4a5c));
+  border-radius: var(--r-md, 8px);
+  background: color-mix(in srgb, var(--color-brand-navy, #102a43) 32%, var(--color-surface-raised, #0d1a2d) 68%);
+  color: var(--color-brand-amber-ui, #d4a017);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand-navy, #102a43) 30%, transparent);
+  cursor: pointer;
+}
+.impact-toggle:hover { border-color: var(--color-brand-amber-ui, #d4a017); }
+.impact-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .topbar {
   grid-column: 1 / -1;
   display: flex;

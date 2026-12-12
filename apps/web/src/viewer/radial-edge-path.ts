@@ -120,3 +120,109 @@ export function radialEdgePath(
     labelY: label.y
   }
 }
+
+type Pt = { x: number; y: number }
+
+function parseEdgePath(path: string): Pt[] | null {
+  const nums = path.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)?.map(Number)
+  if (!nums || nums.some((n) => !Number.isFinite(n))) return null
+  const pts: Pt[] = []
+  for (let i = 0; i + 1 < nums.length; i += 2) pts.push({ x: nums[i], y: nums[i + 1] })
+  if (path.includes('C') && pts.length === 4) return pts
+  if (path.includes('Q') && pts.length === 3) {
+    const [p0, q, p2] = pts
+    return [p0, { x: p0.x + (2 / 3) * (q.x - p0.x), y: p0.y + (2 / 3) * (q.y - p0.y) }, { x: p2.x + (2 / 3) * (q.x - p2.x), y: p2.y + (2 / 3) * (q.y - p2.y) }, p2]
+  }
+  if (path.includes('L') && pts.length === 2) {
+    const [a, b] = pts
+    return [a, { x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3 }, { x: a.x + ((b.x - a.x) * 2) / 3, y: a.y + ((b.y - a.y) * 2) / 3 }, b]
+  }
+  return null
+}
+
+function bezierAt(p: Pt[], t: number): Pt {
+  const u = 1 - t
+  const a = u * u * u
+  const b = 3 * u * u * t
+  const c = 3 * u * t * t
+  const d = t * t * t
+  return { x: a * p[0].x + b * p[1].x + c * p[2].x + d * p[3].x, y: a * p[0].y + b * p[1].y + c * p[2].y + d * p[3].y }
+}
+
+function lerp(a: Pt, b: Pt, t: number): Pt {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+/** The part of a cubic between parameters t0 and t1 (de Casteljau). */
+function subCubic(p: Pt[], t0: number, t1: number): Pt[] {
+  const split = (q: Pt[], t: number): [Pt[], Pt[]] => {
+    const ab = lerp(q[0], q[1], t)
+    const bc = lerp(q[1], q[2], t)
+    const cd = lerp(q[2], q[3], t)
+    const abc = lerp(ab, bc, t)
+    const bcd = lerp(bc, cd, t)
+    const m = lerp(abc, bcd, t)
+    return [[q[0], ab, abc, m], [m, bcd, cd, q[3]]]
+  }
+  const [head] = split(p, t1)
+  if (t0 <= 0) return head
+  const [, tail] = split(head, t0 / t1)
+  return tail
+}
+
+/** Parameter at which the curve first leaves a circle of radius r around its start (or end when fromEnd). */
+function leaveParam(p: Pt[], r: number, fromEnd: boolean): number {
+  const anchor = fromEnd ? p[3] : p[0]
+  const steps = 96
+  let prev = fromEnd ? 1 : 0
+  for (let i = 1; i <= steps; i += 1) {
+    const t = fromEnd ? 1 - i / steps : i / steps
+    const q = bezierAt(p, t)
+    if (Math.hypot(q.x - anchor.x, q.y - anchor.y) >= r) {
+      let lo = prev
+      let hi = t
+      for (let k = 0; k < 24; k += 1) {
+        const mid = (lo + hi) / 2
+        const m = bezierAt(p, mid)
+        if (Math.hypot(m.x - anchor.x, m.y - anchor.y) >= r) hi = mid
+        else lo = mid
+      }
+      return hi
+    }
+    prev = t
+  }
+  return fromEnd ? 0 : 1
+}
+
+const f2 = (n: number) => Number(n.toFixed(2))
+
+/**
+ * Same curve as radialEdgePath, but shortened so it starts and ends on the rim of the two circles
+ * (rSource and rTarget are the circle radii including the border, in flow units) instead of at their
+ * centres. Lines then never run inside a dot, and an end marker lands on the rim. Falls back to the
+ * untrimmed path when the circles touch or overlap.
+ */
+export function trimmedRadialEdgePath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  centre: { x: number; y: number },
+  role: RadialEdgeRole,
+  rSource: number,
+  rTarget: number
+): { path: string; labelX: number; labelY: number } {
+  const full = radialEdgePath(sourceX, sourceY, targetX, targetY, centre, role)
+  const pts = parseEdgePath(full.path)
+  if (!pts || (rSource <= 0 && rTarget <= 0)) return full
+  if (Math.hypot(targetX - sourceX, targetY - sourceY) <= rSource + rTarget + 1) return full
+  const t0 = rSource > 0 ? leaveParam(pts, rSource, false) : 0
+  const t1 = rTarget > 0 ? leaveParam(pts, rTarget, true) : 1
+  if (!(t1 - t0 > 0.02)) return full
+  const q = subCubic(pts, t0, t1)
+  const isLine = full.path.includes('L')
+  const path = isLine
+    ? `M${f2(q[0].x)},${f2(q[0].y)} L${f2(q[3].x)},${f2(q[3].y)}`
+    : `M${f2(q[0].x)},${f2(q[0].y)} C${f2(q[1].x)},${f2(q[1].y)} ${f2(q[2].x)},${f2(q[2].y)} ${f2(q[3].x)},${f2(q[3].y)}`
+  return { path, labelX: full.labelX, labelY: full.labelY }
+}

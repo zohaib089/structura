@@ -423,7 +423,7 @@ function onSpace(event: KeyboardEvent) {
   width: 62% !important;
   height: 62% !important;
 }
-.is-unresolved .kind-mark--disc { border-style: dotted; border-color: var(--gray-7); color: var(--gray-8); background: transparent; }
+.is-unresolved .kind-mark--disc { border-style: dotted; border-color: var(--gray-7); color: var(--gray-8); background: var(--color-canvas); }
 .overview-node:has(.kind-mark--disc) .label {
   font-family: var(--font-family-mono, ui-monospace, monospace);
   font-size: calc(var(--font-size-xs) * var(--graph-mark-scale, 1));
@@ -449,9 +449,21 @@ function onSpace(event: KeyboardEvent) {
 
 /* Labels sit outside the disc box so the disc stays on its ring point; west-half labels read inward. */
 .overview-node:has(.kind-mark--disc) { position: relative; inline-size: max-content; padding-inline: 0; }
+/* The disc grows from the node's top-left corner as FitFrame raises --graph-disc-scale, but the layout (edges,
+   ring guides, label gaps) puts the disc centre 12px in from that corner at every size. Pull the whole node back
+   by the growth so the centre stays on the ring and the edges meet the circle rather than its corner. */
+.overview-node:has(.kind-mark--disc) {
+  /* Gap between the circle and its label: 12px (8px above/below) at full size, and never less than about
+     6px (4px) on screen once the graph is zoomed out and the circles are scaled up. */
+  --aside-gap: max(var(--space-3), calc(3px * var(--graph-mark-scale, 1)));
+  --nucleus-clear: calc(0.625rem * var(--graph-disc-scale, 1));
+  --aside-gap-v: max(var(--space-2), calc(2px * var(--graph-mark-scale, 1)));
+  /* Vertically the node box is at least the touch target tall (disc centred in it), so measure from that box. */
+  translate: calc(-12px * (var(--graph-disc-scale, 1) - 1)) calc(12px - max(12px * var(--graph-disc-scale, 1), var(--viewer-hit-target, 2.75rem) / 2));
+}
 .overview-node:has(.kind-mark--disc) > .aside {
   position: absolute;
-  inset-inline-start: calc(100% + var(--space-3));
+  inset-inline-start: calc(100% + var(--aside-gap));
   inset-block-start: 50%;
   transform: translateY(-50%);
   display: inline-flex;
@@ -467,17 +479,17 @@ function onSpace(event: KeyboardEvent) {
 }
 .overview-node:has(.kind-mark--disc) > .aside--start {
   inset-inline-start: auto;
-  inset-inline-end: calc(100% + var(--space-3));
+  inset-inline-end: calc(100% + var(--aside-gap));
   flex-direction: row-reverse;
 }
 /* DOM collision post-pass may flip side after paint. */
 .overview-node[data-label-flip='start']:has(.kind-mark--disc) > .aside {
   inset-inline-start: auto;
-  inset-inline-end: calc(100% + var(--space-3));
+  inset-inline-end: calc(100% + var(--aside-gap));
   flex-direction: row-reverse;
 }
 .overview-node[data-label-flip='end']:has(.kind-mark--disc) > .aside {
-  inset-inline-start: calc(100% + var(--space-3));
+  inset-inline-start: calc(100% + var(--aside-gap));
   inset-inline-end: auto;
   inset-block-start: 50%;
   transform: translateY(-50%);
@@ -488,7 +500,7 @@ function onSpace(event: KeyboardEvent) {
   inset-inline-start: 50%;
   inset-inline-end: auto;
   inset-block-start: auto;
-  inset-block-end: calc(100% + var(--space-2));
+  inset-block-end: calc(100% + var(--aside-gap-v));
   transform: translate(calc(-50% + var(--label-nudge-x, 0px)), 0);
   flex-direction: column;
   align-items: center;
@@ -498,7 +510,7 @@ function onSpace(event: KeyboardEvent) {
 .overview-node[data-label-flip='below']:has(.kind-mark--disc) > .aside {
   inset-inline-start: 50%;
   inset-inline-end: auto;
-  inset-block-start: calc(100% + var(--space-2));
+  inset-block-start: calc(100% + var(--aside-gap-v));
   inset-block-end: auto;
   transform: translate(calc(-50% + var(--label-nudge-x, 0px)), 0);
   flex-direction: column;
@@ -512,6 +524,8 @@ function onSpace(event: KeyboardEvent) {
 }
 /* Extra clearance under the ENTRY POINT stack on phone so ring discs stay clear. */
 @media (max-width: 480px) {
+  /* Phones keep the entry stack where it was: ring-1 discs sit right below it. */
+  .overview-node:has(.kind-mark--disc) { --nucleus-clear: 0px; }
   .overview-node:has(.kind-mark--disc) > .aside--nucleus {
     inset-block-start: calc(100% + var(--space-3));
   }
@@ -521,7 +535,8 @@ function onSpace(event: KeyboardEvent) {
 .overview-node:has(.kind-mark--disc) > .aside--nucleus {
   inset-inline-start: 50%;
   inset-inline-end: auto;
-  inset-block-start: calc(100% + var(--space-1));
+  /* The centre disc is taller than its box (0.625rem each way, see margin above), so clear that too. */
+  inset-block-start: calc(100% + var(--nucleus-clear) + var(--space-1));
   transform: translateX(-50%);
   flex-direction: column;
   align-items: center;
@@ -552,7 +567,8 @@ function onSpace(event: KeyboardEvent) {
   cursor: pointer;
   font-family: inherit;
   text-align: inherit;
-  max-inline-size: 11rem;
+  /* Scales with the type (mark scale), or a zoomed-out graph clips it to a sliver that spills onto the circle. */
+  max-inline-size: calc(11rem * var(--graph-mark-scale, 1));
   white-space: nowrap;
   line-height: 1.25;
 }

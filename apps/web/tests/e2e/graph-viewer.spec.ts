@@ -509,3 +509,45 @@ test('guided tour: start, step with keys and buttons, and exit', async ({ page }
   await expect(start).toBeFocused()
   expect(errors).toEqual([])
 })
+
+test('edges and ring guides paint under the circles; edges stop at the circle rim', async ({ page }) => {
+  await page.goto(pathToFileURL(builtHtml).href)
+  await page.locator('[data-testid="file-input"]').setInputFiles(resolve(root, 'fixtures/sample-graph.json'))
+  const canvas = page.locator('[data-testid="graph-canvas"]')
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
+  await page.waitForTimeout(800)
+  const r = await page.evaluate(() => {
+    const z = (el: Element | null) => (el ? Number.parseInt(getComputedStyle(el).zIndex, 10) || 0 : 0)
+    const nodes = [...document.querySelectorAll<HTMLElement>('.vue-flow__node-overview')]
+    const guides = document.querySelector('.vue-flow__node[data-id="__radial-guides__"]')
+    const edgeLayer = document.querySelector('.vue-flow__edges')
+    const order = edgeLayer && nodes[0] ? edgeLayer.compareDocumentPosition(nodes[0]) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+    // Topmost element at each disc centre is the disc, never an edge or a ring guide.
+    const covered = nodes.every((node) => {
+      const disc = node.querySelector('.kind-mark')?.getBoundingClientRect()
+      if (!disc || disc.width === 0) return true
+      const top = document.elementFromPoint(disc.left + disc.width / 2, disc.top + disc.height / 2)
+      return Boolean(top && node.contains(top))
+    })
+    // Every edge ends on a circle rim: within a few px of a disc edge, not at its centre.
+    const discs = nodes.map((node) => {
+      const b = node.querySelector('.kind-mark')!.getBoundingClientRect()
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2, r: b.width / 2 }
+    })
+    const inside = [...document.querySelectorAll<SVGPathElement>('.vue-flow__edge-path')].filter((path) => {
+      const m = path.getScreenCTM()
+      if (!m || path.getTotalLength() === 0) return false
+      const ends = [path.getPointAtLength(0), path.getPointAtLength(path.getTotalLength())]
+      return ends.some((p) => {
+        const sx = p.x * m.a + p.y * m.c + m.e
+        const sy = p.x * m.b + p.y * m.d + m.f
+        return discs.some((d) => Math.hypot(sx - d.x, sy - d.y) < d.r * 0.6)
+      })
+    }).length
+    return { edgesBeforeNodes: Boolean(order), guides: z(guides), nodeMin: Math.min(...nodes.map((n) => z(n))), covered, inside }
+  })
+  expect(r.edgesBeforeNodes).toBe(true)
+  expect(r.nodeMin).toBeGreaterThan(r.guides)
+  expect(r.covered).toBe(true)
+  expect(r.inside).toBe(0)
+})
