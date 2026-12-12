@@ -26,6 +26,7 @@ test('detects languages by extension', () => {
   assert.equal(detectLanguage('Rakefile').id, 'ruby')
   assert.equal(detectLanguage('src/main/scala/App.scala').id, 'scala')
   assert.equal(detectLanguage('scripts/run.sc').id, 'scala')
+  assert.equal(detectLanguage('lua/app.lua').id, 'lua')
   assert.deepEqual(detectLanguage('package.json'), { id: 'json', category: 'data' })
   assert.equal(detectLanguage('README.md').category, 'doc')
 })
