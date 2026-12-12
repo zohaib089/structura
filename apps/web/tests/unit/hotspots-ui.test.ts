@@ -211,7 +211,7 @@ describe('Show hotspots toggle and legend', () => {
     )
     const app = read('src/viewer/ViewerApp.vue')
     expect(app).toContain("if (space >= 1120) return 'full'")
-    expect(app).toMatch(/@media \(max-width: 640px\)[\s\S]*translateX\(-50%\)/)
+    expect(app).toMatch(/@media \(max-width: 640px\)[\s\S]*translateX\(calc\(-50% \* var\(--viewer-dir, 1\)\)\)/)
     expect(read('src/viewer/components/GraphFloatingBar.vue')).toMatch(
       /\.floating-bar\.density-full[\s\S]*flex-wrap: nowrap/
     )

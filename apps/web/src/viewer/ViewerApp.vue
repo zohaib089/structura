@@ -1819,7 +1819,7 @@ const snippet = 'layers: []\nrules: []\n'
   inset-inline-start: 0;
   inline-size: min(var(--viewer-rail-width), 88vw);
   border-inline-end: 1px solid var(--color-border);
-  transform: translateX(-110%);
+  transform: translateX(calc(-110% * var(--viewer-dir, 1)));
 }
 .viewer.viewer-radial {
   --viewer-panel-w: min(var(--viewer-inspector-width), 92vw);
@@ -1848,7 +1848,7 @@ const snippet = 'layers: []\nrules: []\n'
   inset-inline-end: 0;
   inline-size: var(--viewer-panel-w);
   border-inline-start: 1px solid var(--color-border);
-  transform: translateX(110%);
+  transform: translateX(calc(110% * var(--viewer-dir, 1)));
 }
 .viewer.viewer-radial .rail.is-open,
 .viewer.viewer-radial .inspector.is-open {
@@ -2156,7 +2156,7 @@ button:disabled { opacity: var(--alpha-40); }
   .hotspot-legend-wrap {
     /* Compact pill, centred just under the floating toolbar — not a card over the top-left nodes. */
     inset-inline-start: 50%;
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% * var(--viewer-dir, 1)));
     inset-block-start: calc(var(--space-3) + var(--space-1) + var(--viewer-hit-target, 2.75rem) + var(--space-1) + 2px + var(--space-2));
     max-inline-size: calc(100% - var(--space-4));
   }
@@ -2168,6 +2168,8 @@ button:disabled { opacity: var(--alpha-40); }
   }
 }
 .viewer { font-feature-settings: var(--font-feature-ui); }
+/* Drawers slide off the side they are pinned to; in right-to-left that side is mirrored. */
+.viewer:dir(rtl) { --viewer-dir: -1; }
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled) { transform: none; }
 }
@@ -2182,13 +2184,13 @@ button:disabled { opacity: var(--alpha-40); }
     z-index: var(--z-viewer-drawer);
     inset-block: var(--viewer-topbar-height) var(--viewer-statusbar-height);
     inline-size: min(var(--viewer-rail-width), 88vw);
-    transform: translateX(-110%);
+    transform: translateX(calc(-110% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial:not(.viewer-embedded) .inspector {
     inset-inline-start: auto;
     inset-inline-end: 0;
     inline-size: min(var(--viewer-inspector-width), 88vw);
-    transform: translateX(110%);
+    transform: translateX(calc(110% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial:not(.viewer-embedded) .inspector.is-collapsed { inline-size: 3rem; }
   .viewer.viewer-radial:not(.viewer-embedded) .rail.is-open,
@@ -2231,7 +2233,7 @@ button:disabled { opacity: var(--alpha-40); }
     block-size: 4px;
     border-radius: 999px;
     background: var(--color-border-strong, var(--color-border));
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial .inspector.is-collapsed { block-size: auto; overflow: hidden; padding: calc(var(--space-2) + 8px) var(--space-3) var(--space-2); }
   .inspector-rail { flex-direction: row; justify-content: flex-start; }
