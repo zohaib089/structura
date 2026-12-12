@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { RADIAL_RING_GAP } from '../overview'
 import { radialFitViewport, type FitBox } from '../radial-fit'
 import { motionMs } from '../motion'
+import { pickKeyLabels } from '../label-priority'
 import { EMBEDDED_MAX_MARK_SCALE, LABEL_PX, BASE_LABEL_PX, isPhoneCanvas, markScaleForZoom } from '../graph-mark-scale'
 
 const props = defineProps<{
@@ -637,18 +638,37 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
   // goes when a group or a visible list replaces it).
   const listed = canvas.closest('.graph-canvas, [data-testid="graph-canvas"]')?.querySelector('[data-testid="graph-file-list"]')
   const crowdedRing1 = ring1Count > 24 && (!isPhoneCanvas(canvas.clientWidth) || Boolean(listed))
+  // Narrow panes (phone, VS Code side bar): the selected file, findings, high hotspots and the best-connected
+  // few keep their names at rest (never hidden, never shrunk below the 11.5px label size).
+  const keyIds = new Set<string>()
   const isMust = (n: HTMLElement) =>
     n.classList.contains('is-selected') ||
     n.dataset.nbhGroup === 'true' ||
+    keyIds.has(n.dataset.nodeId ?? '') ||
     (Number(n.dataset.depth ?? NaN) === 1 && !(fileView && narrow) && !crowdedRing1)
   const score = (n: HTMLElement) => {
     if (n.classList.contains('is-selected')) return -1
     if (n.dataset.nbhGroup === 'true') return 0
+    if (keyIds.has(n.dataset.nodeId ?? '')) return 0.5
     if (Number(n.dataset.depth ?? NaN) === 1) return 1
     if (n.dataset.hasFindings === 'true') return 2
     return 3 + Number(n.dataset.depth ?? 9)
   }
   const ordered = nodes.filter((n) => !n.classList.contains('is-nucleus')).sort((a, b) => score(a) - score(b))
+  if (narrow) {
+    for (const id of pickKeyLabels(
+      ordered.map((n) => ({
+        id: n.dataset.nodeId ?? '',
+        kind: n.dataset.nodeKind ?? '',
+        selected: n.classList.contains('is-selected'),
+        nucleus: false,
+        hasFindings: n.dataset.hasFindings === 'true',
+        highHotspot: n.dataset.hotspotBand === 'high',
+        links: Number(n.dataset.links ?? 0) || 0
+      }))
+    )) keyIds.add(id)
+    ordered.sort((a, b) => score(a) - score(b))
+  }
 
   // Narrow panes get a third, tighter label: a short name with an ellipsis and no side captions
   // ("COMPONENTS · Show files", "N inside"); the full name stays on hover / focus and in the drawer.
@@ -710,8 +730,9 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
         ? [0, -8, 8, -16, 16, -26, 26, -38, 38, -50, 50, -64, 64, -80, 80, -96, 96]
         : [0, -8, 8, -16, 16, -26, 26, -38, 38]
     let best: Choice | null = null
+    // Key names never take the mini level: it shrinks the type below 11.5px.
     const levels: [boolean, boolean, boolean][] = narrow
-      ? [[false, false, false], [true, false, false], [true, true, false], [true, true, true]]
+      ? [[false, false, false], [true, false, false], [true, true, false], ...(keyIds.has(n.dataset.nodeId ?? '') ? [] : [[true, true, true] as [boolean, boolean, boolean]])]
       : [[false, false, false], [true, false, false]]
     search: for (const [compact, tight, mini] of levels) {
       for (const place of places) {

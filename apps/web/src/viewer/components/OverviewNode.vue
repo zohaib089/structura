@@ -52,6 +52,7 @@ const props = defineProps<{
   /** When on, tints and sizes this file by its hotspot score. */
   showHotspots?: boolean
   hotspotScore?: number | null
+  links?: number
   hotspotBandLabels?: { low: string; medium: string; high: string }
 }>()
 
@@ -181,6 +182,7 @@ function onSpace(event: KeyboardEvent) {
     :data-depth="depth ?? 0"
     :data-nbh-group="expandCaption ? 'true' : undefined"
     :data-has-findings="topSeverity ? 'true' : undefined"
+    :data-links="links || undefined"
     :data-cluster-size="cluster ? clusterSize : undefined"
     :data-expanded="cluster ? (expanded ? 'true' : 'false') : undefined"
     :data-testid="more ? 'expand-more' : undefined"
