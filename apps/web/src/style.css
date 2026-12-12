@@ -135,3 +135,10 @@ html[dir='rtl'] .expander:not(.spacer) {
 html[dir='rtl'] .cta-arrow {
   transform: scaleX(-1);
 }
+
+/* Back / forward chevrons that point along the reading direction: mirror them for RTL. */
+html[dir='rtl'] .report-header__back svg,
+html[dir='rtl'] .head-back svg,
+html[dir='rtl'] .projects-home__chevron svg {
+  transform: scaleX(-1);
+}
