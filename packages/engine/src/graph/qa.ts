@@ -70,7 +70,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   typescript: 'TypeScript',
   python: 'Python',
   vue: 'Vue',
-  rust: 'Rust'
+  rust: 'Rust',
+  csharp: 'C#'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'
