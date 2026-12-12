@@ -1,3 +1,4 @@
+import { analyseGitInsight } from './analysers/git-insight.js'
 import { analyseHistory } from './analysers/history.js'
 import { analyseSecurity } from './analysers/security.js'
 import { analyseViolations } from './analysers/violations.js'
@@ -23,6 +24,14 @@ export async function runScanAnalysis(options: ScanAnalysisOptions): Promise<Sca
     rootDir: options.rootDir,
     hasGit: options.hasGit,
     limits,
+    runCommand: options.runCommand
+  })
+
+  const gitInsight = await analyseGitInsight({
+    rootDir: options.rootDir,
+    hasGit: options.hasGit,
+    limits,
+    now,
     runCommand: options.runCommand
   })
 
@@ -55,6 +64,7 @@ export async function runScanAnalysis(options: ScanAnalysisOptions): Promise<Sca
     generatedAt: now().toISOString(),
     analysers: {
       history: historyResult.status,
+      'git-insight': gitInsight.status,
       eslint: violations.eslint,
       ruff: violations.ruff,
       semgrep: security.semgrep,
@@ -64,6 +74,7 @@ export async function runScanAnalysis(options: ScanAnalysisOptions): Promise<Sca
       'graph-heuristics': { status: 'ran', durationMs: graphDuration }
     },
     history: historyResult.history,
+    gitInsight: gitInsight.gitInsight,
     findings,
     improvements: buildImprovements(findings)
   }

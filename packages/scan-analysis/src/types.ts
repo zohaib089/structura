@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto'
 
 export {
   REPORT_SCHEMA_VERSION,
+  type ReportSchemaVersion,
+  type GitInsightOwner,
+  type GitInsightScope,
+  type GitInsightUnavailableReason,
+  type GitInsightPayload,
   type AnalyserRunStatus,
   type FindingSection,
   type Severity,
@@ -21,6 +26,10 @@ export interface ScanAnalysisLimits {
   toolTimeoutMs: number
   maxToolOutputBytes: number
   historyDepth: number
+  /** Window for git-insight churn, owners and bus factor. */
+  gitInsightWindowDays: number
+  /** Cap on commits read for git-insight, for speed on huge histories. */
+  gitInsightMaxCommits: number
   allowNetwork: boolean
 }
 
@@ -28,6 +37,8 @@ export const DEFAULT_SCAN_ANALYSIS_LIMITS: ScanAnalysisLimits = {
   toolTimeoutMs: 120_000,
   maxToolOutputBytes: 2 * 1024 * 1024,
   historyDepth: 200,
+  gitInsightWindowDays: 365,
+  gitInsightMaxCommits: 5000,
   allowNetwork: false
 }
 

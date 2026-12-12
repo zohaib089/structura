@@ -29,6 +29,9 @@ import { KOTLIN_ADAPTER_ID, KOTLIN_ADAPTER_VERSION, createKotlinAdapter } from '
 import { readKotlinPackage, readKotlinTopLevelNames } from '../adapters/kotlin/extract.js'
 import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../adapters/rust/adapter.js'
 import { RustResolver } from '../adapters/rust/resolver.js'
+import { CSHARP_ADAPTER_ID, CSHARP_ADAPTER_VERSION, createCSharpAdapter } from '../adapters/csharp/adapter.js'
+import { readCSharpNamespaces } from '../adapters/csharp/extract.js'
+import { CSharpResolver, parseCsprojProjectReferences } from '../adapters/csharp/resolver.js'
 import { GraphBuilder } from '../graph/builder.js'
 import { GraphVersionUnsupported } from '../graph/errors.js'
 import { serializeGraph } from '../graph/canonical.js'
@@ -697,6 +700,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const goAdapter = createGoAdapter()
   const javaAdapter = createJavaAdapter()
   const rustAdapter = createRustAdapter()
+  const csharpAdapter = createCSharpAdapter()
   const kotlinAdapter = createKotlinAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
@@ -704,6 +708,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'java') return { adapter: javaAdapter, id: JAVA_ADAPTER_ID, version: JAVA_ADAPTER_VERSION }
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
+    if (language === 'csharp') return { adapter: csharpAdapter, id: CSHARP_ADAPTER_ID, version: CSHARP_ADAPTER_VERSION }
     return { adapter: tsAdapter, id: TS_JS_ADAPTER_ID, version: TS_JS_ADAPTER_VERSION }
   }
   const cache = new ContentCache(cacheDirectory ?? defaultCacheDir(rootAbs), cacheDirectory !== undefined)
@@ -735,6 +740,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('go')) await goAdapter.load()
       if (analyseLanguages.has('java')) await javaAdapter.load()
       if (analyseLanguages.has('rust')) await rustAdapter.load()
+      if (analyseLanguages.has('csharp')) await csharpAdapter.load()
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
     }
     for (const file of walk.files) {
@@ -886,6 +892,19 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ignoredPaths: walk.ignoredPaths,
     cargoDirs
   })
+  const csharpNamespaces = new Map<string, string[]>()
+  for (const source of sources) {
+    if (source.language !== 'csharp') continue
+    csharpNamespaces.set(source.path, readCSharpNamespaces(source.content))
+  }
+  const csharpProjects = new Map<string, string[]>()
+  for (const file of walk.files) {
+    if (!file.path.endsWith('.csproj')) continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    csharpProjects.set(file.path, parseCsprojProjectReferences(decodeSource(read.content).text))
+  }
+  const csharpResolver = CSharpResolver.create({ namespaces: csharpNamespaces, projects: csharpProjects })
 
   const resolveReference = (reference: ExtractedReference, file: WalkFile, literal: string | null): ResolveOutcome => {
     if (literal === null) return { kind: 'unresolved', reason: 'non-literal-specifier' }
@@ -919,7 +938,9 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
           ? javaResolver.resolveAll(literal, file.path)
           : file.language === 'rust'
             ? rustResolver.resolveAll(literal, file.path)
-            : [resolveReference(reference, file, literal)]
+            : file.language === 'csharp'
+              ? csharpResolver.resolveAll(literal, file.path)
+              : [resolveReference(reference, file, literal)]
       for (const outcome of outcomes) {
       const edgeSpecifier = literal === null ? NON_LITERAL_SPECIFIER : literal
       const target = rememberTarget(builder, outcome, file.path, edgeSpecifier)

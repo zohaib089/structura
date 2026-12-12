@@ -1,4 +1,6 @@
-export const REPORT_SCHEMA_VERSION = '1.0.0' as const
+/** 1.1.0 adds the optional gitInsight section; 1.0.0 reports remain valid. */
+export const REPORT_SCHEMA_VERSION = '1.1.0' as const
+export type ReportSchemaVersion = '1.0.0' | typeof REPORT_SCHEMA_VERSION
 
 export type AnalyserRunStatus = 'ran' | 'skipped' | 'failed' | 'timeout'
 export type FindingSection =
@@ -71,11 +73,50 @@ export interface HistoryPayload {
   hotspots: HistoryHotspot[]
 }
 
+export interface GitInsightOwner {
+  /** Short hash of the normalised author email. Raw emails are never stored. */
+  id: string
+  name: string
+  commits: number
+  lines: number
+  commitShare: number
+  lineShare: number
+}
+
+export interface GitInsightScope {
+  path: string
+  commits: number
+  linesChanged: number
+  owners: GitInsightOwner[]
+  /** Folders only: minimum authors covering more than 50% of commits touching the folder. */
+  busFactor?: number
+}
+
+export type GitInsightUnavailableReason =
+  | 'not-a-git-repo'
+  | 'shallow-clone'
+  | 'git-unavailable'
+  | 'failed'
+
+export interface GitInsightPayload {
+  available: boolean
+  reason?: GitInsightUnavailableReason
+  windowDays: number
+  commitsAnalysed: number
+  /** True when the commit cap was reached, so older commits in the window were ignored. */
+  truncated: boolean
+  /** Overall bus factor; null when unavailable or no commits in the window. */
+  busFactor: number | null
+  files: GitInsightScope[]
+  folders: GitInsightScope[]
+}
+
 export interface ScanReport {
-  schemaVersion: typeof REPORT_SCHEMA_VERSION
+  schemaVersion: ReportSchemaVersion
   generatedAt: string
   analysers: Record<string, AnalyserStatus>
   history: HistoryPayload | null
+  gitInsight?: GitInsightPayload
   findings: ScanFinding[]
   improvements: ScanImprovement[]
 }

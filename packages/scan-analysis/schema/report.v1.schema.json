@@ -7,7 +7,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0.0"
+      "enum": ["1.0.0", "1.1.0"]
     },
     "generatedAt": {
       "type": "string",
@@ -29,6 +29,7 @@
         { "type": "null" }
       ]
     },
+    "gitInsight": { "$ref": "#/$defs/gitInsightPayload" },
     "findings": {
       "type": "array",
       "items": { "$ref": "#/$defs/finding" }
@@ -104,6 +105,46 @@
         }
       },
       "required": ["id", "message", "relatedFindingIds"],
+      "additionalProperties": false
+    },
+    "gitInsightOwner": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "commits": { "type": "integer", "minimum": 0 },
+        "lines": { "type": "integer", "minimum": 0 },
+        "commitShare": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lineShare": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["id", "name", "commits", "lines", "commitShare", "lineShare"],
+      "additionalProperties": false
+    },
+    "gitInsightScope": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "commits": { "type": "integer", "minimum": 0 },
+        "linesChanged": { "type": "integer", "minimum": 0 },
+        "owners": { "type": "array", "items": { "$ref": "#/$defs/gitInsightOwner" } },
+        "busFactor": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["path", "commits", "linesChanged", "owners"],
+      "additionalProperties": false
+    },
+    "gitInsightPayload": {
+      "type": "object",
+      "properties": {
+        "available": { "type": "boolean" },
+        "reason": { "type": "string", "enum": ["not-a-git-repo", "shallow-clone", "git-unavailable", "failed"] },
+        "windowDays": { "type": "integer", "minimum": 1 },
+        "commitsAnalysed": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "busFactor": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/gitInsightScope" } },
+        "folders": { "type": "array", "items": { "$ref": "#/$defs/gitInsightScope" } }
+      },
+      "required": ["available", "windowDays", "commitsAnalysed", "truncated", "busFactor", "files", "folders"],
       "additionalProperties": false
     },
     "historyPayload": {

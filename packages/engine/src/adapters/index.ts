@@ -55,5 +55,12 @@ export {
   createRustAdapter
 } from './rust/adapter.js'
 export { RustResolver, type RustResolverContext } from './rust/resolver.js'
+export {
+  CSHARP_ADAPTER_ID,
+  CSHARP_ADAPTER_VERSION,
+  createCSharpAdapter
+} from './csharp/adapter.js'
+export { readCSharpNamespaces } from './csharp/extract.js'
+export { CSharpResolver, parseCsprojProjectReferences, type CSharpResolverContext } from './csharp/resolver.js'
 export { parseJsonc } from './ts-js/jsonc.js'
 export { sanitizeDocSummary } from './doc-summary.js'
