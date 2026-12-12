@@ -1,0 +1,822 @@
+{
+  "schemaVersion": "1.9.0",
+  "summary": {
+    "nodes": 18,
+    "edges": 20,
+    "files": 7
+  },
+  "coverage": {
+    "files": {
+      "discovered": 7,
+      "parsed": 4,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 3,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 3
+      },
+      {
+        "language": "csharp",
+        "parsed": 4,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 3
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "not-found",
+        "count": 1
+      }
+    ],
+    "accounting": {
+      "discovered": 7,
+      "accounted": 7
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:App",
+      "kind": "directory",
+      "path": "App",
+      "label": "App"
+    },
+    {
+      "id": "dir:Lib",
+      "kind": "directory",
+      "path": "Lib",
+      "label": "Lib"
+    },
+    {
+      "id": "dir:Lib/Helpers",
+      "kind": "directory",
+      "path": "Lib/Helpers",
+      "label": "Helpers"
+    },
+    {
+      "id": "dir:Other",
+      "kind": "directory",
+      "path": "Other",
+      "label": "Other"
+    },
+    {
+      "id": "ext:nuget:Newtonsoft.Json.JsonConvert",
+      "kind": "external",
+      "ecosystem": "nuget",
+      "label": "Newtonsoft.Json.JsonConvert"
+    },
+    {
+      "id": "ext:nuget:System",
+      "kind": "external",
+      "ecosystem": "nuget",
+      "label": "System"
+    },
+    {
+      "id": "ext:nuget:System.Collections.Generic",
+      "kind": "external",
+      "ecosystem": "nuget",
+      "label": "System.Collections.Generic"
+    },
+    {
+      "id": "ext:nuget:System.Linq",
+      "kind": "external",
+      "ecosystem": "nuget",
+      "label": "System.Linq"
+    },
+    {
+      "id": "ext:nuget:System.Math",
+      "kind": "external",
+      "ecosystem": "nuget",
+      "label": "System.Math"
+    },
+    {
+      "id": "file:App/App.csproj",
+      "kind": "file",
+      "path": "App/App.csproj",
+      "label": "App.csproj",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:App/Program.cs",
+      "kind": "file",
+      "path": "App/Program.cs",
+      "label": "Program.cs",
+      "language": "csharp",
+      "lineCount": 19,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:Lib/Greeter.cs",
+      "kind": "file",
+      "path": "Lib/Greeter.cs",
+      "label": "Greeter.cs",
+      "language": "csharp",
+      "lineCount": 9,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 55
+      }
+    },
+    {
+      "id": "file:Lib/Helpers/Text.cs",
+      "kind": "file",
+      "path": "Lib/Helpers/Text.cs",
+      "label": "Text.cs",
+      "language": "csharp",
+      "lineCount": 10,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 65
+      }
+    },
+    {
+      "id": "file:Lib/Lib.csproj",
+      "kind": "file",
+      "path": "Lib/Lib.csproj",
+      "label": "Lib.csproj",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:Other/Hidden.cs",
+      "kind": "file",
+      "path": "Other/Hidden.cs",
+      "label": "Hidden.cs",
+      "language": "csharp",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 3
+      }
+    },
+    {
+      "id": "file:Other/Other.csproj",
+      "kind": "file",
+      "path": "Other/Other.csproj",
+      "label": "Other.csproj",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "unresolved:App/Program.cs::Mini.Other",
+      "kind": "unresolved",
+      "label": "Mini.Other",
+      "reason": "not-found"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:App",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:Lib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:Other",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:App",
+      "type": "contains",
+      "target": "file:App/App.csproj",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:App",
+      "type": "contains",
+      "target": "file:App/Program.cs",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Lib",
+      "type": "contains",
+      "target": "dir:Lib/Helpers",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Lib",
+      "type": "contains",
+      "target": "file:Lib/Greeter.cs",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Lib",
+      "type": "contains",
+      "target": "file:Lib/Lib.csproj",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Lib/Helpers",
+      "type": "contains",
+      "target": "file:Lib/Helpers/Text.cs",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Other",
+      "type": "contains",
+      "target": "file:Other/Hidden.cs",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Other",
+      "type": "contains",
+      "target": "file:Other/Other.csproj",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "ext:nuget:Newtonsoft.Json.JsonConvert",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 1
+        },
+        "end": {
+          "line": 5,
+          "col": 42
+        }
+      },
+      "specifier": "Newtonsoft.Json.JsonConvert"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "ext:nuget:System",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 14
+        }
+      },
+      "specifier": "System"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "ext:nuget:System.Collections.Generic",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 34
+        }
+      },
+      "specifier": "System.Collections.Generic"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "ext:nuget:System.Math",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 1
+        },
+        "end": {
+          "line": 3,
+          "col": 26
+        }
+      },
+      "specifier": "System.Math"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "file:Lib/Greeter.cs",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 1
+        },
+        "end": {
+          "line": 6,
+          "col": 16
+        }
+      },
+      "specifier": "Mini.Lib"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "file:Lib/Helpers/Text.cs",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 36
+        }
+      },
+      "specifier": "Mini.Lib.Helpers.Text"
+    },
+    {
+      "source": "file:App/Program.cs",
+      "type": "imports",
+      "target": "unresolved:App/Program.cs::Mini.Other",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 1
+        },
+        "end": {
+          "line": 7,
+          "col": 18
+        }
+      },
+      "specifier": "Mini.Other"
+    },
+    {
+      "source": "file:Lib/Greeter.cs",
+      "type": "imports",
+      "target": "file:Lib/Helpers/Text.cs",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 24
+        }
+      },
+      "specifier": "Mini.Lib.Helpers"
+    },
+    {
+      "source": "file:Lib/Helpers/Text.cs",
+      "type": "imports",
+      "target": "ext:nuget:System.Linq",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 19
+        }
+      },
+      "specifier": "System.Linq"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "Lib/Helpers/Text.cs",
+      "score": 65,
+      "why": "Used by 2 files, impacts 2 files, and has 10 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 10,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Lib/Greeter.cs",
+      "score": 55,
+      "why": "Used by 1 file, imports 1 file, impacts 2 files, and has 9 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 2,
+        "size": 9,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "App/Program.cs",
+      "score": 50,
+      "why": "imports 2 files, impacts 2 files, and has 19 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 2,
+        "impact": 2,
+        "size": 19,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Other/Hidden.cs",
+      "score": 3,
+      "why": "has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 89,
+      "grade": "B",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "11% of imports could not be resolved and 56% of imports come from third-party packages",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 56,
+            "unresolvedPercent": 11
+          },
+          "penalty": 11
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 11 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 11
+          },
+          "gain": 11
+        },
+        {
+          "text": "Resolve the missing imports to gain about 5 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 5
+          },
+          "gain": 5
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "App",
+        "score": 87,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "14% of imports could not be resolved and 57% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 57,
+              "unresolvedPercent": 14
+            },
+            "penalty": 13
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 13 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 13
+            },
+            "gain": 13
+          },
+          {
+            "text": "Resolve the missing imports to gain about 6 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 6
+            },
+            "gain": 6
+          }
+        ]
+      },
+      {
+        "path": "Lib/Helpers",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "Lib",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "Other",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}
