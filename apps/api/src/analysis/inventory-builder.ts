@@ -41,6 +41,8 @@ const languageByExtension: Readonly<Record<string, string>> = {
   '.sc': 'scala',
   '.dart': 'dart',
   '.kt': 'kotlin',
+  '.lua': 'lua',
+  '.rockspec': 'lua',
   '.swift': 'swift',
   '.kts': 'kotlin',
   '.ts': 'typescript',

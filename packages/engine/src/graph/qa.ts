@@ -79,7 +79,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   swift: 'Swift',
   dart: 'Dart',
   ruby: 'Ruby',
-  scala: 'Scala'
+  scala: 'Scala',
+  lua: 'Lua'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'
