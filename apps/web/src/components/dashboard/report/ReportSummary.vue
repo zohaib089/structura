@@ -9,7 +9,7 @@ import { localizeFindingMessage, localizeUnresolvedReason } from '../../../servi
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { CircleCheck } from '@lucide/vue'
-import type { ReportSeverity } from '../../../api/scan-report-types'
+import type { ReportChangeScope as ReportChangeScopeData, ReportSeverity } from '../../../api/scan-report-types'
 import type { WebLocale } from '../../../services/locale'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import { SEVERITY_DESCENDING } from '../../../services/scan-report-severity'
@@ -22,6 +22,7 @@ import ReportAnalysers from './ReportAnalysers.vue'
 import ReportAsk from './ReportAsk.vue'
 import ReportDuplicates from './ReportDuplicates.vue'
 import ReportHotspots from './ReportHotspots.vue'
+import ReportChangeScope from './ReportChangeScope.vue'
 import ReportQuality from './ReportQuality.vue'
 
 const props = defineProps<{
@@ -39,6 +40,8 @@ const props = defineProps<{
   hotspots?: GraphHotspot[]
   quality?: GraphQuality | null
   duplicates?: GraphDuplicates | null
+  /** report.changeScope; the panel renders only when the report carries it. */
+  changeScope?: ReportChangeScopeData
 }>()
 
 const coverageLabel = computed(() => {
@@ -106,6 +109,8 @@ const nextSteps = computed(() => {
         <p class="hint">{{ messages.severityHint }}</p>
       </div>
     </section>
+
+    <ReportChangeScope v-if="changeScope" :change-scope="changeScope" :messages="messages" />
 
     <ReportAsk
       :locale="locale"

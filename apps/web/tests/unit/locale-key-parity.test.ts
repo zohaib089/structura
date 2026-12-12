@@ -56,6 +56,7 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
 
 /** New-screen and Activity keys that must be real translations, not leftover English. */
 const MUST_TRANSLATE_PREFIXES = [
+  'changeScope',
   'projectAccess',
   'activity',
   'riskiestFiles',
@@ -463,6 +464,9 @@ function sample(key: string, value: unknown, self?: unknown): string {
   if (/improvementsRelated|exportScope/.test(key)) return call(3)
   if (/exportSuccessBody/.test(key)) return call('report.json')
   if (/paginationStatus/.test(key)) return call(1, 4, 40)
+  if (/changeScopeStatus/.test(key)) return call('added')
+  if (/changeScopeRadiusFrom/.test(key)) return call('base')
+  if (/changeScopeDependents/.test(key)) return call(12, 48)
   if (fn.length >= 2) return call('Taylor', 'Sam')
   if (fn.length === 1) return call('Taylor')
   return call()
