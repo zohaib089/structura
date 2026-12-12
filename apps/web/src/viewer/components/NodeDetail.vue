@@ -92,6 +92,13 @@ const props = defineProps<{
   hotspotBandLabels?: { low: string; medium: string; high: string }
   summaryState: FileSummaryState
   severityLabel: (severity: ViewerReportSeverity) => string
+  /** Plain-language names for engine kinds; unknown values are shown as the engine wrote them. */
+  edgeKindLabels?: Record<string, string>
+  importKindLabels?: Record<string, string>
+  typeOnlyLabels?: Record<string, string>
+  nodeKindLabels?: Record<string, string>
+  findingText?: (finding: ViewerReportFinding) => string
+  findingLine?: (line: number) => string
   detail: {
     title: string
     kind: string
@@ -166,7 +173,7 @@ const findingsEmptyText = computed(() => {
 function kindTag(kind: string): string {
   if (kind === 'directory') return props.kindTagFolder
   if (kind === 'file') return props.kindTagFile
-  return kind
+  return props.nodeKindLabels?.[kind] ?? kind
 }
 
 function symbolKindLabel(kind: string): string {
@@ -218,11 +225,11 @@ const riskLine = computed(() => {
     <template v-else-if="detail.kind === 'contains' || detail.kind === 'bundle'">
       <h3 dir="ltr">{{ detail.title }}</h3>
       <dl class="meta-grid">
-        <div><dt>{{ kindLabel }}</dt><dd>{{ detail.kind }}</dd></div>
+        <div><dt>{{ kindLabel }}</dt><dd>{{ edgeKindLabels?.[detail.kind] ?? detail.kind }}</dd></div>
         <div v-if="detail.provenance"><dt>{{ provenanceLabel }}</dt><dd>{{ detail.provenance }}</dd></div>
         <div v-if="detail.weight"><dt>{{ weightLabel }}</dt><dd>{{ detail.weight }}</dd></div>
-        <div v-if="detail.importKind"><dt>{{ importKindLabel }}</dt><dd>{{ detail.importKind }}</dd></div>
-        <div v-if="detail.typeOnly"><dt>{{ typeOnlyLabel }}</dt><dd>{{ detail.typeOnly }}</dd></div>
+        <div v-if="detail.importKind"><dt>{{ importKindLabel }}</dt><dd>{{ importKindLabels?.[detail.importKind] ?? detail.importKind }}</dd></div>
+        <div v-if="detail.typeOnly"><dt>{{ typeOnlyLabel }}</dt><dd>{{ typeOnlyLabels?.[detail.typeOnly] ?? detail.typeOnly }}</dd></div>
       </dl>
     </template>
     <template v-else>
@@ -458,8 +465,8 @@ const riskLine = computed(() => {
               :label="severityLabel(finding.severity)"
               :title="severityLabel(finding.severity)"
             />
-            <p>{{ finding.message }}</p>
-            <p v-if="finding.line" class="muted mono">Line {{ finding.line }}</p>
+            <p>{{ findingText ? findingText(finding) : finding.message }}</p>
+            <p v-if="finding.line" class="muted mono">{{ findingLine ? findingLine(finding.line) : `Line ${finding.line}` }}</p>
           </li>
         </ul>
       </section>

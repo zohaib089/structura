@@ -127,7 +127,7 @@ describe('scan report architecture helpers', () => {
       props: { graph, messages }
     })
     expect(wrapper.text()).toContain('alpha')
-    expect(wrapper.text()).toContain('deny-undeclared')
+    expect(wrapper.text()).toContain('Link not declared')
     expect(wrapper.text()).toContain('src/a.ts:1')
   })
 })
