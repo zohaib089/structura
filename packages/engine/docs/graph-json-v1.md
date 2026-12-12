@@ -4,7 +4,7 @@
 Run metadata (time, tool version, absolute paths, memory) goes to `run.json` and to `--json` stdout, never into this file.
 
 - Schema id: `urn:repo-graph:schema:graph:1` (brand-free).
-- `schemaVersion`: semver string `1.15.0` (major 1). A greater major is refused (`GraphVersionUnsupported`, CLI exit 2). The same major with a higher minor is accepted: unknown properties are stripped, unknown kind/type values are kept as generic nodes or edges. A 1.15.0 reader accepts 1.0.0–1.14.0 documents (all new fields are optional). A 1.14.0 reader loading a 1.15.0 document sets `newerMinor`.
+- `schemaVersion`: semver string `1.16.0` (major 1). A greater major is refused (`GraphVersionUnsupported`, CLI exit 2). The same major with a higher minor is accepted: unknown properties are stripped, unknown kind/type values are kept as generic nodes or edges. A 1.16.0 reader accepts 1.0.0–1.15.0 documents (all new fields are optional). A 1.15.0 reader loading a 1.16.0 document sets `newerMinor`.
 - UTF-8 without a BOM, 2-space indent, `\n` line endings, exactly one trailing `\n`.
 - Property order is the order in this document. Nodes are sorted by `id`. Edges are sorted by `(source, type, target, span.start.line, span.start.col)` in UTF-16 code-unit order (`contains` edges have no span and sort as line 0, column 0). `localeCompare` is never used.
 - `additionalProperties` is false everywhere. The only open object is optional `extensions`, whose keys match `^[a-z][a-z0-9-]*:[A-Za-z0-9._-]+$`.
@@ -15,7 +15,7 @@ Run metadata (time, tool version, absolute paths, memory) goes to `run.json` and
 
 ```json
 {
-  "schemaVersion": "1.15.0",
+  "schemaVersion": "1.16.0",
   "summary": { "nodes": 4, "edges": 3, "files": 1 },
   "coverage": {
     "files": { "discovered": 1, "parsed": 1, "partial": 0, "failed": 0, "skipped": 0, "ignored": 0 },
@@ -86,7 +86,7 @@ Kinds: `directory`, `file`, `symbol`, `external`, `unresolved`.
 - external: `id`, `kind`, `ecosystem`, `label`.
 - unresolved: `id`, `kind`, `label`, `reason`.
 
-`language` is `c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `swift`, `typescript`, `vue`, or `null`.
+`language` is `c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `scala`, `swift`, `typescript`, `vue`, or `null`.
 
 `parse.status` is `parsed`, `partial`, `failed`, or `skipped`. `parsed` has no reason. The other statuses require one.
 
@@ -258,7 +258,7 @@ Comments, JSDoc `@example` blocks and commented-out code never create edges. Onl
 
 ## Strict mode
 
-`--strict` exits 4 after writing the graph when the default thresholds fail. Those defaults fail on failed files (`maxFailed` 0), timeouts (`maxTimeout` 0), and when a recognised language (`c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `swift`, `typescript`, `vue`) has files in the scan but none were parsed because every file was skipped as `unsupported-language`. Partial files and unresolved imports are reported and do not fail the default thresholds (`maxPartial` and `maxUnresolved` are unbounded). The thresholds live in `packages/engine/src/report/strict.ts`.
+`--strict` exits 4 after writing the graph when the default thresholds fail. Those defaults fail on failed files (`maxFailed` 0), timeouts (`maxTimeout` 0), and when a recognised language (`c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `scala`, `swift`, `typescript`, `vue`) has files in the scan but none were parsed because every file was skipped as `unsupported-language`. Partial files and unresolved imports are reported and do not fail the default thresholds (`maxPartial` and `maxUnresolved` are unbounded). The thresholds live in `packages/engine/src/report/strict.ts`.
 
 ## Tech Lead rulings (2026-11)
 
@@ -268,7 +268,7 @@ Comments, JSDoc `@example` blocks and commented-out code never create edges. Onl
 
 3. **Module augmentation:** `declare module '…' { … }` blocks do not emit symbol nodes (the string module name is not a path-named symbol).
 
-4. **Strict on recognised-but-unsupported:** With `--strict`, if the scan sees `c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `swift`, `typescript`, or `vue` files and every one is skipped as `unsupported-language` (so `parsed + partial` is 0), the CLI exits 4 after writing the graph.
+4. **Strict on recognised-but-unsupported:** With `--strict`, if the scan sees `c`, `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `ruby`, `rust`, `scala`, `swift`, `typescript`, or `vue` files and every one is skipped as `unsupported-language` (so `parsed + partial` is 0), the CLI exits 4 after writing the graph.
 
 ### Symbol labels and ids
 
@@ -376,6 +376,7 @@ Detection is deterministic and offline; see `docs/duplicate-detection.md`. Prope
 - **2026-12-12, schemaVersion 1.13.0**: `language` enum adds `swift` (`.swift`). Additive; 1.0.0–1.12.0 documents still read. Swift `import` declarations (including `@testable` and other attributes, access modifiers, and kinded imports such as `import struct Foundation.Date`) resolve a module name to the files of the SwiftPM target of that name, found by statically reading `Package.swift` (name, path, sources, exclude, dependencies; `swift` is never run) or the default `Sources/<Target>` and `Tests/<Target>` layout. Unknown modules are externals (ecosystem `swiftpm` for declared product dependencies, `swift` otherwise). Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 - **2026-12-12, schemaVersion 1.14.0**: `language` enum adds `dart` (`.dart`). Additive; 1.0.0–1.13.0 documents still read. Dart `import`, `export`, `part` and `part of` directives resolve statically: `package:<own name>/…` (name from `pubspec.yaml`) maps to that package's `lib/`, other `package:` URIs are externals (ecosystem `pub`) when listed in the nearest pubspec's dependencies and unresolved `not-found` when not, `dart:` libraries are externals (ecosystem `dart`), relative URIs resolve from the importing file, and only the default URI of a conditional import is used. `export` is a `reexports` edge; `deferred` imports have `importKind` `dynamic`. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged. Versions 1.11.0 to 1.13.0 added PHP, C/C++ and Swift.
 - **2026-12-12, schemaVersion 1.15.0**: `language` enum adds `ruby` (`.rb`, plus `Gemfile` and `Rakefile`). Additive; 1.0.0–1.14.0 documents still read. Ruby `require`, `require_relative`, `load` and `autoload` calls with a plain string literal are extracted by a text scan that skips comments, string contents, percent and regex literals and heredocs; dynamic arguments are ignored, and no symbols are extracted. `require_relative` resolves against the requiring file's folder, adding `.rb`. `require`, `load` and `autoload` resolve against `lib/` and then the repository root (adding `.rb`), then against the project's own gem name from a `*.gemspec`. Otherwise the first path segment is an external with ecosystem `rubygems` when it is a gem declared in a `Gemfile` or gemspec (read as text; Ruby and Bundler are never run), or with ecosystem `ruby` when it is a standard library feature; anything else is unresolved `not-found`. `require` and `require_relative` edges have `importKind` `require`; `load` and `autoload` edges have `importKind` `dynamic`. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
+- **2026-12-12, schemaVersion 1.16.0**: `language` enum adds `scala` (`.scala` and `.sc`). Additive; 1.0.0–1.15.0 documents still read. Scala `package` clauses (including chained and nested clauses) give the file's package, and `import` clauses are extracted by a text scan that skips comments, plain strings and triple-quoted strings. `import a.b._` and Scala 3 `import a.b.*` become `a.b.*`; selectors such as `{A, B => C, _}` give one reference per selected name (the renamed source name, plus `prefix.*` for `_`); `given` imports count as `prefix.*`; comma-separated imports on one line are all read; imports nested in blocks count as file-level imports. No symbols are extracted. Names resolve like Java and Kotlin: to a Scala file named after the type under the `src/main/scala` or `src/test/scala` source sets or a package-derived root, to a file declaring a top-level type of that name in the package, to the enclosing type's file, or, for wildcards and package members, to the files of the package. Imports under `scala.`, `java.` and `javax.`, and imports whose prefix is an organisation or artifact declared in `libraryDependencies` in `build.sbt` (read as text; sbt is never run), are externals with ecosystem `maven`, as for Java and Kotlin. Other unresolved names are `not-found`. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 - **2026-11-23, schemaVersion 1.3.0**: optional project and per-folder `quality` scores (letter grade, plain-English breakdown, top-3 tips with formula-based gains). Additive; 1.0.0, 1.1.0, and 1.2.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json`, `v1.1.0.graph.json`, and `v1.2.0.graph.json` are unchanged; `schema-fixtures/v1.3.0.graph.json` covers the new shapes.
 
 - **2026-11-23, schemaVersion 1.2.0**: optional per-file `hotspot` and top-N `hotspots` list (plain-English `why`). Additive; 1.0.0 and 1.1.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` and `v1.1.0.graph.json` are unchanged; `schema-fixtures/v1.2.0.graph.json` covers the new shapes.

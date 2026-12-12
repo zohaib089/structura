@@ -32,6 +32,9 @@ import { DartResolver, parseDartPubspec, type DartPackage } from '../adapters/da
 import { RUBY_ADAPTER_ID, RUBY_ADAPTER_VERSION, createRubyAdapter } from '../adapters/ruby/adapter.js'
 import { RubyResolver, parseGemfileGems, parseGemspec } from '../adapters/ruby/resolver.js'
 import type { RubyRequireKind } from '../adapters/ruby/extract.js'
+import { SCALA_ADAPTER_ID, SCALA_ADAPTER_VERSION, createScalaAdapter } from '../adapters/scala/adapter.js'
+import { ScalaResolver, parseSbtDependencies } from '../adapters/scala/resolver.js'
+import { readScalaPackage, readScalaTopLevelNames } from '../adapters/scala/extract.js'
 import { SWIFT_ADAPTER_ID, SWIFT_ADAPTER_VERSION, createSwiftAdapter } from '../adapters/swift/adapter.js'
 import { parseSwiftPackageManifest, type SwiftManifestTarget } from '../adapters/swift/manifest.js'
 import { SwiftResolver } from '../adapters/swift/resolver.js'
@@ -719,6 +722,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const kotlinAdapter = createKotlinAdapter()
   const dartAdapter = createDartAdapter()
   const rubyAdapter = createRubyAdapter()
+  const scalaAdapter = createScalaAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
     if (language === 'go') return { adapter: goAdapter, id: GO_ADAPTER_ID, version: GO_ADAPTER_VERSION }
@@ -726,6 +730,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'dart') return { adapter: dartAdapter, id: DART_ADAPTER_ID, version: DART_ADAPTER_VERSION }
     if (language === 'ruby') return { adapter: rubyAdapter, id: RUBY_ADAPTER_ID, version: RUBY_ADAPTER_VERSION }
+    if (language === 'scala') return { adapter: scalaAdapter, id: SCALA_ADAPTER_ID, version: SCALA_ADAPTER_VERSION }
     if (language === 'swift') return { adapter: swiftAdapter, id: SWIFT_ADAPTER_ID, version: SWIFT_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
     if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
@@ -769,6 +774,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
       if (analyseLanguages.has('dart')) await dartAdapter.load()
       if (analyseLanguages.has('ruby')) await rubyAdapter.load()
+      if (analyseLanguages.has('scala')) await scalaAdapter.load()
     }
     for (const file of walk.files) {
       if (options.signal?.aborted) throw new InterruptedError()
@@ -932,6 +938,34 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ignoredPaths: walk.ignoredPaths,
     packages: dartPackages
   })
+  // Scala: packages and top-level type names come from the text scan; build.sbt is read as text for library dependencies.
+  const scalaPackages = new Map<string, string>()
+  const scalaTopLevel = new Map<string, string[]>()
+  for (const source of sources) {
+    if (source.language !== 'scala') continue
+    const packageName = readScalaPackage(source.content) ?? ''
+    scalaPackages.set(source.path, packageName)
+    for (const name of readScalaTopLevelNames(source.content)) {
+      const key = packageName === '' ? name : packageName + '.' + name
+      const paths = scalaTopLevel.get(key)
+      if (paths) paths.push(source.path)
+      else scalaTopLevel.set(key, [source.path])
+    }
+  }
+  const scalaDependencies = new Set<string>()
+  for (const file of walk.files) {
+    if (!baseName(file.path).endsWith('.sbt')) continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    for (const dep of parseSbtDependencies(decodeSource(read.content).text)) scalaDependencies.add(dep)
+  }
+  const scalaResolver = new ScalaResolver({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    packages: scalaPackages,
+    topLevel: scalaTopLevel,
+    dependencies: scalaDependencies
+  })
   // Ruby: Gemfile and *.gemspec are read as text (gem names) to tell declared gems from unknown requires.
   const gemfileGems = new Set<string>()
   const gemspecs = new Map<string, string | undefined>()
@@ -1051,6 +1085,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
           ? javaResolver.resolveAll(literal, file.path)
           : file.language === 'dart'
             ? dartResolver.resolveAll(literal, file.path)
+          : file.language === 'scala'
+            ? scalaResolver.resolveAll(literal, file.path)
           : file.language === 'ruby'
             ? rubyResolver.resolveAll(literal, file.path, reference.names?.[0] as RubyRequireKind | undefined)
           : file.language === 'swift'

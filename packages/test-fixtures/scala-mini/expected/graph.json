@@ -1,0 +1,1616 @@
+{
+  "schemaVersion": "1.16.0",
+  "summary": {
+    "nodes": 25,
+    "edges": 32,
+    "files": 6
+  },
+  "coverage": {
+    "files": {
+      "discovered": 6,
+      "parsed": 5,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 1,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 1
+      },
+      {
+        "language": "scala",
+        "parsed": 5,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 1
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "not-found",
+        "count": 1
+      }
+    ],
+    "accounting": {
+      "discovered": 6,
+      "accounted": 6
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:src",
+      "kind": "directory",
+      "path": "src",
+      "label": "src"
+    },
+    {
+      "id": "dir:src/main",
+      "kind": "directory",
+      "path": "src/main",
+      "label": "main"
+    },
+    {
+      "id": "dir:src/main/scala",
+      "kind": "directory",
+      "path": "src/main/scala",
+      "label": "scala"
+    },
+    {
+      "id": "dir:src/main/scala/com",
+      "kind": "directory",
+      "path": "src/main/scala/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:src/main/scala/com/example",
+      "kind": "directory",
+      "path": "src/main/scala/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:src/main/scala/com/example/mini",
+      "kind": "directory",
+      "path": "src/main/scala/com/example/mini",
+      "label": "mini"
+    },
+    {
+      "id": "dir:src/main/scala/com/example/mini/model",
+      "kind": "directory",
+      "path": "src/main/scala/com/example/mini/model",
+      "label": "model"
+    },
+    {
+      "id": "dir:src/main/scala/com/example/mini/util",
+      "kind": "directory",
+      "path": "src/main/scala/com/example/mini/util",
+      "label": "util"
+    },
+    {
+      "id": "dir:src/test",
+      "kind": "directory",
+      "path": "src/test",
+      "label": "test"
+    },
+    {
+      "id": "dir:src/test/scala",
+      "kind": "directory",
+      "path": "src/test/scala",
+      "label": "scala"
+    },
+    {
+      "id": "dir:src/test/scala/com",
+      "kind": "directory",
+      "path": "src/test/scala/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:src/test/scala/com/example",
+      "kind": "directory",
+      "path": "src/test/scala/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:src/test/scala/com/example/mini",
+      "kind": "directory",
+      "path": "src/test/scala/com/example/mini",
+      "label": "mini"
+    },
+    {
+      "id": "ext:maven:cats.syntax.all.*",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "cats.syntax.all.*"
+    },
+    {
+      "id": "ext:maven:java.util.Locale",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "java.util.Locale"
+    },
+    {
+      "id": "ext:maven:org.scalatest.funsuite.AnyFunSuite",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "org.scalatest.funsuite.AnyFunSuite"
+    },
+    {
+      "id": "ext:maven:scala.collection.mutable",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "scala.collection.mutable"
+    },
+    {
+      "id": "file:build.sbt",
+      "kind": "file",
+      "path": "build.sbt",
+      "label": "build.sbt",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:src/main/scala/com/example/mini/App.scala",
+      "kind": "file",
+      "path": "src/main/scala/com/example/mini/App.scala",
+      "label": "App.scala",
+      "language": "scala",
+      "lineCount": 16,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 35
+      }
+    },
+    {
+      "id": "file:src/main/scala/com/example/mini/Services.scala",
+      "kind": "file",
+      "path": "src/main/scala/com/example/mini/Services.scala",
+      "label": "Services.scala",
+      "language": "scala",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 43
+      }
+    },
+    {
+      "id": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "kind": "file",
+      "path": "src/main/scala/com/example/mini/model/Models.scala",
+      "label": "Models.scala",
+      "language": "scala",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 54
+      }
+    },
+    {
+      "id": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "kind": "file",
+      "path": "src/main/scala/com/example/mini/util/Strings.scala",
+      "label": "Strings.scala",
+      "language": "scala",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 70
+      }
+    },
+    {
+      "id": "file:src/test/scala/com/example/mini/AppSpec.scala",
+      "kind": "file",
+      "path": "src/test/scala/com/example/mini/AppSpec.scala",
+      "label": "AppSpec.scala",
+      "language": "scala",
+      "lineCount": 10,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 39
+      }
+    },
+    {
+      "id": "unresolved:src/main/scala/com/example/mini/App.scala::com.example.mini.missing.Thing",
+      "kind": "unresolved",
+      "label": "com.example.mini.missing.Thing",
+      "reason": "not-found"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:build.sbt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/main",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/test",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main",
+      "type": "contains",
+      "target": "dir:src/main/scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala",
+      "type": "contains",
+      "target": "dir:src/main/scala/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com",
+      "type": "contains",
+      "target": "dir:src/main/scala/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example",
+      "type": "contains",
+      "target": "dir:src/main/scala/com/example/mini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini",
+      "type": "contains",
+      "target": "dir:src/main/scala/com/example/mini/model",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini",
+      "type": "contains",
+      "target": "dir:src/main/scala/com/example/mini/util",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini",
+      "type": "contains",
+      "target": "file:src/main/scala/com/example/mini/App.scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini",
+      "type": "contains",
+      "target": "file:src/main/scala/com/example/mini/Services.scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini/model",
+      "type": "contains",
+      "target": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/scala/com/example/mini/util",
+      "type": "contains",
+      "target": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test",
+      "type": "contains",
+      "target": "dir:src/test/scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/scala",
+      "type": "contains",
+      "target": "dir:src/test/scala/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/scala/com",
+      "type": "contains",
+      "target": "dir:src/test/scala/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/scala/com/example",
+      "type": "contains",
+      "target": "dir:src/test/scala/com/example/mini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/scala/com/example/mini",
+      "type": "contains",
+      "target": "file:src/test/scala/com/example/mini/AppSpec.scala",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "ext:maven:cats.syntax.all.*",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 8
+        },
+        "end": {
+          "line": 6,
+          "col": 25
+        }
+      },
+      "specifier": "cats.syntax.all.*"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "ext:maven:java.util.Locale",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 8
+        },
+        "end": {
+          "line": 5,
+          "col": 24
+        }
+      },
+      "specifier": "java.util.Locale"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "ext:maven:scala.collection.mutable",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 32
+        }
+      },
+      "specifier": "scala.collection.mutable"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 12,
+          "col": 12
+        },
+        "end": {
+          "line": 12,
+          "col": 39
+        }
+      },
+      "specifier": "com.example.mini.model.User"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 7,
+          "col": 37
+        }
+      },
+      "specifier": "com.example.mini.util.Strings"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/App.scala",
+      "type": "imports",
+      "target": "unresolved:src/main/scala/com/example/mini/App.scala::com.example.mini.missing.Thing",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 8,
+          "col": 8
+        },
+        "end": {
+          "line": 8,
+          "col": 38
+        }
+      },
+      "specifier": "com.example.mini.missing.Thing"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/Services.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 31
+        }
+      },
+      "specifier": "com.example.mini.util._"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 32
+        },
+        "end": {
+          "line": 3,
+          "col": 36
+        }
+      },
+      "specifier": "com.example.mini.model.User"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 38
+        },
+        "end": {
+          "line": 3,
+          "col": 42
+        }
+      },
+      "specifier": "com.example.mini.model.Role"
+    },
+    {
+      "source": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/model/Models.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 49
+        },
+        "end": {
+          "line": 3,
+          "col": 50
+        }
+      },
+      "specifier": "com.example.mini.model.*"
+    },
+    {
+      "source": "file:src/test/scala/com/example/mini/AppSpec.scala",
+      "type": "imports",
+      "target": "ext:maven:org.scalatest.funsuite.AnyFunSuite",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 42
+        }
+      },
+      "specifier": "org.scalatest.funsuite.AnyFunSuite"
+    },
+    {
+      "source": "file:src/test/scala/com/example/mini/AppSpec.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/Services.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 32
+        }
+      },
+      "specifier": "com.example.mini.Greeter"
+    },
+    {
+      "source": "file:src/test/scala/com/example/mini/AppSpec.scala",
+      "type": "imports",
+      "target": "file:src/main/scala/com/example/mini/util/Strings.scala",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 34
+        },
+        "end": {
+          "line": 4,
+          "col": 63
+        }
+      },
+      "specifier": "com.example.mini.util.Strings"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/main/scala/com/example/mini/util/Strings.scala",
+      "score": 70,
+      "why": "Used by 3 files, imports 1 file, impacts 4 files, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "fanOut": 1,
+        "impact": 4,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/scala/com/example/mini/model/Models.scala",
+      "score": 54,
+      "why": "Used by 2 files, impacts 4 files, and has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 4,
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/scala/com/example/mini/Services.scala",
+      "score": 43,
+      "why": "Used by 1 file, imports 1 file, impacts 3 files, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 3,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/test/scala/com/example/mini/AppSpec.scala",
+      "score": 39,
+      "why": "imports 2 files, impacts 3 files, and has 10 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 2,
+        "impact": 3,
+        "size": 10,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/scala/com/example/mini/App.scala",
+      "score": 35,
+      "why": "imports 2 files, impacts 2 files, and has 16 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 2,
+        "impact": 2,
+        "size": 16,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 93,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "8% of imports could not be resolved",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 31,
+            "unresolvedPercent": 8
+          },
+          "penalty": 7
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 7 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 7
+          },
+          "gain": 7
+        },
+        {
+          "text": "Resolve the missing imports to gain about 4 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 4
+          },
+          "gain": 4
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "src/main",
+        "score": 92,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "10% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 10
+            },
+            "penalty": 8
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 8 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 5 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src/main/scala",
+        "score": 92,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "10% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 10
+            },
+            "penalty": 8
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 8 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 5 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src/main/scala/com",
+        "score": 92,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "10% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 10
+            },
+            "penalty": 8
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 8 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 5 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src/main/scala/com/example",
+        "score": 92,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "10% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 10
+            },
+            "penalty": 8
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 8 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 5 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src/main/scala/com/example/mini",
+        "score": 92,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "10% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 10
+            },
+            "penalty": 8
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 8 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 5 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src",
+        "score": 93,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "8% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 31,
+              "unresolvedPercent": 8
+            },
+            "penalty": 7
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 7 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 7
+            },
+            "gain": 7
+          },
+          {
+            "text": "Resolve the missing imports to gain about 4 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 4
+            },
+            "gain": 4
+          }
+        ]
+      },
+      {
+        "path": "src/test",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/test/scala",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/test/scala/com",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/test/scala/com/example",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/test/scala/com/example/mini",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main/scala/com/example/mini/model",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/scala/com/example/mini/util",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}
