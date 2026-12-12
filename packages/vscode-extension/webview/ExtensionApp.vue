@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import BrandMark from '../../../apps/web/src/components/brand/BrandMark.vue'
 import ViewerApp from '../../../apps/web/src/viewer/ViewerApp.vue'
 import type { GraphDocument } from '../../../apps/web/src/viewer/graph-types'
+import { shellThemeFromClasses } from '../src/theme-kind'
 import { isHostToWebviewMessage, type ViewerState } from '../src/protocol'
 import { getVsCodeApi } from './vscode-api'
 import { webviewCopy as copy } from './messages'
@@ -26,7 +27,7 @@ const busy = ref(false)
 const themeOverride = ref<'light' | 'dark' | null>(null)
 
 function applyTheme(theme: 'light' | 'dark' | undefined) {
-  const next = theme ?? (document.body.classList.contains('vscode-light') ? 'light' : 'dark')
+  const next = theme ?? shellThemeFromClasses(document.body.classList)
   document.documentElement.dataset.theme = next
 }
 
