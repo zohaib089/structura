@@ -41,6 +41,8 @@ const props = defineProps<{
   /** Embedded marks: always a disc, with plain-language expand captions instead of a raw count and "+". */
   plainMarks?: boolean
   roleCaption?: string
+  /** True when the caption is the uses / used by side title (shown by the half-ring titles already). */
+  roleCaptionSide?: boolean
   childCount?: number
   insideOpenCaption?: string
   insideCloseCaption?: string
@@ -109,7 +111,7 @@ const shortLabel = computed(() => {
 })
 
 /** "uses" / "used by" repeat the half-ring titles; narrow embedded panels drop them to save a line. */
-const sideCaption = computed(() => ['uses', 'used by', 'uses and used by'].includes(props.roleCaption ?? ''))
+const sideCaption = computed(() => props.roleCaptionSide ?? ['uses', 'used by', 'uses and used by'].includes(props.roleCaption ?? ''))
 
 /** Embedded fallback when the full path cannot fit: the last path segment ("vscode-extension"). */
 const compactLabel = computed(() => {

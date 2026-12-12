@@ -292,7 +292,15 @@ const MUST_TRANSLATE_PREFIXES = [
   'unresolvedTitle',
   'viewGraph',
   'viewReport',
-  'dropOr'
+  'dropOr',
+  'engine',
+  'usesCaption',
+  'usedByCaption',
+  'kindTag',
+  'detailsKind',
+  'detailsImportKind',
+  'detailsTypeOnly',
+  'stateKindLabels'
 ]
 
 /** Templates that can legitimately stay identical across locales (placeholders only, or shared punctuation). */
@@ -343,14 +351,11 @@ const MAY_MATCH_EN = new Set([
   'nl:branchLabel',
   'nl:filtersTitle', // Dutch uses the same word,
   'nl:scanMeta', // Dutch keeps the word Scan in this label,
-  'it:severityLabel.info',
-  'fr:severityLabel.info',
-  'nl:severityLabel.info',
-  'es:severityLabel.info',
   'nl:analyserColumnStatus', // Status is the Dutch word,
   'fr:architectureModuleName', // Module is the same word in French,
   'nl:architectureModuleName',
   'nl:historyHotspots',
+  'it:kindTagFile', // File is also the Italian word
   'it:exportJsonLabel', // File JSON — File is also Italian
   'severityCount', // interpolates a pre-translated label plus a number
   'fr:columnActions', // 'Actions' is also the French word

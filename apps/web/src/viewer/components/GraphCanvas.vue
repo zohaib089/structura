@@ -437,6 +437,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
           :entry-tag="entryTag"
           :plain-marks="plainMarks"
           :role-caption="nodeProps.data?.roleCaption"
+          :role-caption-side="nodeProps.data?.roleCaptionSide"
           :child-count="nodeProps.data?.childCount"
           :inside-open-caption="insideOpenCaption"
           :inside-close-caption="insideCloseCaption"

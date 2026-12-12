@@ -15,6 +15,7 @@ defineProps<{
   skipped: string
   exportLabel: string
   skippedNote?: string
+  languageName?: (language: string | null) => string
 }>()
 
 const emit = defineEmits<{ export: [] }>()
@@ -46,7 +47,7 @@ const emit = defineEmits<{ export: [] }>()
         </thead>
         <tbody>
           <tr v-for="(row, index) in coverage.byLanguage" :key="index">
-            <td dir="ltr">{{ row.language ?? '' }}</td>
+            <td dir="ltr">{{ languageName ? languageName(row.language) : (row.language ?? '') }}</td>
             <td>{{ row.parsed }}</td>
             <td>{{ row.partial }}</td>
             <td>{{ row.failed }}</td>

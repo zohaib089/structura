@@ -5,6 +5,7 @@
  *   2. top findings and what to do next
  *   3. secondary, below the fold: skipped analysers, failed checks, unresolved imports.
  */
+import { localizeFindingMessage, localizeUnresolvedReason } from '../../../services/engine-text'
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { CircleCheck } from '@lucide/vue'
@@ -167,7 +168,7 @@ const nextSteps = computed(() => {
         <li v-for="finding in summary.topFindings" :key="finding.id" class="top-finding">
           <SeverityChip :severity="finding.severity" :label="messages.severityLabel(finding.severity)" />
           <div class="top-finding__body">
-            <p class="top-finding__message">{{ finding.message }}</p>
+            <p class="top-finding__message">{{ localizeFindingMessage(finding, messages) }}</p>
             <p class="top-finding__where">
               <code>{{ finding.file }}<template v-if="finding.line">:{{ finding.line }}</template></code>
             </p>
@@ -256,7 +257,7 @@ const nextSteps = computed(() => {
           </thead>
           <tbody>
             <tr v-for="row in summary.unresolved" :key="row.reason">
-              <td>{{ row.reason }}</td>
+              <td>{{ localizeUnresolvedReason(row.reason, messages) }}</td>
               <td>{{ row.count }}</td>
             </tr>
           </tbody>

@@ -119,6 +119,8 @@ export interface OverviewNodeModel {
   column?: number
   /** Short caption under the label (e.g. "uses", "used by") for file neighbourhood. */
   roleCaption?: string
+  /** Set by the view when it translates roleCaption: true for the uses / used by side captions. */
+  roleCaptionSide?: boolean
   /** Direct contains children, used for the "N inside" affordance. */
   childCount?: number
   /** Embedded group discs: "Show files" / "Hide files". */
