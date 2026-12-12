@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartNoAxesGantt, Flame, ListFilter, Maximize, Orbit, RefreshCw, Search } from '@lucide/vue'
+import { ChartNoAxesGantt, Compass, Flame, ListFilter, Maximize, Orbit, RefreshCw, Search } from '@lucide/vue'
 import { computed } from 'vue'
 import { middleEllipsis } from '../pill-label'
 import Tip from './Tip.vue'
@@ -41,6 +41,12 @@ const props = defineProps<{
   showHotspotsLabel?: string
   showHotspotsTooltip?: string
   showHotspots?: boolean
+  /** Optional "Take a tour" button; hidden when the host does not pass a label. */
+  tourLabel?: string
+  tourTooltip?: string
+  /** No tour can be built (no linked files): the button stays but is disabled. */
+  tourDisabled?: boolean
+  tourActive?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -52,6 +58,7 @@ const emit = defineEmits<{
   'update:layout': [layout: 'radial' | 'linear']
   rescan: []
   toggleShowHotspots: []
+  tour: []
 }>()
 /** Compact bars: the closed picker shows a middle-ellipsis name (start + tail + extension) that fits its
  * box; the list keeps full names, and the tooltip names the current file's full path. */
@@ -133,6 +140,21 @@ const entryTitle = computed(() => {
       >
         <Flame class="btn-icon" :size="16" aria-hidden="true" />
         <span class="btn-label">{{ showHotspotsLabel }}</span>
+      </button>
+    </Tip>
+    <Tip v-if="tourLabel" :text="tourTooltip ?? tourLabel">
+      <button
+        type="button"
+        class="tour-button"
+        :class="{ 'is-compact': (density ?? 'full') !== 'full' }"
+        :aria-pressed="tourActive ? 'true' : 'false'"
+        :aria-disabled="tourDisabled ? 'true' : undefined"
+        :aria-label="tourLabel"
+        data-testid="graph-tour-start"
+        @click="tourDisabled ? undefined : emit('tour')"
+      >
+        <Compass class="btn-icon" :size="16" aria-hidden="true" />
+        <span class="btn-label">{{ tourLabel }}</span>
       </button>
     </Tip>
     <button
@@ -446,6 +468,39 @@ select {
   color: var(--color-text-primary);
   line-height: 1;
   white-space: nowrap;
+}
+.tour-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  pointer-events: auto;
+  min-block-size: var(--viewer-hit-target);
+  padding-inline: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 50%, var(--color-border));
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--color-brand-amber, #e9a53a) 14%, var(--color-surface));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-13);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tour-button:hover { background: color-mix(in srgb, var(--color-brand-amber, #e9a53a) 24%, var(--color-surface)); }
+.tour-button[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.tour-button[aria-pressed='true'] { background: color-mix(in srgb, var(--color-brand-amber, #e9a53a) 30%, var(--color-surface)); }
+.tour-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Compact bars: icon only; the name stays as the accessible label and tooltip. */
+.tour-button.is-compact { padding-inline: 0; inline-size: var(--viewer-hit-target); }
+.tour-button.is-compact .btn-label {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Phones: the toolbar is already full, so the tour starts from a chip beside Tips instead. */
+@media (max-width: 640px) {
+  .tour-button { display: none; }
 }
 .hotspot-button[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--color-brand-amber-ui) 50%, var(--color-border));
