@@ -244,6 +244,7 @@ function showAllFindings() {
       <ReportHistory
         v-else-if="activeTab === 'history'"
         :history="report.history"
+        :git-insight="report.gitInsight"
         :findings="historyFindings"
         :messages="messages"
         :tab-label="messages.tabHistory"

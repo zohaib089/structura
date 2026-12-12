@@ -5,7 +5,7 @@ import { scanReportPanelMessages } from './scan-report-panel-locale-overrides'
 import { scanReportStructuredMessages } from './scan-report-structured-locale-overrides'
 import { graphMessageCodeMessages } from './graph-message-code-locale-overrides'
 import { englishGraphMessageCodes, type GraphMessageCodeAdditions } from '../viewer/graph-message-codes'
-import type { AnalyserRunStatus, ReportSection, ReportSeverity } from '../api/scan-report-types'
+import type { AnalyserRunStatus, ReportGitInsight, ReportSection, ReportSeverity } from '../api/scan-report-types'
 
 export type ReportTabId =
   | 'summary'
@@ -62,6 +62,14 @@ export interface ScanReportMessages extends GraphMessageCodeAdditions {
   historyChurn: string
   historyChurnHint: string
   historyAuthors: string
+  gitInsightTitle: string
+  gitInsightFolders: string
+  gitInsightFiles: string
+  gitInsightTruncated: string
+  gitInsightUnavailable(reason: ReportGitInsight['reason']): string
+  gitInsightSummary(commits: number, days: number, busFactor: number | null): string
+  gitInsightRowStats(commits: number, lines: number): string
+  gitInsightBusFactor(count: number): string
   historyLimited: string
   openReport: string
   analysersTitle: string
@@ -723,6 +731,30 @@ const en: ScanReportMessages = {
   historyChurn: 'File churn',
   historyChurnHint: 'How many lines were added and removed in each file.',
   historyAuthors: 'Authors',
+  gitInsightTitle: 'Ownership and bus factor',
+  gitInsightFolders: 'Busiest folders',
+  gitInsightFiles: 'Busiest files',
+  gitInsightTruncated: 'Only the most recent commits were read, so older changes in the window are not counted.',
+  gitInsightUnavailable(reason) {
+    return (
+      {
+        'not-a-git-repo': 'Ownership needs a git repository. This scan has no git history.',
+        'shallow-clone': 'Ownership needs full git history, but this is a shallow clone.',
+        'git-unavailable': 'Ownership could not be computed because git is not available.',
+        failed: 'Ownership could not be computed from git history.'
+      } satisfies Record<NonNullable<ReportGitInsight['reason']>, string>
+    )[reason ?? 'failed']
+  },
+  gitInsightSummary(commits, days, busFactor) {
+    const bus = busFactor === null ? '' : ` Bus factor: ${busFactor}.`
+    return `${commits} commits in the last ${days} days.${bus}`
+  },
+  gitInsightRowStats(commits, lines) {
+    return `${commits} commits · ${lines} lines changed`
+  },
+  gitInsightBusFactor(count) {
+    return `bus factor ${count}`
+  },
   historyLimited: 'History depth was limited for this repository.',
   openReport: 'Open project report',
   analysersTitle: 'Checks',

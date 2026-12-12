@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /** ReportHistory - commit timeline, hotspots, churn and authors, plus any history findings. */
 import { History } from '@lucide/vue'
-import type { ReportFinding, ReportHistoryPayload } from '../../../api/scan-report-types'
+import type { ReportFinding, ReportGitInsight, ReportHistoryPayload } from '../../../api/scan-report-types'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
+import ReportGitInsightSection from './ReportGitInsight.vue'
 import FindingsTable from './FindingsTable.vue'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -10,6 +11,7 @@ const LIST_LIMIT = 50
 
 defineProps<{
   history: ReportHistoryPayload | null
+  gitInsight?: ReportGitInsight
   findings: ReportFinding[]
   messages: ScanReportMessages
   tabLabel: string
@@ -69,6 +71,8 @@ defineProps<{
       </section>
     </div>
   </div>
+
+  <ReportGitInsightSection v-if="gitInsight" :insight="gitInsight" :messages="messages" />
 
   <section v-if="findings.length > 0" class="history-findings">
     <h3>{{ tabLabel }}</h3>

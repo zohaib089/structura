@@ -45,6 +45,10 @@ export type ReportFileChurn =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').HistoryFileChurn
 export type ReportHotspot =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').HistoryHotspot
+export type ReportGitInsight =
+  import('../../../../packages/scan-analysis/src/report.v1.types.ts').GitInsightPayload
+export type ReportGitInsightScope =
+  import('../../../../packages/scan-analysis/src/report.v1.types.ts').GitInsightScope
 export type ReportAnalyserStatus =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').AnalyserStatus
 export type ReportAnalyserRunStatus =
@@ -52,7 +56,7 @@ export type ReportAnalyserRunStatus =
 
 /** Client-side export payload (not part of report.json v1). */
 export interface FilteredScanReportExport {
-  schemaVersion: typeof import('../../../../packages/scan-analysis/src/report.v1.types.ts').REPORT_SCHEMA_VERSION
+  schemaVersion: import('../../../../packages/scan-analysis/src/report.v1.types.ts').ReportSchemaVersion
   generatedAt: string
   filters: {
     severities: ReportSeverity[]
