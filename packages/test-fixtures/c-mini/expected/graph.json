@@ -1,0 +1,929 @@
+{
+  "schemaVersion": "1.13.0",
+  "summary": {
+    "nodes": 17,
+    "edges": 22,
+    "files": 7
+  },
+  "coverage": {
+    "files": {
+      "discovered": 7,
+      "parsed": 6,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 1,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 1
+      },
+      {
+        "language": "c",
+        "parsed": 6,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 1
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "non-literal-specifier",
+        "count": 1
+      },
+      {
+        "reason": "not-found",
+        "count": 1
+      }
+    ],
+    "accounting": {
+      "discovered": 7,
+      "accounted": 7
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:include",
+      "kind": "directory",
+      "path": "include",
+      "label": "include"
+    },
+    {
+      "id": "dir:include/mylib",
+      "kind": "directory",
+      "path": "include/mylib",
+      "label": "mylib"
+    },
+    {
+      "id": "dir:src",
+      "kind": "directory",
+      "path": "src",
+      "label": "src"
+    },
+    {
+      "id": "dir:src/private",
+      "kind": "directory",
+      "path": "src/private",
+      "label": "private"
+    },
+    {
+      "id": "dir:third_party",
+      "kind": "directory",
+      "path": "third_party",
+      "label": "third_party"
+    },
+    {
+      "id": "ext:system:stddef.h",
+      "kind": "external",
+      "ecosystem": "system",
+      "label": "stddef.h"
+    },
+    {
+      "id": "ext:system:stdio.h",
+      "kind": "external",
+      "ecosystem": "system",
+      "label": "stdio.h"
+    },
+    {
+      "id": "file:compile_commands.json",
+      "kind": "file",
+      "path": "compile_commands.json",
+      "label": "compile_commands.json",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:include/mylib/api.h",
+      "kind": "file",
+      "path": "include/mylib/api.h",
+      "label": "api.h",
+      "language": "c",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 48
+      }
+    },
+    {
+      "id": "file:src/main.c",
+      "kind": "file",
+      "path": "src/main.c",
+      "label": "main.c",
+      "language": "c",
+      "lineCount": 15,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:src/private/internal.h",
+      "kind": "file",
+      "path": "src/private/internal.h",
+      "label": "internal.h",
+      "language": "c",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 25
+      }
+    },
+    {
+      "id": "file:src/util.c",
+      "kind": "file",
+      "path": "src/util.c",
+      "label": "util.c",
+      "language": "c",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 25
+      }
+    },
+    {
+      "id": "file:src/util.h",
+      "kind": "file",
+      "path": "src/util.h",
+      "label": "util.h",
+      "language": "c",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 48
+      }
+    },
+    {
+      "id": "file:third_party/vendored.h",
+      "kind": "file",
+      "path": "third_party/vendored.h",
+      "label": "vendored.h",
+      "language": "c",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 25
+      }
+    },
+    {
+      "id": "unresolved:src/main.c::\"missing.h\"",
+      "kind": "unresolved",
+      "label": "\"missing.h\"",
+      "reason": "not-found"
+    },
+    {
+      "id": "unresolved:src/main.c::<non-literal>",
+      "kind": "unresolved",
+      "label": "<non-literal>",
+      "reason": "non-literal-specifier"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:include",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:third_party",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:compile_commands.json",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:include",
+      "type": "contains",
+      "target": "dir:include/mylib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:include/mylib",
+      "type": "contains",
+      "target": "file:include/mylib/api.h",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/private",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/main.c",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/util.c",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/util.h",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/private",
+      "type": "contains",
+      "target": "file:src/private/internal.h",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:third_party",
+      "type": "contains",
+      "target": "file:third_party/vendored.h",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:include/mylib/api.h",
+      "type": "imports",
+      "target": "ext:system:stddef.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 20
+        }
+      },
+      "specifier": "<stddef.h>"
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "ext:system:stdio.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 19
+        }
+      },
+      "specifier": "<stdio.h>"
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "file:include/mylib/api.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 23
+        }
+      },
+      "specifier": "<mylib/api.h>"
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "file:src/private/internal.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 1
+        },
+        "end": {
+          "line": 5,
+          "col": 22
+        }
+      },
+      "specifier": "\"internal.h\""
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "file:src/util.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 18
+        }
+      },
+      "specifier": "\"util.h\""
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "file:third_party/vendored.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 1
+        },
+        "end": {
+          "line": 3,
+          "col": 22
+        }
+      },
+      "specifier": "<vendored.h>"
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "unresolved:src/main.c::\"missing.h\"",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 1
+        },
+        "end": {
+          "line": 6,
+          "col": 21
+        }
+      },
+      "specifier": "\"missing.h\""
+    },
+    {
+      "source": "file:src/main.c",
+      "type": "imports",
+      "target": "unresolved:src/main.c::<non-literal>",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 8,
+          "col": 1
+        },
+        "end": {
+          "line": 8,
+          "col": 23
+        }
+      },
+      "specifier": "<non-literal>"
+    },
+    {
+      "source": "file:src/util.c",
+      "type": "imports",
+      "target": "file:include/mylib/api.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 23
+        }
+      },
+      "specifier": "<mylib/api.h>"
+    },
+    {
+      "source": "file:src/util.c",
+      "type": "imports",
+      "target": "file:src/util.h",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 18
+        }
+      },
+      "specifier": "\"util.h\""
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/main.c",
+      "score": 50,
+      "why": "imports 4 files, impacts 4 files, and has 15 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 4,
+        "impact": 4,
+        "size": 15,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "include/mylib/api.h",
+      "score": 48,
+      "why": "Used by 2 files, impacts 2 files, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/util.h",
+      "score": 48,
+      "why": "Used by 2 files, impacts 2 files, and has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/private/internal.h",
+      "score": 25,
+      "why": "Used by 1 file, impacts 1 file, and has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/util.c",
+      "score": 25,
+      "why": "imports 2 files, impacts 2 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 2,
+        "impact": 2,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "third_party/vendored.h",
+      "score": 25,
+      "why": "Used by 1 file, impacts 1 file, and has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 88,
+      "grade": "B",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "20% of imports could not be resolved",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 20,
+            "unresolvedPercent": 20
+          },
+          "penalty": 12
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 12 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 12
+          },
+          "gain": 12
+        },
+        {
+          "text": "Resolve the missing imports to gain about 9 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 9
+          },
+          "gain": 9
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "src",
+        "score": 88,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "22% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 11,
+              "unresolvedPercent": 22
+            },
+            "penalty": 12
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 12 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 12
+            },
+            "gain": 12
+          },
+          {
+            "text": "Resolve the missing imports to gain about 11 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 11
+            },
+            "gain": 11
+          }
+        ]
+      },
+      {
+        "path": "include",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "include/mylib",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "src/private",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "third_party",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** ReportImprovements - suggested clean-ups, each fixing one or more findings. */
+import { localizeImprovementMessage } from '../../../services/engine-text'
 import { computed, ref, watch } from 'vue'
 import { CircleCheck } from '@lucide/vue'
 import type { ReportImprovement } from '../../../api/scan-report-types'
@@ -56,7 +57,7 @@ watch(
           :label="messages.severityLabel(row.severity)"
         />
         <div>
-          <p class="row__message">{{ row.message }}</p>
+          <p class="row__message">{{ localizeImprovementMessage(row.message, messages) }}</p>
           <p class="row__meta">{{ messages.improvementsRelated(row.relatedFindingIds.length) }}</p>
         </div>
       </li>

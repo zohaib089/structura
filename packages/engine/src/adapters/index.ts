@@ -60,7 +60,19 @@ export {
   CSHARP_ADAPTER_VERSION,
   createCSharpAdapter
 } from './csharp/adapter.js'
+export {
+  C_CPP_ADAPTER_ID,
+  C_CPP_ADAPTER_VERSION,
+  createCCppAdapter
+} from './c-cpp/adapter.js'
+export { CIncludeResolver, parseCompileCommands, type CIncludeContext, type CIncludeDirs } from './c-cpp/resolver.js'
 export { readCSharpNamespaces } from './csharp/extract.js'
+export {
+  PHP_ADAPTER_ID,
+  PHP_ADAPTER_VERSION,
+  createPhpAdapter
+} from './php/adapter.js'
+export { PhpResolver, parseComposerAutoload, type PhpResolverContext } from './php/resolver.js'
 export { CSharpResolver, parseCsprojProjectReferences, type CSharpResolverContext } from './csharp/resolver.js'
 export { parseJsonc } from './ts-js/jsonc.js'
 export { sanitizeDocSummary } from './doc-summary.js'

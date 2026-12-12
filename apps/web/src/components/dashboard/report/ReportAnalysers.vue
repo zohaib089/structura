@@ -3,6 +3,7 @@
  * ReportAnalysers - flat table of analyser (check) run records. Used for the secondary
  * "what we could not check" section of the summary: skipped checks and checks that did not finish.
  */
+import { localizeAnalyserReason } from '../../../services/engine-text'
 import {
   analyserStatusCssVar,
   type ReportAnalyserRow
@@ -39,7 +40,7 @@ defineProps<{
           </td>
           <td>{{ row.status === 'skipped' ? '—' : formatDuration(row.durationMs) }}</td>
           <td>
-            <span v-if="row.reason" class="reason">{{ row.reason }}</span>
+            <span v-if="row.reason" class="reason">{{ localizeAnalyserReason(row.reason, messages) }}</span>
             <span v-else class="muted">{{ messages.analyserSkippedNoReason }}</span>
           </td>
         </tr>

@@ -32,9 +32,13 @@ import { parseSwiftPackageManifest, type SwiftManifestTarget } from '../adapters
 import { SwiftResolver } from '../adapters/swift/resolver.js'
 import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../adapters/rust/adapter.js'
 import { RustResolver } from '../adapters/rust/resolver.js'
+import { C_CPP_ADAPTER_ID, C_CPP_ADAPTER_VERSION, createCCppAdapter } from '../adapters/c-cpp/adapter.js'
+import { CIncludeResolver, parseCompileCommands, type CIncludeDirs } from '../adapters/c-cpp/resolver.js'
 import { CSHARP_ADAPTER_ID, CSHARP_ADAPTER_VERSION, createCSharpAdapter } from '../adapters/csharp/adapter.js'
 import { readCSharpNamespaces } from '../adapters/csharp/extract.js'
 import { CSharpResolver, parseCsprojProjectReferences } from '../adapters/csharp/resolver.js'
+import { PHP_ADAPTER_ID, PHP_ADAPTER_VERSION, createPhpAdapter } from '../adapters/php/adapter.js'
+import { PhpResolver, parseComposerAutoload, type PhpComposerAutoload } from '../adapters/php/resolver.js'
 import { GraphBuilder } from '../graph/builder.js'
 import { GraphVersionUnsupported } from '../graph/errors.js'
 import { serializeGraph } from '../graph/canonical.js'
@@ -705,6 +709,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const rustAdapter = createRustAdapter()
   const swiftAdapter = createSwiftAdapter()
   const csharpAdapter = createCSharpAdapter()
+  const cCppAdapter = createCCppAdapter()
+  const phpAdapter = createPhpAdapter()
   const kotlinAdapter = createKotlinAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
@@ -713,7 +719,9 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'swift') return { adapter: swiftAdapter, id: SWIFT_ADAPTER_ID, version: SWIFT_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
+    if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
     if (language === 'csharp') return { adapter: csharpAdapter, id: CSHARP_ADAPTER_ID, version: CSHARP_ADAPTER_VERSION }
+    if (language === 'php') return { adapter: phpAdapter, id: PHP_ADAPTER_ID, version: PHP_ADAPTER_VERSION }
     return { adapter: tsAdapter, id: TS_JS_ADAPTER_ID, version: TS_JS_ADAPTER_VERSION }
   }
   const cache = new ContentCache(cacheDirectory ?? defaultCacheDir(rootAbs), cacheDirectory !== undefined)
@@ -747,6 +755,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('rust')) await rustAdapter.load()
       if (analyseLanguages.has('swift')) await swiftAdapter.load()
       if (analyseLanguages.has('csharp')) await csharpAdapter.load()
+      if (analyseLanguages.has('c') || analyseLanguages.has('cpp')) await cCppAdapter.load()
+      if (analyseLanguages.has('php')) await phpAdapter.load()
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
     }
     for (const file of walk.files) {
@@ -923,6 +933,43 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     csharpProjects.set(file.path, parseCsprojProjectReferences(decodeSource(read.content).text))
   }
   const csharpResolver = CSharpResolver.create({ namespaces: csharpNamespaces, projects: csharpProjects })
+  const cPerFile = new Map<string, CIncludeDirs>()
+  const cGlobal: CIncludeDirs = { quote: [], angle: [] }
+  let cHasDatabase = false
+  for (const file of walk.files) {
+    if (baseName(file.path) !== 'compile_commands.json') continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    const parsedDb = parseCompileCommands(decodeSource(read.content).text, parentPath(file.path) ?? ROOT_PATH, rootAbs)
+    for (const [path, dirs] of parsedDb.perFile) {
+      const existing = cPerFile.get(path)
+      if (existing) cPerFile.set(path, { quote: [...new Set([...existing.quote, ...dirs.quote])], angle: [...new Set([...existing.angle, ...dirs.angle])] })
+      else cPerFile.set(path, dirs)
+    }
+    if (parsedDb.global) {
+      cHasDatabase = true
+      for (const dir of parsedDb.global.quote) if (!cGlobal.quote.includes(dir)) cGlobal.quote.push(dir)
+      for (const dir of parsedDb.global.angle) if (!cGlobal.angle.includes(dir)) cGlobal.angle.push(dir)
+    }
+  }
+  const cIncludeResolver = CIncludeResolver.create({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    perFile: cPerFile,
+    global: cHasDatabase ? cGlobal : null
+  })
+  const phpComposers = new Map<string, PhpComposerAutoload>()
+  for (const file of walk.files) {
+    if (baseName(file.path) !== 'composer.json') continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    phpComposers.set(parentPath(file.path) ?? ROOT_PATH, parseComposerAutoload(decodeSource(read.content).text))
+  }
+  const phpResolver = PhpResolver.create({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    composers: phpComposers
+  })
 
   const resolveReference = (reference: ExtractedReference, file: WalkFile, literal: string | null): ResolveOutcome => {
     if (literal === null) return { kind: 'unresolved', reason: 'non-literal-specifier' }
@@ -960,7 +1007,11 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
             ? rustResolver.resolveAll(literal, file.path)
             : file.language === 'csharp'
               ? csharpResolver.resolveAll(literal, file.path)
-              : [resolveReference(reference, file, literal)]
+              : file.language === 'c' || file.language === 'cpp'
+                ? cIncludeResolver.resolveAll(literal, file.path)
+              : file.language === 'php'
+                ? phpResolver.resolveAll(literal, file.path)
+                : [resolveReference(reference, file, literal)]
       for (const outcome of outcomes) {
       const edgeSpecifier = literal === null ? NON_LITERAL_SPECIFIER : literal
       const target = rememberTarget(builder, outcome, file.path, edgeSpecifier)

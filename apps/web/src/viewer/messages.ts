@@ -1,8 +1,9 @@
 import type { WebLocale } from '../services/locale'
 import { hotspotViewerMessages } from './hotspot-locale-overrides'
 import { viewerChromeMessages } from './viewer-chrome-locale-overrides'
+import { viewerEngineEn, viewerEngineMessages, type ViewerEngineMessages } from './viewer-engine-locale-overrides'
 
-export interface ViewerMessages {
+export interface ViewerMessages extends ViewerEngineMessages {
   title: string
   samplePill: string
   sampleFooter: string
@@ -294,6 +295,7 @@ export interface ViewerMessages {
 }
 
 const en: ViewerMessages = {
+  ...viewerEngineEn,
   title: 'Architecture viewer',
   samplePill: 'Sample data',
   sampleFooter: 'Showing bundled sample data, not your repository',
@@ -610,15 +612,15 @@ const en: ViewerMessages = {
 
 const messages: Record<WebLocale, ViewerMessages> = {
   en,
-  pt: { ...en, ...hotspotViewerMessages.pt, ...viewerChromeMessages.pt },
-  it: { ...en, ...hotspotViewerMessages.it, ...viewerChromeMessages.it },
-  fr: { ...en, ...hotspotViewerMessages.fr, ...viewerChromeMessages.fr },
-  nl: { ...en, ...hotspotViewerMessages.nl, ...viewerChromeMessages.nl },
-  es: { ...en, ...hotspotViewerMessages.es, ...viewerChromeMessages.es },
-  ja: { ...en, ...hotspotViewerMessages.ja, ...viewerChromeMessages.ja },
-  'zh-Hans': { ...en, ...hotspotViewerMessages['zh-Hans'], ...viewerChromeMessages['zh-Hans'] },
-  hi: { ...en, ...hotspotViewerMessages.hi, ...viewerChromeMessages.hi },
-  ur: { ...en, ...hotspotViewerMessages.ur, ...viewerChromeMessages.ur }
+  pt: { ...en, ...hotspotViewerMessages.pt, ...viewerChromeMessages.pt, ...viewerEngineMessages.pt },
+  it: { ...en, ...hotspotViewerMessages.it, ...viewerChromeMessages.it, ...viewerEngineMessages.it },
+  fr: { ...en, ...hotspotViewerMessages.fr, ...viewerChromeMessages.fr, ...viewerEngineMessages.fr },
+  nl: { ...en, ...hotspotViewerMessages.nl, ...viewerChromeMessages.nl, ...viewerEngineMessages.nl },
+  es: { ...en, ...hotspotViewerMessages.es, ...viewerChromeMessages.es, ...viewerEngineMessages.es },
+  ja: { ...en, ...hotspotViewerMessages.ja, ...viewerChromeMessages.ja, ...viewerEngineMessages.ja },
+  'zh-Hans': { ...en, ...hotspotViewerMessages['zh-Hans'], ...viewerChromeMessages['zh-Hans'], ...viewerEngineMessages['zh-Hans'] },
+  hi: { ...en, ...hotspotViewerMessages.hi, ...viewerChromeMessages.hi, ...viewerEngineMessages.hi },
+  ur: { ...en, ...hotspotViewerMessages.ur, ...viewerChromeMessages.ur, ...viewerEngineMessages.ur }
 }
 
 export function viewerMessages(locale: WebLocale): ViewerMessages {
