@@ -47,7 +47,6 @@ import {
 } from './overview'
 import { parseGraphFile, type ParseHandle } from './parse-client'
 import './graph-surface.css'
-import { SEVERITY_LABELS } from '../services/severity-display'
 import { resolveGraphNodeId } from '../services/graph-node-focus'
 import type { ViewerReportFinding } from './report-types'
 import { scanReportMessages } from '../services/scan-report-messages'
@@ -1715,7 +1714,7 @@ const snippet = 'layers: []\nrules: []\n'
       </span>
       <!-- G4d: the footer key uses the same icons as the node discs, so severity never reads by colour alone. -->
       <span v-if="severityLegend.length > 0" class="status-severity" data-testid="severity-colour-legend">
-        <span v-for="sev in severityLegend" :key="sev" class="sev-key"><OctagonAlert v-if="sev === 'critical'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><TriangleAlert v-else-if="sev === 'high'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><CircleAlert v-else-if="sev === 'medium'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><Info v-else class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" />{{ SEVERITY_LABELS[sev] }}</span>
+        <span v-for="sev in severityLegend" :key="sev" class="sev-key"><OctagonAlert v-if="sev === 'critical'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><TriangleAlert v-else-if="sev === 'high'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><CircleAlert v-else-if="sev === 'medium'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><Info v-else class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" />{{ messages.severityLabels[sev] }}</span>
       </span>
       <span v-if="sample" class="pill">{{ messages.samplePill }}</span>
       <span class="status-pan">{{ panStatus }}</span>

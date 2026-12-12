@@ -291,6 +291,8 @@ export interface ViewerMessages extends ViewerEngineMessages {
   showHotspotsTooltip: string
   hotspotLegendTitle: string
   hotspotBandLabels: { low: string; medium: string; high: string }
+  /** Footer severity key: same words as the scan report's severity labels. */
+  severityLabels: { critical: string; high: string; medium: string; low: string; info: string }
   riskToChangeLabel: string
   riskToChangeValue: string
 }
@@ -606,6 +608,7 @@ const en: ViewerMessages = {
   showHotspotsTooltip: 'Colour files by how risky they are to change',
   hotspotLegendTitle: 'Risk to change',
   hotspotBandLabels: { low: 'Low', medium: 'Medium', high: 'High' },
+  severityLabels: { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' },
   riskToChangeLabel: 'Risk to change',
   riskToChangeValue: '{score} ({band})'
 

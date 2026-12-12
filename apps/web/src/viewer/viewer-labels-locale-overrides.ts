@@ -62,6 +62,7 @@ export const VIEWER_LABEL_KEYS = [
   'filterOpen',
   'legendTitle',
   'legendCount',
+  'severityLabels',
   'focusBar',
   'focusEnter',
   'focusExit',
@@ -468,7 +469,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'Nenhum valor memorizado neste arquivo.',
     openCallTooltip: 'Abrir {name} na linha {line}',
     methodOf: 'em {parent}',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'Crítica', high: 'Alta', medium: 'Média', low: 'Baixa', info: 'Informação' }
   },
   it: {
     title: 'Visualizzatore dell’architettura',
@@ -699,7 +701,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'Nessun valore memorizzato in questo file.',
     openCallTooltip: 'Apri {name} alla riga {line}',
     methodOf: 'su {parent}',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'Critica', high: 'Alta', medium: 'Media', low: 'Bassa', info: 'Informazione' }
   },
   fr: {
     title: 'Visionneuse d’architecture',
@@ -931,7 +934,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'Aucune valeur mémorisée dans ce fichier.',
     openCallTooltip: 'Ouvrir {name} à la ligne {line}',
     methodOf: 'sur {parent}',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'Critique', high: 'Élevée', medium: 'Moyenne', low: 'Faible', info: 'Information' }
   },
   nl: {
     title: 'Architectuurweergave',
@@ -1162,7 +1166,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'Geen onthouden waarden in dit bestand.',
     openCallTooltip: '{name} openen op regel {line}',
     methodOf: 'op {parent}',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'Kritiek', high: 'Hoog', medium: 'Gemiddeld', low: 'Laag', info: 'Informatie' }
   },
   es: {
     title: 'Visor de arquitectura',
@@ -1394,7 +1399,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'Este archivo no guarda ningún valor.',
     openCallTooltip: 'Abrir {name} en la línea {line}',
     methodOf: 'en {parent}',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'Crítica', high: 'Alta', medium: 'Media', low: 'Baja', info: 'Información' }
   },
   ja: {
     title: 'アーキテクチャビューア',
@@ -1625,7 +1631,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'このファイルに保持されている値はありません。',
     openCallTooltip: '{name} を {line} 行目で開く',
     methodOf: '{parent} の',
-    riskToChangeValue: '{score}（{band}）'
+    riskToChangeValue: '{score}（{band}）',
+    severityLabels: { critical: '重大', high: '高', medium: '中', low: '低', info: '情報' }
   },
   'zh-Hans': {
     title: '架构查看器',
@@ -1856,7 +1863,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: '此文件中没有保存任何值。',
     openCallTooltip: '在第 {line} 行打开 {name}',
     methodOf: '属于 {parent}',
-    riskToChangeValue: '{score}（{band}）'
+    riskToChangeValue: '{score}（{band}）',
+    severityLabels: { critical: '严重', high: '高', medium: '中', low: '低', info: '信息' }
   },
   hi: {
     title: 'आर्किटेक्चर व्यूअर',
@@ -2087,7 +2095,8 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'इस फ़ाइल में कोई मान सहेजा नहीं गया।',
     openCallTooltip: '{name} को पंक्ति {line} पर खोलें',
     methodOf: '{parent} पर',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'गंभीर', high: 'उच्च', medium: 'मध्यम', low: 'कम', info: 'जानकारी' }
   },
   ur: {
     title: 'آرکیٹیکچر ویور',
@@ -2318,6 +2327,7 @@ export const viewerLabelsMessages: Record<Exclude<WebLocale, 'en'>, ViewerLabels
     stateEmpty: 'اس فائل میں کوئی قدر محفوظ نہیں۔',
     openCallTooltip: '{name} کو لائن {line} پر کھولیں',
     methodOf: '{parent} پر',
-    riskToChangeValue: '{score} ({band})'
+    riskToChangeValue: '{score} ({band})',
+    severityLabels: { critical: 'سنگین', high: 'بلند', medium: 'درمیانہ', low: 'کم', info: 'معلومات' }
   }
 }
