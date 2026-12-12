@@ -6,10 +6,25 @@ export interface JavaResolverContext {
   ignoredPaths: readonly string[]
   /** Repo-relative `.java` path → package name. The empty string is the default package. */
   packages: ReadonlyMap<string, string>
+  /**
+   * JVM source extensions a type name can resolve to. Defaults to `.java`. A mixed Java/Kotlin scan passes
+   * `['.java', '.kt']` so Kotlin and Java files resolve each other.
+   */
+  extensions?: readonly string[]
+  /**
+   * Kotlin top-level declarations (`pkg.name` → declaring files), for imports of functions, properties and
+   * typealiases that do not live in a file named after them.
+   */
+  topLevel?: ReadonlyMap<string, readonly string[]>
 }
 
 const MAVEN_MAIN = 'src/main/java'
 const MAVEN_TEST = 'src/test/java'
+const KOTLIN_MAIN = 'src/main/kotlin'
+const KOTLIN_TEST = 'src/test/kotlin'
+const JAVA_EXTENSIONS: readonly string[] = ['.java']
+/** Gradle/Maven source sets: main before test, Java before Kotlin. */
+const SOURCE_SET_MARKERS: readonly string[] = [MAVEN_MAIN, KOTLIN_MAIN, MAVEN_TEST, KOTLIN_TEST]
 
 function dirOf(path: string): string {
   const index = path.lastIndexOf('/')
@@ -38,9 +53,9 @@ function dottedToPath(name: string): string {
   return name.replace(/\./g, '/')
 }
 
-/** `src/main/java` / `src/test/java` prefix of a file path, when present. */
+/** `src/{main,test}/{java,kotlin}` prefix of a file path, when present. */
 export function mavenSourceRootOf(path: string): string | undefined {
-  for (const marker of [MAVEN_MAIN, MAVEN_TEST]) {
+  for (const marker of SOURCE_SET_MARKERS) {
     if (path === marker || path.startsWith(`${marker}/`)) return marker
     const needle = `/${marker}/`
     const index = path.indexOf(needle)
@@ -77,8 +92,10 @@ export function discoverJavaSourceRoots(
   return [...roots].sort((a, b) => {
     const rank = (root: string): number => {
       if (root === MAVEN_MAIN || root.endsWith(`/${MAVEN_MAIN}`)) return 0
-      if (root === MAVEN_TEST || root.endsWith(`/${MAVEN_TEST}`)) return 1
-      return 2
+      if (root === KOTLIN_MAIN || root.endsWith(`/${KOTLIN_MAIN}`)) return 1
+      if (root === MAVEN_TEST || root.endsWith(`/${MAVEN_TEST}`)) return 2
+      if (root === KOTLIN_TEST || root.endsWith(`/${KOTLIN_TEST}`)) return 3
+      return 4
     }
     const delta = rank(a) - rank(b)
     if (delta !== 0) return delta
@@ -86,11 +103,15 @@ export function discoverJavaSourceRoots(
   })
 }
 
-/** `.java` files in a package directory, excluding `package-info` and `module-info`. */
-export function packageJavaFiles(files: ReadonlySet<string>, packageDir: string): string[] {
+/** JVM source files in a package directory, excluding `package-info` and `module-info`. */
+export function packageJavaFiles(
+  files: ReadonlySet<string>,
+  packageDir: string,
+  extensions: readonly string[] = JAVA_EXTENSIONS
+): string[] {
   const out: string[] = []
   for (const path of files) {
-    if (!path.endsWith('.java')) continue
+    if (!extensions.some(extension => path.endsWith(extension))) continue
     const name = path.slice(path.lastIndexOf('/') + 1)
     if (name === 'package-info.java' || name === 'module-info.java') continue
     if (packageDir === '.') {
@@ -124,9 +145,11 @@ function parentName(name: string): string | undefined {
 
 export class JavaResolver implements ModuleResolver {
   private readonly roots: string[]
+  private readonly extensions: readonly string[]
 
   private constructor(private readonly context: JavaResolverContext) {
     this.roots = discoverJavaSourceRoots(context.files, context.packages)
+    this.extensions = context.extensions ?? JAVA_EXTENSIONS
   }
 
   static create(context: JavaResolverContext): JavaResolver {
@@ -147,8 +170,14 @@ export class JavaResolver implements ModuleResolver {
   }
 
   private typeFile(type: string, fromPath: string): { files: string[]; ignored: boolean; outside: boolean } {
-    const rel = `${dottedToPath(type)}.java`
-    return this.collect(rel, fromPath)
+    const merged = { files: [] as string[], ignored: false, outside: false }
+    for (const extension of this.extensions) {
+      const found = this.collect(`${dottedToPath(type)}${extension}`, fromPath)
+      merged.files.push(...found.files)
+      merged.ignored ||= found.ignored
+      merged.outside ||= found.outside
+    }
+    return merged
   }
 
   private filesInPackage(packageName: string, fromPath: string): { files: string[]; ignored: boolean; outside: boolean } {
@@ -166,7 +195,7 @@ export class JavaResolver implements ModuleResolver {
         ignored = true
         continue
       }
-      for (const file of packageJavaFiles(this.context.files, dir)) found.add(file)
+      for (const file of packageJavaFiles(this.context.files, dir, this.extensions)) found.add(file)
     }
     return { files: [...found].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), ignored, outside }
   }
@@ -195,7 +224,7 @@ export class JavaResolver implements ModuleResolver {
     for (const root of this.orderedRoots(fromPath)) {
       const dir = this.joinUnderRoot(root, rel)
       if (dir === undefined) continue
-      if (packageJavaFiles(this.context.files, dir).length > 0) return true
+      if (packageJavaFiles(this.context.files, dir, this.extensions).length > 0) return true
     }
     return false
   }
@@ -240,6 +269,8 @@ export class JavaResolver implements ModuleResolver {
       const enclosing = this.typeFile(parent, fromPath)
       if (enclosing.files.length > 0) return enclosing.files.map(fileOutcome)
     }
+    const declared = this.context.topLevel?.get(parsed.base)
+    if (declared && declared.length > 0) return [...declared].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map(fileOutcome)
     if (direct.ignored) return [{ kind: 'unresolved', reason: 'target-ignored' }]
     if (this.missedInProject(parsed.base, fromPath) || (parent !== undefined && this.missedInProject(parent, fromPath))) {
       return [{ kind: 'unresolved', reason: 'not-found' }]

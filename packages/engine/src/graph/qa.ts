@@ -71,7 +71,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   python: 'Python',
   vue: 'Vue',
   rust: 'Rust',
-  csharp: 'C#'
+  csharp: 'C#',
+  kotlin: 'Kotlin'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'
