@@ -1,0 +1,1 @@
+int heavyWork() => 42;
