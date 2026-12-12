@@ -14,6 +14,7 @@ test('detects languages by extension', () => {
   assert.equal(detectLanguage('src/Program.cs').id, 'csharp')
   assert.equal(detectLanguage('src/Main.kt').id, 'kotlin')
   assert.equal(detectLanguage('build.gradle.kts').id, 'kotlin')
+  assert.equal(detectLanguage('lib/main.dart').id, 'dart')
   assert.deepEqual(detectLanguage('package.json'), { id: 'json', category: 'data' })
   assert.equal(detectLanguage('README.md').category, 'doc')
 })
