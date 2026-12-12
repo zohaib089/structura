@@ -44,6 +44,7 @@ const BY_EXTENSION: Readonly<Record<string, LanguageInfo>> = {
   '.rb': code('ruby'),
   '.php': code('php'),
   '.scala': code('scala'),
+  '.sc': code('scala'),
   '.dart': code('dart'),
   '.lua': code('lua'),
   '.c': c,
