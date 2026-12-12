@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
+  readGraph,
   ChangeScopeUsageError,
   GraphNodeNotFoundError,
   changesFromPaths,
@@ -240,6 +243,22 @@ export interface ChangeScopeCheckInput {
   files?: readonly string[]
   depth?: number
   top?: number
+  /** graph.json of the tree before the change; used for deleted files and the old path of renames. */
+  baseGraphPath?: string
+}
+
+function readBaseGraph(path: string): Graph {
+  let text: string
+  try {
+    text = readFileSync(resolve(path), 'utf8')
+  } catch {
+    throw new McpToolError('cannot read baseGraphPath: ' + path)
+  }
+  try {
+    return readGraph(text).graph
+  } catch (error) {
+    throw new McpToolError('baseGraphPath is not a readable graph.json: ' + (error instanceof Error ? error.message : String(error)))
+  }
 }
 
 export function changeScopeCheck(graph: Graph, input: ChangeScopeCheckInput): ChangeScopeResult {
@@ -252,7 +271,8 @@ export function changeScopeCheck(graph: Graph, input: ChangeScopeCheckInput): Ch
     ...(hasFiles ? changesFromPaths(input.files as readonly string[]) : [])
   ]
   try {
-    return checkChangeScope(graph, input.plan, changes, { depth: input.depth, top: input.top })
+    const baseGraph = typeof input.baseGraphPath === 'string' && input.baseGraphPath.length > 0 ? readBaseGraph(input.baseGraphPath) : undefined
+    return checkChangeScope(graph, input.plan, changes, { depth: input.depth, top: input.top, baseGraph })
   } catch (error) {
     if (error instanceof ChangeScopeUsageError) throw new McpToolError(error.message)
     throw error

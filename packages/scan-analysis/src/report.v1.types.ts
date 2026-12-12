@@ -1,6 +1,6 @@
-/** 1.2.0 adds the optional changeScope section; 1.1.0 added gitInsight. Older reports remain valid. */
-export const REPORT_SCHEMA_VERSION = '1.2.0' as const
-export type ReportSchemaVersion = '1.0.0' | '1.1.0' | typeof REPORT_SCHEMA_VERSION
+/** 1.3.0 adds impact.radiusFrom to changeScope; 1.2.0 added changeScope and 1.1.0 gitInsight. Older reports remain valid. */
+export const REPORT_SCHEMA_VERSION = '1.3.0' as const
+export type ReportSchemaVersion = '1.0.0' | '1.1.0' | '1.2.0' | typeof REPORT_SCHEMA_VERSION
 
 export type AnalyserRunStatus = 'ran' | 'skipped' | 'failed' | 'timeout'
 export type FindingSection =
@@ -121,6 +121,8 @@ export interface ChangeScopeBucket {
 export interface ChangeScopeImpact {
   /** False when none of the change's paths is a file in the graph. */
   inGraph: boolean
+  /** Graph the radius came from: the scanned graph, the base graph, or both (1.3.0; absent in 1.2.0 reports). */
+  radiusFrom?: 'head' | 'base' | 'head+base'
   direct: ChangeScopeBucket
   transitive: ChangeScopeBucket
 }

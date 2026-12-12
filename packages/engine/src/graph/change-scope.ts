@@ -27,6 +27,12 @@ export interface ChangeScopeBucket {
 export interface ChangeScopeImpact {
   /** False when none of the change's paths is a file node in the graph (new files, or a graph from the other side of the change). */
   inGraph: boolean
+  /**
+   * Graph the radius came from: "head" (the scanned graph), "base" (the base graph only), or "head+base"
+   * (a rename whose new path is in the head graph and whose old path is only in the base graph).
+   * "head" when neither graph has the file.
+   */
+  radiusFrom: ChangeScopeRadiusFrom
   /** Files that import the changed file directly. */
   direct: ChangeScopeBucket
   /** Files reached through two or more import hops, within the depth limit. */
@@ -50,7 +56,15 @@ export interface ChangeScopeResult {
 export interface ChangeScopeOptions {
   depth?: number
   top?: number
+  /**
+   * Graph of the tree before the change. Used only for paths that are missing from the head graph
+   * (deleted files, and the old path of a rename), so they get a real impact radius.
+   */
+  baseGraph?: Graph
 }
+
+/** Which graph an impact radius was computed from. */
+export type ChangeScopeRadiusFrom = 'head' | 'base' | 'head+base'
 
 export class ChangeScopeUsageError extends Error {
   readonly exitCode = 2
@@ -382,18 +396,31 @@ function impactOf(
   change: ChangedFile,
   changedPaths: ReadonlySet<string>,
   depthLimit: number,
-  top: number
+  top: number,
+  base?: { graph: Graph; nodesById: Map<string, GraphNode> }
 ): ChangeScopeImpact {
   const best = new Map<string, number>()
   let inGraph = false
+  let usedHead = false
+  let usedBase = false
   for (const path of pathsOf(change)) {
     const id = fileId(path)
-    if (nodesById.get(id)?.kind !== 'file') continue
+    let walkGraph = graph
+    let walkNodes = nodesById
+    if (nodesById.get(id)?.kind === 'file') {
+      usedHead = true
+    } else if (base !== undefined && base.nodesById.get(id)?.kind === 'file') {
+      walkGraph = base.graph
+      walkNodes = base.nodesById
+      usedBase = true
+    } else {
+      continue
+    }
     inGraph = true
-    const walk = walkFileImpact(graph, id, 'downstream', { depthLimit })
+    const walk = walkFileImpact(walkGraph, id, 'downstream', { depthLimit })
     for (const entry of walk.paths) {
       const leaf = entry.nodes.at(-1)
-      const node = leaf === undefined ? undefined : nodesById.get(leaf)
+      const node = leaf === undefined ? undefined : walkNodes.get(leaf)
       if (node?.kind !== 'file' || changedPaths.has(node.path)) continue
       const known = best.get(node.path)
       if (known === undefined || entry.depth < known) best.set(node.path, entry.depth)
@@ -402,8 +429,10 @@ function impactOf(
   const ordered = [...best.entries()].sort((left, right) => left[1] - right[1] || compareStrings(left[0], right[0]))
   const direct = ordered.filter(([, depth]) => depth === 1).map(([path]) => path)
   const transitive = ordered.filter(([, depth]) => depth > 1).map(([path]) => path)
+  const radiusFrom: ChangeScopeRadiusFrom = usedBase ? (usedHead ? 'head+base' : 'base') : 'head'
   return {
     inGraph,
+    radiusFrom,
     direct: { count: direct.length, top: direct.slice(0, top) },
     transitive: { count: transitive.length, top: transitive.slice(0, top) }
   }
@@ -426,6 +455,7 @@ export function checkChangeScope(
   const plan = normalizePlan(planInput)
   const changes = sortChanges([...changesInput])
   const nodesById = indexNodes(graph)
+  const base = options.baseGraph === undefined ? undefined : { graph: options.baseGraph, nodesById: indexNodes(options.baseGraph) }
   const changedPaths = new Set(changes.flatMap(pathsOf))
   const touched = new Set<string>()
   const inPlan: ChangedFile[] = []
@@ -436,7 +466,7 @@ export function checkChangeScope(
     if (covered.every(entries => entries.length > 0)) {
       inPlan.push(change)
     } else {
-      outOfPlan.push({ ...change, impact: impactOf(graph, nodesById, change, changedPaths, depthLimit, top) })
+      outOfPlan.push({ ...change, impact: impactOf(graph, nodesById, change, changedPaths, depthLimit, top, base) })
     }
   }
   return {

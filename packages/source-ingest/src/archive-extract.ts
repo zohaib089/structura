@@ -127,7 +127,8 @@ async function extractTarArchive(
       if (readEntry.type !== 'File' && readEntry.type !== 'Directory') {
         throw new Error('Archive entries must be regular files or directories.')
       }
-      resolveInsideRoot(destinationRoot, entryPath)
+      // Directory entries from tar end with "/", which is not a traversal.
+      resolveInsideRoot(destinationRoot, readEntry.type === 'Directory' ? entryPath.replace(/\/+$/, '') : entryPath)
       if (readEntry.type === 'File') {
         fileCount += 1
         if (fileCount > options.limits.maxFileCount) {

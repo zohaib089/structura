@@ -41,26 +41,31 @@ Impact reuses the existing import and reexport walk behind `atlasmith impact` an
 
 * A rename is **in plan only if both** its old and new path are covered. Moving `a.ts` to `b.ts` with only `b.ts` planned is reported (as `R a.ts -> b.ts`).
 * A rename's impact is the union of the dependents of the old and the new path.
-* A deleted or renamed-away file only has an impact radius if the graph still contains it. Point `--graph` at a graph scanned at the base commit to see who depended on a deleted file. `scan --report` uses the graph of the scanned tree, so deleted files show `inGraph: false` there.
+* A deleted or renamed-away file is missing from the graph of the tree after the change, so without more input it shows `inGraph: false` and no dependents.
+* **Base graph.** Give the graph of the tree *before* the change and those files get a real radius. For each path of a change, the head graph is used when it has that file; otherwise the base graph is used when it has it. Dependents are then walked on that graph. Each `impact` has `radiusFrom`: `head`, `base`, or `head+base` (a rename whose new path is in the head graph and whose old path is only in the base graph). `inGraph` is true when either graph has the file. Without a base graph, `radiusFrom` is always `head`, as before.
+  * CLI: `--base-graph <graph.json>`, or `--base <ref>` to export the ref with a read-only `git archive` into a temporary directory, scan it and remove it. Nothing is checked out.
+  * MCP: `baseGraphPath` (a path to a graph.json). No git.
+  * Report: `scan --report --scope-base-graph <file>` or `--scope-base <ref>`.
 
 ## CLI
 
 ```sh
 atlasmith change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>)
-                       [--graph <path>] [--depth <n>] [--top <n>] [--json] [--warn-only]
+                       [--graph <path>] [--base-graph <graph.json> | --base <ref>]
+                       [--depth <n>] [--top <n>] [--json] [--warn-only]
 ```
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | nothing changed outside the plan, or `--warn-only` was given (a warning goes to stderr) |
-| 2 | usage error: no plan, no change set, both a diff and a range, unreadable file, bad range or option, unreadable graph |
+| 2 | usage error: no plan, no change set, both a diff and a range, both `--base-graph` and `--base`, unknown `--base` ref, unreadable file, bad range or option, unreadable graph |
 | 5 | files changed outside the plan |
 
-`--json` prints the result object. Human output lists each out-of-plan change with its dependents, then the untouched plan entries.
+`--json` prints the result object. Human output lists each out-of-plan change with its dependents, then the untouched plan entries. A radius taken from the base graph says "from the base graph" (or "from the head and base graph").
 
 ## MCP
 
-`change_scope_check` takes `plan` (required), `diff` and/or `files` (at least one), and optional `depth` and `top`. It returns the result object. It does not run git: pass the diff text. Errors come back as tool errors.
+`change_scope_check` takes `plan` (required), `diff` and/or `files` (at least one), and optional `depth`, `top` and `baseGraphPath` (graph.json from before the change). It returns the result object. It does not run git: pass the diff text. Errors come back as tool errors.
 
 ## Report section
 
@@ -69,4 +74,4 @@ atlasmith scan . --report --scope-plan plan.txt --scope-range origin/main..HEAD
 atlasmith scan . --report --scope-plan plan.json --scope-diff changes.diff
 ```
 
-The section is present only when a plan and a change set were both given (giving one without the other is a usage error, as is giving either without `--report`). The report schema moves to 1.2.0 (additive; 1.0.0 and 1.1.0 reports stay valid). The section has `source` (`kind` and the range when one was used), `plan`, `changedFiles`, `depthLimit`, `inPlan`, `outOfPlan` and `untouchedPlan`. `graph.json` is unchanged: no schema bump.
+The section is present only when a plan and a change set were both given (giving one without the other is a usage error, as is giving either without `--report`). The report schema moved to 1.2.0 for this section and to 1.3.0 when `impact.radiusFrom` was added (both additive; older reports stay valid, and 1.2.0 sections simply lack `radiusFrom`). Add `--scope-base-graph <file>` or `--scope-base <ref>` to get base-graph radii for deleted or renamed-away files. The section has `source` (`kind` and the range when one was used), `plan`, `changedFiles`, `depthLimit`, `inPlan`, `outOfPlan` and `untouchedPlan`. `graph.json` is unchanged: no schema bump.
