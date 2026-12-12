@@ -29,6 +29,8 @@ import { KOTLIN_ADAPTER_ID, KOTLIN_ADAPTER_VERSION, createKotlinAdapter } from '
 import { readKotlinPackage, readKotlinTopLevelNames } from '../adapters/kotlin/extract.js'
 import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../adapters/rust/adapter.js'
 import { RustResolver } from '../adapters/rust/resolver.js'
+import { C_CPP_ADAPTER_ID, C_CPP_ADAPTER_VERSION, createCCppAdapter } from '../adapters/c-cpp/adapter.js'
+import { CIncludeResolver, parseCompileCommands, type CIncludeDirs } from '../adapters/c-cpp/resolver.js'
 import { CSHARP_ADAPTER_ID, CSHARP_ADAPTER_VERSION, createCSharpAdapter } from '../adapters/csharp/adapter.js'
 import { readCSharpNamespaces } from '../adapters/csharp/extract.js'
 import { CSharpResolver, parseCsprojProjectReferences } from '../adapters/csharp/resolver.js'
@@ -703,6 +705,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const javaAdapter = createJavaAdapter()
   const rustAdapter = createRustAdapter()
   const csharpAdapter = createCSharpAdapter()
+  const cCppAdapter = createCCppAdapter()
   const phpAdapter = createPhpAdapter()
   const kotlinAdapter = createKotlinAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
@@ -711,6 +714,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'java') return { adapter: javaAdapter, id: JAVA_ADAPTER_ID, version: JAVA_ADAPTER_VERSION }
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
+    if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
     if (language === 'csharp') return { adapter: csharpAdapter, id: CSHARP_ADAPTER_ID, version: CSHARP_ADAPTER_VERSION }
     if (language === 'php') return { adapter: phpAdapter, id: PHP_ADAPTER_ID, version: PHP_ADAPTER_VERSION }
     return { adapter: tsAdapter, id: TS_JS_ADAPTER_ID, version: TS_JS_ADAPTER_VERSION }
@@ -745,6 +749,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('java')) await javaAdapter.load()
       if (analyseLanguages.has('rust')) await rustAdapter.load()
       if (analyseLanguages.has('csharp')) await csharpAdapter.load()
+      if (analyseLanguages.has('c') || analyseLanguages.has('cpp')) await cCppAdapter.load()
       if (analyseLanguages.has('php')) await phpAdapter.load()
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
     }
@@ -910,6 +915,31 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     csharpProjects.set(file.path, parseCsprojProjectReferences(decodeSource(read.content).text))
   }
   const csharpResolver = CSharpResolver.create({ namespaces: csharpNamespaces, projects: csharpProjects })
+  const cPerFile = new Map<string, CIncludeDirs>()
+  const cGlobal: CIncludeDirs = { quote: [], angle: [] }
+  let cHasDatabase = false
+  for (const file of walk.files) {
+    if (baseName(file.path) !== 'compile_commands.json') continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    const parsedDb = parseCompileCommands(decodeSource(read.content).text, parentPath(file.path) ?? ROOT_PATH, rootAbs)
+    for (const [path, dirs] of parsedDb.perFile) {
+      const existing = cPerFile.get(path)
+      if (existing) cPerFile.set(path, { quote: [...new Set([...existing.quote, ...dirs.quote])], angle: [...new Set([...existing.angle, ...dirs.angle])] })
+      else cPerFile.set(path, dirs)
+    }
+    if (parsedDb.global) {
+      cHasDatabase = true
+      for (const dir of parsedDb.global.quote) if (!cGlobal.quote.includes(dir)) cGlobal.quote.push(dir)
+      for (const dir of parsedDb.global.angle) if (!cGlobal.angle.includes(dir)) cGlobal.angle.push(dir)
+    }
+  }
+  const cIncludeResolver = CIncludeResolver.create({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    perFile: cPerFile,
+    global: cHasDatabase ? cGlobal : null
+  })
   const phpComposers = new Map<string, PhpComposerAutoload>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'composer.json') continue
@@ -957,6 +987,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
             ? rustResolver.resolveAll(literal, file.path)
             : file.language === 'csharp'
               ? csharpResolver.resolveAll(literal, file.path)
+              : file.language === 'c' || file.language === 'cpp'
+                ? cIncludeResolver.resolveAll(literal, file.path)
               : file.language === 'php'
                 ? phpResolver.resolveAll(literal, file.path)
                 : [resolveReference(reference, file, literal)]

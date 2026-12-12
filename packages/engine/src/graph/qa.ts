@@ -72,6 +72,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   vue: 'Vue',
   rust: 'Rust',
   csharp: 'C#',
+  c: 'C',
+  cpp: 'C++',
   php: 'PHP',
   kotlin: 'Kotlin'
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "directory": ".",
+    "file": "src/main.c",
+    "arguments": ["cc", "-Iinclude", "-iquote", "src/private", "-isystem", "third_party", "-c", "src/main.c"]
+  },
+  {
+    "directory": ".",
+    "file": "src/util.c",
+    "command": "cc -Iinclude -c src/util.c"
+  }
+]
