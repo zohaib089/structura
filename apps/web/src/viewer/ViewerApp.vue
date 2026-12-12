@@ -51,6 +51,7 @@ import { SEVERITY_LABELS } from '../services/severity-display'
 import { resolveGraphNodeId } from '../services/graph-node-focus'
 import type { ViewerReportFinding } from './report-types'
 import { scanReportMessages } from '../services/scan-report-messages'
+import { localizeFindingMessage } from '../services/engine-text'
 import type { SeverityCounts } from '../services/scan-report-tree'
 import type { WebLocale } from '../services/locale'
 import { buildNodeDetailSections, internalLinksText } from './node-detail-data'
@@ -149,6 +150,64 @@ const props = withDefaults(
 const locale = props.locale ?? resolvePreferredWebLocale(null, navigator.languages)
 const messages = viewerMessages(locale)
 const reportMessages = computed(() => scanReportMessages(locale))
+
+/** Language ids come straight from the graph file; these are the product names people know them by. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  go: 'Go',
+  java: 'Java',
+  javascript: 'JavaScript',
+  python: 'Python',
+  rust: 'Rust',
+  typescript: 'TypeScript',
+  vue: 'Vue'
+}
+function languageName(language: string | null): string {
+  return language ? (LANGUAGE_NAMES[language] ?? language) : messages.engineLanguageUnknown
+}
+/** Kind names for the filter chips and the details panel; unknown kinds keep the engine's word. */
+const nodeKindLabels: Record<string, string> = {
+  directory: messages.kindTagFolder,
+  file: messages.kindTagFile,
+  ...messages.engineNodeKinds
+}
+const edgeKindLabels: Record<string, string> = messages.engineEdgeKinds
+const importKindLabels: Record<string, string> = messages.engineImportKinds
+const typeOnlyLabels: Record<string, string> = messages.engineTypeOnly
+function capitalised(text: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
+}
+/** The overview model keeps the engine's English role words; translate them where they are drawn. */
+function roleCaptionText(raw: string): { text: string; side: boolean } {
+  if (raw === 'uses') return { text: messages.usesCaption, side: true }
+  if (raw === 'used by') return { text: messages.usedByCaption, side: true }
+  if (raw === 'uses and used by') return { text: messages.engineRoleBoth, side: true }
+  if (raw === 'package') return { text: messages.engineRolePackage, side: false }
+  if (raw.endsWith(' package')) return { text: messages.engineRoleEcosystemPackage(raw.slice(0, -' package'.length)), side: false }
+  return { text: raw, side: false }
+}
+const displayNodes = computed(() =>
+  (overview.value?.nodes ?? []).map((node) => {
+    if (node.cluster && node.id.startsWith('cluster:')) {
+      const label = (messages.engineClusterLabels as Record<string, string>)[node.id.slice('cluster:'.length)]
+      return label ? { ...node, label } : node
+    }
+    if (!node.roleCaption) return node
+    const caption = roleCaptionText(node.roleCaption)
+    return { ...node, roleCaption: caption.text, roleCaptionSide: caption.side }
+  })
+)
+const displayHalfCaptions = computed(() =>
+  overview.value?.halfCaptions?.map((caption) => ({
+    ...caption,
+    title: capitalised(caption.side === 'uses' ? messages.usesCaption : messages.usedByCaption)
+  }))
+)
+function findingText(finding: { message: string; rule?: string | null; tool?: string | null }): string {
+  return localizeFindingMessage(finding, reportMessages.value)
+}
+function findingLine(line: number): string {
+  return reportMessages.value.engineFindingLine(numbers.format(line))
+}
 const direction = webLocaleDirection(locale)
 const numbers = new Intl.NumberFormat(locale)
 const knownKinds = new Set(['directory', 'file', 'symbol', 'external', 'unresolved'])
@@ -1196,8 +1255,8 @@ const snippet = 'layers: []\nrules: []\n'
         :inferred="filters.provenance.inferred"
         :unresolved="filters.provenance.unresolved"
         :drift-only="filters.driftOnly"
-        :kinds="(index?.kinds ?? []).map((id) => ({ id, label: id, checked: !filters.kinds || filters.kinds.includes(id) }))"
-        :languages="(index?.languages ?? []).map((id) => ({ id, label: id || '—', checked: !filters.languages || filters.languages.includes(id) }))"
+        :kinds="(index?.kinds ?? []).map((id) => ({ id, label: nodeKindLabels[id] ?? id, checked: !filters.kinds || filters.kinds.includes(id) }))"
+        :languages="(index?.languages ?? []).map((id) => ({ id, label: languageName(id), checked: !filters.languages || filters.languages.includes(id) }))"
         :extracted-text="messages.provExtracted"
         :inferred-text="messages.provInferred"
         :unresolved-text="messages.provUnresolved"
@@ -1363,7 +1422,7 @@ const snippet = 'layers: []\nrules: []\n'
         ref="graphCanvas"
         :restore-view="restoreView"
         :keep-view="keepView"
-        :nodes="overview.nodes"
+        :nodes="displayNodes"
         :edges="overview.edges"
         :positions="overview.positions"
         :total-nodes="graph.summary.nodes"
@@ -1388,7 +1447,7 @@ const snippet = 'layers: []\nrules: []\n'
         :nucleus-id="nucleusId"
         :ring-count="ringCount"
         :ring-radii="overview.ringRadii"
-        :half-captions="overview.halfCaptions"
+        :half-captions="displayHalfCaptions"
         :label-placements="overview.labelPlacements"
         :fit-bump="fitSignature"
         :show-all-cross="showAllCross"
@@ -1600,6 +1659,12 @@ const snippet = 'layers: []\nrules: []\n'
         @open-call="onOpenCall"
         :summary-state="fileSummaryStatus"
         :severity-label="reportMessages.severityLabel"
+        :edge-kind-labels="edgeKindLabels"
+        :import-kind-labels="importKindLabels"
+        :type-only-labels="typeOnlyLabels"
+        :node-kind-labels="nodeKindLabels"
+        :finding-text="findingText"
+        :finding-line="findingLine"
         :detail="detail"
         :sections="nodeDetailSections"
         :findings="panelFindings"
@@ -1619,6 +1684,7 @@ const snippet = 'layers: []\nrules: []\n'
         :honesty="messages.coverageHonesty"
         :skipped-note="messages.coverageSkippedNote"
         :language="messages.coverageColLanguage"
+        :language-name="languageName"
         :parsed="messages.coverageColParsed"
         :partial="messages.coverageColPartial"
         :failed="messages.coverageColFailed"

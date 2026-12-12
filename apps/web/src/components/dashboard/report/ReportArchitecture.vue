@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localizeArchitectureRule, localizeLinkKind, localizeProvenance } from '../../../services/engine-text'
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import ErrorState from '../../ui/ErrorState.vue'
@@ -91,7 +92,7 @@ const findings = computed(() => architecture.value?.findings ?? [])
           <tr v-for="(finding, index) in findings" :key="`${finding.file}:${finding.line}:${index}`">
             <td>{{ finding.from }}</td>
             <td>{{ finding.to }}</td>
-            <td>{{ finding.edgeKind }}</td>
+            <td>{{ localizeLinkKind(finding.edgeKind, messages) }}</td>
             <td>
               <code>{{ finding.file }}:{{ finding.line }}</code>
               <RouterLink
@@ -102,8 +103,8 @@ const findings = computed(() => architecture.value?.findings ?? [])
                 {{ messages.showInGraph }}
               </RouterLink>
             </td>
-            <td>{{ finding.rule }}</td>
-            <td>{{ finding.provenance }}</td>
+            <td>{{ localizeArchitectureRule(finding.rule, messages) }}</td>
+            <td>{{ localizeProvenance(finding.provenance, messages) }}</td>
           </tr>
         </tbody>
       </table>

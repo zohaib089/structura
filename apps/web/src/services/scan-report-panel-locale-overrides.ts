@@ -463,8 +463,8 @@ export const scanReportPanelMessages: Record<Exclude<WebLocale, 'en'>, ScanRepor
     sectionLabel: (section) => ({ history: 'Cronologia', violations: 'Violazioni del codice', security: 'Sicurezza', badPractices: 'Cattive pratiche', improvements: 'Miglioramenti', removals: 'Rimozioni' } satisfies Record<ReportSection, string>)[section],
     seeAllFindings: (total) => total === 1 ? 'Vedi il problema' : `Vedi tutti i ${total.toLocaleString('it')} problemi`,
     severityCount: (label, count) => `${label}: ${count}`,
-    severityLabel: (severity) => ({ info: 'Info', low: 'Bassa', medium: 'Media', high: 'Alta', critical: 'Critica' } satisfies Record<ReportSeverity, string>)[severity],
-    severityTooltip: (severity) => ({ critical: 'Critica: sistemala per prima. Probabilmente è un buco di sicurezza o qualcosa che può far cessare l’app.', high: 'Alta: è seria. Pianifica di risolverla presto.', medium: 'Media: conviene sistemarla quando sei in quella zona.', low: 'Bassa: minore, estetica o facile da tollerare.', info: 'Info: solo per informazione, non serve agire.' } satisfies Record<ReportSeverity, string>)[severity],
+    severityLabel: (severity) => ({ info: 'Informazione', low: 'Bassa', medium: 'Media', high: 'Alta', critical: 'Critica' } satisfies Record<ReportSeverity, string>)[severity],
+    severityTooltip: (severity) => ({ critical: 'Critica: sistemala per prima. Probabilmente è un buco di sicurezza o qualcosa che può far cessare l’app.', high: 'Alta: è seria. Pianifica di risolverla presto.', medium: 'Media: conviene sistemarla quando sei in quella zona.', low: 'Bassa: minore, estetica o facile da tollerare.', info: 'Informazione: solo per informazione, non serve agire.' } satisfies Record<ReportSeverity, string>)[severity],
     tabHint: (tab) => (
           {
             summary: 'Un controllo rapido di questa scansione: quanto del progetto siamo riusciti a leggere, quanto sono seri i problemi e cosa guardare per primi.',
@@ -635,8 +635,8 @@ export const scanReportPanelMessages: Record<Exclude<WebLocale, 'en'>, ScanRepor
     sectionLabel: (section) => ({ history: 'Historique', violations: 'Écarts au code', security: 'Sécurité', badPractices: 'Mauvaises pratiques', improvements: 'Améliorations', removals: 'Éléments à retirer' } satisfies Record<ReportSection, string>)[section],
     seeAllFindings: (total) => total === 1 ? 'Voir le problème' : `Voir les ${total.toLocaleString('fr')} problèmes`,
     severityCount: (label, count) => `${label} : ${count}`,
-    severityLabel: (severity) => ({ info: 'Info', low: 'Faible', medium: 'Moyenne', high: 'Élevée', critical: 'Critique' } satisfies Record<ReportSeverity, string>)[severity],
-    severityTooltip: (severity) => ({ critical: 'Critique : à corriger en premier. Il s’agit probablement d’une faille de sécurité ou de quelque chose qui peut faire planter l’application.', high: 'Élevée : c’est sérieux. Prévoyez de corriger bientôt.', medium: 'Moyenne : à corriger lorsque vous serez dans cette partie du code.', low: 'Faible : mineure, esthétique ou facile à vivre.', info: 'Info : pour votre information, aucune action n’est nécessaire.' } satisfies Record<ReportSeverity, string>)[severity],
+    severityLabel: (severity) => ({ info: 'Information', low: 'Faible', medium: 'Moyenne', high: 'Élevée', critical: 'Critique' } satisfies Record<ReportSeverity, string>)[severity],
+    severityTooltip: (severity) => ({ critical: 'Critique : à corriger en premier. Il s’agit probablement d’une faille de sécurité ou de quelque chose qui peut faire planter l’application.', high: 'Élevée : c’est sérieux. Prévoyez de corriger bientôt.', medium: 'Moyenne : à corriger lorsque vous serez dans cette partie du code.', low: 'Faible : mineure, esthétique ou facile à vivre.', info: 'Information : pour votre information, aucune action n’est nécessaire.' } satisfies Record<ReportSeverity, string>)[severity],
     tabHint: (tab) => (
           {
             summary: 'Un contrôle rapide de cette analyse : quelle part du projet nous avons pu lire, à quel point les problèmes sont graves, et par où commencer.',
@@ -807,8 +807,8 @@ export const scanReportPanelMessages: Record<Exclude<WebLocale, 'en'>, ScanRepor
     sectionLabel: (section) => ({ history: 'Geschiedenis', violations: 'Code-overtredingen', security: 'Beveiliging', badPractices: 'Slechte praktijken', improvements: 'Verbeteringen', removals: 'Verwijderingen' } satisfies Record<ReportSection, string>)[section],
     seeAllFindings: (total) => total === 1 ? 'De bevinding bekijken' : `Alle ${total.toLocaleString('nl')} bevindingen bekijken`,
     severityCount: (label, count) => `${label}: ${count}`,
-    severityLabel: (severity) => ({ info: 'Info', low: 'Laag', medium: 'Gemiddeld', high: 'Hoog', critical: 'Kritiek' } satisfies Record<ReportSeverity, string>)[severity],
-    severityTooltip: (severity) => ({ critical: 'Kritiek: los dit eerst op. Waarschijnlijk een beveiligingslek of iets dat de app kan laten crashen.', high: 'Hoog: ernstig. Plan om dit binnenkort te verhelpen.', medium: 'Gemiddeld: de moeite waard om te herstellen als je in dat deel van de code bent.', low: 'Laag: klein, cosmetisch of makkelijk te laten zitten.', info: 'Info: ter informatie, je hoeft niets te doen.' } satisfies Record<ReportSeverity, string>)[severity],
+    severityLabel: (severity) => ({ info: 'Informatie', low: 'Laag', medium: 'Gemiddeld', high: 'Hoog', critical: 'Kritiek' } satisfies Record<ReportSeverity, string>)[severity],
+    severityTooltip: (severity) => ({ critical: 'Kritiek: los dit eerst op. Waarschijnlijk een beveiligingslek of iets dat de app kan laten crashen.', high: 'Hoog: ernstig. Plan om dit binnenkort te verhelpen.', medium: 'Gemiddeld: de moeite waard om te herstellen als je in dat deel van de code bent.', low: 'Laag: klein, cosmetisch of makkelijk te laten zitten.', info: 'Informatie: ter informatie, je hoeft niets te doen.' } satisfies Record<ReportSeverity, string>)[severity],
     tabHint: (tab) => (
           {
             summary: 'Een snelle gezondheidscheck van deze scan: hoeveel van je project we konden lezen, hoe ernstig de problemen zijn en waar je het eerst moet kijken.',
@@ -979,8 +979,8 @@ export const scanReportPanelMessages: Record<Exclude<WebLocale, 'en'>, ScanRepor
     sectionLabel: (section) => ({ history: 'Historial', violations: 'Infracciones de código', security: 'Seguridad', badPractices: 'Malas prácticas', improvements: 'Mejoras', removals: 'Eliminaciones' } satisfies Record<ReportSection, string>)[section],
     seeAllFindings: (total) => total === 1 ? 'Ver el problema' : `Ver los ${total.toLocaleString('es')} problemas`,
     severityCount: (label, count) => `${label}: ${count}`,
-    severityLabel: (severity) => ({ info: 'Info', low: 'Baja', medium: 'Media', high: 'Alta', critical: 'Crítica' } satisfies Record<ReportSeverity, string>)[severity],
-    severityTooltip: (severity) => ({ critical: 'Crítica: corrígela primero. Probablemente sea un agujero de seguridad o algo que puede romper la aplicación.', high: 'Alta: es grave. Planifica corregirla pronto.', medium: 'Media: conviene corregirla cuando estés en esa zona.', low: 'Baja: menor, estética o fácil de convivir con ella.', info: 'Info: solo para tu información, no hace falta actuar.' } satisfies Record<ReportSeverity, string>)[severity],
+    severityLabel: (severity) => ({ info: 'Información', low: 'Baja', medium: 'Media', high: 'Alta', critical: 'Crítica' } satisfies Record<ReportSeverity, string>)[severity],
+    severityTooltip: (severity) => ({ critical: 'Crítica: corrígela primero. Probablemente sea un agujero de seguridad o algo que puede romper la aplicación.', high: 'Alta: es grave. Planifica corregirla pronto.', medium: 'Media: conviene corregirla cuando estés en esa zona.', low: 'Baja: menor, estética o fácil de convivir con ella.', info: 'Información: solo para tu información, no hace falta actuar.' } satisfies Record<ReportSeverity, string>)[severity],
     tabHint: (tab) => (
           {
             summary: 'Una comprobación rápida de este análisis: cuánto del proyecto pudimos leer, cómo de graves son los problemas y qué mirar primero.',

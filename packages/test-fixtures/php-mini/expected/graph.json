@@ -1,0 +1,814 @@
+{
+  "schemaVersion": "1.12.0",
+  "summary": {
+    "nodes": 15,
+    "edges": 21,
+    "files": 7
+  },
+  "coverage": {
+    "files": {
+      "discovered": 7,
+      "parsed": 6,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 1,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 1
+      },
+      {
+        "language": "php",
+        "parsed": 6,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 1
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [],
+    "accounting": {
+      "discovered": 7,
+      "accounted": 7
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:src",
+      "kind": "directory",
+      "path": "src",
+      "label": "src"
+    },
+    {
+      "id": "dir:src/Models",
+      "kind": "directory",
+      "path": "src/Models",
+      "label": "Models"
+    },
+    {
+      "id": "dir:src/Util",
+      "kind": "directory",
+      "path": "src/Util",
+      "label": "Util"
+    },
+    {
+      "id": "dir:tests",
+      "kind": "directory",
+      "path": "tests",
+      "label": "tests"
+    },
+    {
+      "id": "ext:composer:Monolog\\Logger",
+      "kind": "external",
+      "ecosystem": "composer",
+      "label": "Monolog\\Logger"
+    },
+    {
+      "id": "ext:composer:PHPUnit\\Framework\\TestCase",
+      "kind": "external",
+      "ecosystem": "composer",
+      "label": "PHPUnit\\Framework\\TestCase"
+    },
+    {
+      "id": "ext:composer:vendor/autoload.php",
+      "kind": "external",
+      "ecosystem": "composer",
+      "label": "vendor/autoload.php"
+    },
+    {
+      "id": "file:composer.json",
+      "kind": "file",
+      "path": "composer.json",
+      "label": "composer.json",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:index.php",
+      "kind": "file",
+      "path": "index.php",
+      "label": "index.php",
+      "language": "php",
+      "lineCount": 13,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:src/Models/Post.php",
+      "kind": "file",
+      "path": "src/Models/Post.php",
+      "label": "Post.php",
+      "language": "php",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 28
+      }
+    },
+    {
+      "id": "file:src/Models/User.php",
+      "kind": "file",
+      "path": "src/Models/User.php",
+      "label": "User.php",
+      "language": "php",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 59
+      }
+    },
+    {
+      "id": "file:src/Util/Str.php",
+      "kind": "file",
+      "path": "src/Util/Str.php",
+      "label": "Str.php",
+      "language": "php",
+      "lineCount": 13,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 65
+      }
+    },
+    {
+      "id": "file:src/helpers.php",
+      "kind": "file",
+      "path": "src/helpers.php",
+      "label": "helpers.php",
+      "language": "php",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 29
+      }
+    },
+    {
+      "id": "file:tests/StrTest.php",
+      "kind": "file",
+      "path": "tests/StrTest.php",
+      "label": "StrTest.php",
+      "language": "php",
+      "lineCount": 10,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 25
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:tests",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:composer.json",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:index.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/Models",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/Util",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/helpers.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/Models",
+      "type": "contains",
+      "target": "file:src/Models/Post.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/Models",
+      "type": "contains",
+      "target": "file:src/Models/User.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/Util",
+      "type": "contains",
+      "target": "file:src/Util/Str.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:tests",
+      "type": "contains",
+      "target": "file:tests/StrTest.php",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "ext:composer:Monolog\\Logger",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 9,
+          "col": 1
+        },
+        "end": {
+          "line": 9,
+          "col": 20
+        }
+      },
+      "specifier": "Monolog\\Logger"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "ext:composer:vendor/autoload.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 42
+        }
+      },
+      "specifier": "__DIR__/vendor/autoload.php",
+      "importKind": "require"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "file:src/Models/Post.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 1
+        },
+        "end": {
+          "line": 7,
+          "col": 35
+        }
+      },
+      "specifier": "Mini\\Models\\Post"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "file:src/Models/User.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 1
+        },
+        "end": {
+          "line": 7,
+          "col": 35
+        }
+      },
+      "specifier": "Mini\\Models\\User"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "file:src/Util/Str.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 8,
+          "col": 1
+        },
+        "end": {
+          "line": 8,
+          "col": 19
+        }
+      },
+      "specifier": "Mini\\Util\\Str"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "file:src/helpers.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 1
+        },
+        "end": {
+          "line": 5,
+          "col": 32
+        }
+      },
+      "specifier": "src/helpers.php",
+      "importKind": "require"
+    },
+    {
+      "source": "file:index.php",
+      "type": "imports",
+      "target": "file:src/helpers.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 10,
+          "col": 1
+        },
+        "end": {
+          "line": 10,
+          "col": 29
+        }
+      },
+      "specifier": "function Mini\\Util\\slug"
+    },
+    {
+      "source": "file:src/Util/Str.php",
+      "type": "imports",
+      "target": "file:src/Models/User.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 22
+        }
+      },
+      "specifier": "Mini\\Models\\User"
+    },
+    {
+      "source": "file:tests/StrTest.php",
+      "type": "imports",
+      "target": "ext:composer:PHPUnit\\Framework\\TestCase",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 1
+        },
+        "end": {
+          "line": 5,
+          "col": 32
+        }
+      },
+      "specifier": "PHPUnit\\Framework\\TestCase"
+    },
+    {
+      "source": "file:tests/StrTest.php",
+      "type": "imports",
+      "target": "file:src/Util/Str.php",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 19
+        }
+      },
+      "specifier": "Mini\\Util\\Str"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/Util/Str.php",
+      "score": 65,
+      "why": "Used by 2 files, imports 1 file, impacts 3 files, and has 13 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "fanOut": 1,
+        "impact": 3,
+        "size": 13,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/Models/User.php",
+      "score": 59,
+      "why": "Used by 2 files, impacts 3 files, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 3,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "index.php",
+      "score": 50,
+      "why": "imports 4 files, impacts 4 files, and has 13 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 4,
+        "impact": 4,
+        "size": 13,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/helpers.php",
+      "score": 29,
+      "why": "Used by 1 file, impacts 1 file, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/Models/Post.php",
+      "score": 28,
+      "why": "Used by 1 file, impacts 1 file, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "tests/StrTest.php",
+      "score": 25,
+      "why": "imports 1 file, impacts 2 files, and has 10 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 2,
+        "size": 10,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 97,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "Imports resolve cleanly",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 30,
+            "unresolvedPercent": 0
+          },
+          "penalty": 3
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 3
+          },
+          "gain": 3
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "tests",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/Models",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/Util",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

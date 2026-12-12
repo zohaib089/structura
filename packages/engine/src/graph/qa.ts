@@ -74,6 +74,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   csharp: 'C#',
   c: 'C',
   cpp: 'C++',
+  php: 'PHP',
   kotlin: 'Kotlin'
 }
 

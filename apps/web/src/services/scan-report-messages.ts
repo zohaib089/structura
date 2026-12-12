@@ -4,6 +4,7 @@ import { scanReportChromeMessages } from './scan-report-chrome-locale-overrides'
 import { scanReportPanelMessages } from './scan-report-panel-locale-overrides'
 import { scanReportStructuredMessages } from './scan-report-structured-locale-overrides'
 import { graphMessageCodeMessages } from './graph-message-code-locale-overrides'
+import { engineTextEn, scanReportEngineMessages, type EngineTextMessages } from './scan-report-engine-locale-overrides'
 import { englishGraphMessageCodes, type GraphMessageCodeAdditions } from '../viewer/graph-message-codes'
 import type { AnalyserRunStatus, ReportGitInsight, ReportSection, ReportSeverity } from '../api/scan-report-types'
 
@@ -19,7 +20,7 @@ export type ReportTabId =
   | 'architecture'
   | 'graph'
 
-export interface ScanReportMessages extends GraphMessageCodeAdditions {
+export interface ScanReportMessages extends GraphMessageCodeAdditions, EngineTextMessages {
   panelEyebrow: string
   panelTitle: string
   panelDescription: string
@@ -278,6 +279,7 @@ export interface ScanReportMessages extends GraphMessageCodeAdditions {
 }
 
 const en: ScanReportMessages = {
+  ...engineTextEn,
   ...englishGraphMessageCodes,
   panelEyebrow: 'Scan analysis',
   panelTitle: 'Scan report',
@@ -781,15 +783,15 @@ const en: ScanReportMessages = {
 
 const messages: Record<WebLocale, ScanReportMessages> = {
   en,
-  pt: { ...en, ...scanReportNewScreenMessages.pt, ...scanReportStructuredMessages.pt, ...graphMessageCodeMessages.pt, ...scanReportChromeMessages.pt, ...scanReportPanelMessages.pt },
-  it: { ...en, ...scanReportNewScreenMessages.it, ...scanReportStructuredMessages.it, ...graphMessageCodeMessages.it, ...scanReportChromeMessages.it, ...scanReportPanelMessages.it },
-  fr: { ...en, ...scanReportNewScreenMessages.fr, ...scanReportStructuredMessages.fr, ...graphMessageCodeMessages.fr, ...scanReportChromeMessages.fr, ...scanReportPanelMessages.fr },
-  nl: { ...en, ...scanReportNewScreenMessages.nl, ...scanReportStructuredMessages.nl, ...graphMessageCodeMessages.nl, ...scanReportChromeMessages.nl, ...scanReportPanelMessages.nl },
-  es: { ...en, ...scanReportNewScreenMessages.es, ...scanReportStructuredMessages.es, ...graphMessageCodeMessages.es, ...scanReportChromeMessages.es, ...scanReportPanelMessages.es },
-  ja: { ...en, ...scanReportNewScreenMessages.ja, ...scanReportStructuredMessages.ja, ...graphMessageCodeMessages.ja, ...scanReportChromeMessages.ja, ...scanReportPanelMessages.ja },
-  'zh-Hans': { ...en, ...scanReportNewScreenMessages['zh-Hans'], ...scanReportStructuredMessages['zh-Hans'], ...graphMessageCodeMessages['zh-Hans'], ...scanReportChromeMessages['zh-Hans'], ...scanReportPanelMessages['zh-Hans'] },
-  hi: { ...en, ...scanReportNewScreenMessages.hi, ...scanReportStructuredMessages.hi, ...graphMessageCodeMessages.hi, ...scanReportChromeMessages.hi, ...scanReportPanelMessages.hi },
-  ur: { ...en, ...scanReportNewScreenMessages.ur, ...scanReportStructuredMessages.ur, ...graphMessageCodeMessages.ur, ...scanReportChromeMessages.ur, ...scanReportPanelMessages.ur }
+  pt: { ...en, ...scanReportNewScreenMessages.pt, ...scanReportStructuredMessages.pt, ...graphMessageCodeMessages.pt, ...scanReportChromeMessages.pt, ...scanReportPanelMessages.pt, ...scanReportEngineMessages.pt },
+  it: { ...en, ...scanReportNewScreenMessages.it, ...scanReportStructuredMessages.it, ...graphMessageCodeMessages.it, ...scanReportChromeMessages.it, ...scanReportPanelMessages.it, ...scanReportEngineMessages.it },
+  fr: { ...en, ...scanReportNewScreenMessages.fr, ...scanReportStructuredMessages.fr, ...graphMessageCodeMessages.fr, ...scanReportChromeMessages.fr, ...scanReportPanelMessages.fr, ...scanReportEngineMessages.fr },
+  nl: { ...en, ...scanReportNewScreenMessages.nl, ...scanReportStructuredMessages.nl, ...graphMessageCodeMessages.nl, ...scanReportChromeMessages.nl, ...scanReportPanelMessages.nl, ...scanReportEngineMessages.nl },
+  es: { ...en, ...scanReportNewScreenMessages.es, ...scanReportStructuredMessages.es, ...graphMessageCodeMessages.es, ...scanReportChromeMessages.es, ...scanReportPanelMessages.es, ...scanReportEngineMessages.es },
+  ja: { ...en, ...scanReportNewScreenMessages.ja, ...scanReportStructuredMessages.ja, ...graphMessageCodeMessages.ja, ...scanReportChromeMessages.ja, ...scanReportPanelMessages.ja, ...scanReportEngineMessages.ja },
+  'zh-Hans': { ...en, ...scanReportNewScreenMessages['zh-Hans'], ...scanReportStructuredMessages['zh-Hans'], ...graphMessageCodeMessages['zh-Hans'], ...scanReportChromeMessages['zh-Hans'], ...scanReportPanelMessages['zh-Hans'], ...scanReportEngineMessages['zh-Hans'] },
+  hi: { ...en, ...scanReportNewScreenMessages.hi, ...scanReportStructuredMessages.hi, ...graphMessageCodeMessages.hi, ...scanReportChromeMessages.hi, ...scanReportPanelMessages.hi, ...scanReportEngineMessages.hi },
+  ur: { ...en, ...scanReportNewScreenMessages.ur, ...scanReportStructuredMessages.ur, ...graphMessageCodeMessages.ur, ...scanReportChromeMessages.ur, ...scanReportPanelMessages.ur, ...scanReportEngineMessages.ur }
 }
 
 export function scanReportMessages(locale: WebLocale): ScanReportMessages {

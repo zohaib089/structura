@@ -86,7 +86,7 @@ Kinds: `directory`, `file`, `symbol`, `external`, `unresolved`.
 - external: `id`, `kind`, `ecosystem`, `label`.
 - unresolved: `id`, `kind`, `label`, `reason`.
 
-`language` is `c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `python`, `rust`, `typescript`, `vue`, or `null`.
+`language` is `c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `rust`, `typescript`, `vue`, or `null`.
 
 `parse.status` is `parsed`, `partial`, `failed`, or `skipped`. `parsed` has no reason. The other statuses require one.
 
@@ -258,7 +258,7 @@ Comments, JSDoc `@example` blocks and commented-out code never create edges. Onl
 
 ## Strict mode
 
-`--strict` exits 4 after writing the graph when the default thresholds fail. Those defaults fail on failed files (`maxFailed` 0), timeouts (`maxTimeout` 0), and when a recognised language (`c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `python`, `rust`, `typescript`, `vue`) has files in the scan but none were parsed because every file was skipped as `unsupported-language`. Partial files and unresolved imports are reported and do not fail the default thresholds (`maxPartial` and `maxUnresolved` are unbounded). The thresholds live in `packages/engine/src/report/strict.ts`.
+`--strict` exits 4 after writing the graph when the default thresholds fail. Those defaults fail on failed files (`maxFailed` 0), timeouts (`maxTimeout` 0), and when a recognised language (`c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `rust`, `typescript`, `vue`) has files in the scan but none were parsed because every file was skipped as `unsupported-language`. Partial files and unresolved imports are reported and do not fail the default thresholds (`maxPartial` and `maxUnresolved` are unbounded). The thresholds live in `packages/engine/src/report/strict.ts`.
 
 ## Tech Lead rulings (2026-11)
 
@@ -268,7 +268,7 @@ Comments, JSDoc `@example` blocks and commented-out code never create edges. Onl
 
 3. **Module augmentation:** `declare module '…' { … }` blocks do not emit symbol nodes (the string module name is not a path-named symbol).
 
-4. **Strict on recognised-but-unsupported:** With `--strict`, if the scan sees `c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `python`, `rust`, `typescript`, or `vue` files and every one is skipped as `unsupported-language` (so `parsed + partial` is 0), the CLI exits 4 after writing the graph.
+4. **Strict on recognised-but-unsupported:** With `--strict`, if the scan sees `c`, `cpp`, `csharp`, `go`, `java`, `javascript`, `kotlin`, `php`, `python`, `rust`, `typescript`, or `vue` files and every one is skipped as `unsupported-language` (so `parsed + partial` is 0), the CLI exits 4 after writing the graph.
 
 ### Symbol labels and ids
 
@@ -371,7 +371,8 @@ Detection is deterministic and offline; see `docs/duplicate-detection.md`. Prope
 - **2026-12-12, schemaVersion 1.10.0**: `language` enum adds `kotlin` (`.kt`, `.kts`). Additive; 1.0.0–1.9.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 - **2026-11-24, schemaVersion 1.8.0**: `language` enum adds `rust`. Additive; 1.0.0–1.7.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 - **2026-12-12, schemaVersion 1.9.0**: `language` enum adds `csharp`. Additive; 1.0.0–1.8.0 documents still read. C# `using` directives (plain, `static`, alias, `global`) resolve through declared namespaces, scoped by `.csproj` `ProjectReference`; unknown namespaces are externals with ecosystem `nuget`. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
-- **2026-12-12, schemaVersion 1.12.0**: `language` enum adds `c` and `cpp` (one shared `#include` adapter). Additive; 1.0.0–1.11.0 documents still read (1.10.0 and 1.11.0 are used by other language PRs). Quote includes resolve relative to the including file, then `-iquote` and `-I`/`-isystem` directories; angle includes resolve to `-I`/`-isystem` directories, and otherwise become externals with ecosystem `system`. Directories come from `compile_commands.json` (entries with `arguments` or `command`; directories outside the repository are ignored). With no compilation database, `include/` (in the file's directory and each ancestor), the root and `src/` are tried and a match is INFERRED (`src-root-guess`). Computed includes (`#include MACRO`) are unresolved `non-literal-specifier`; preprocessor conditionals are not evaluated. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
+- **2026-12-12, schemaVersion 1.11.0**: `language` enum adds `php`. Additive; 1.0.0–1.10.0 documents still read. PHP namespace `use` statements (including grouped, function and const forms) resolve through `composer.json` `autoload` and `autoload-dev` PSR-4 mappings; literal `require`/`include` (and `_once`) paths resolve relative to the file, then the project root. Names outside the mappings are externals with ecosystem `composer`. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
+- **2026-12-12, schemaVersion 1.12.0**: `language` enum adds `c` and `cpp` (one shared `#include` adapter). Additive; 1.0.0–1.11.0 documents still read (1.10.0 is Kotlin, 1.11.0 is PHP). Quote includes resolve relative to the including file, then `-iquote` and `-I`/`-isystem` directories; angle includes resolve to `-I`/`-isystem` directories, and otherwise become externals with ecosystem `system`. Directories come from `compile_commands.json` (entries with `arguments` or `command`; directories outside the repository are ignored). With no compilation database, `include/` (in the file's directory and each ancestor), the root and `src/` are tried and a match is INFERRED (`src-root-guess`). Computed includes (`#include MACRO`) are unresolved `non-literal-specifier`; preprocessor conditionals are not evaluated. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 - **2026-11-23, schemaVersion 1.3.0**: optional project and per-folder `quality` scores (letter grade, plain-English breakdown, top-3 tips with formula-based gains). Additive; 1.0.0, 1.1.0, and 1.2.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json`, `v1.1.0.graph.json`, and `v1.2.0.graph.json` are unchanged; `schema-fixtures/v1.3.0.graph.json` covers the new shapes.
 
 - **2026-11-23, schemaVersion 1.2.0**: optional per-file `hotspot` and top-N `hotspots` list (plain-English `why`). Additive; 1.0.0 and 1.1.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` and `v1.1.0.graph.json` are unchanged; `schema-fixtures/v1.2.0.graph.json` covers the new shapes.
