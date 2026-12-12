@@ -1,0 +1,2561 @@
+{
+  "schemaVersion": "1.12.0",
+  "summary": {
+    "nodes": 40,
+    "edges": 48,
+    "files": 8
+  },
+  "coverage": {
+    "files": {
+      "discovered": 8,
+      "parsed": 8,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 0,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": "java",
+        "parsed": 1,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "language": "kotlin",
+        "parsed": 7,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "not-found",
+        "count": 1
+      }
+    ],
+    "accounting": {
+      "discovered": 8,
+      "accounted": 8
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:lib",
+      "kind": "directory",
+      "path": "lib",
+      "label": "lib"
+    },
+    {
+      "id": "dir:lib/src",
+      "kind": "directory",
+      "path": "lib/src",
+      "label": "src"
+    },
+    {
+      "id": "dir:lib/src/main",
+      "kind": "directory",
+      "path": "lib/src/main",
+      "label": "main"
+    },
+    {
+      "id": "dir:lib/src/main/kotlin",
+      "kind": "directory",
+      "path": "lib/src/main/kotlin",
+      "label": "kotlin"
+    },
+    {
+      "id": "dir:lib/src/main/kotlin/com",
+      "kind": "directory",
+      "path": "lib/src/main/kotlin/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:lib/src/main/kotlin/com/example",
+      "kind": "directory",
+      "path": "lib/src/main/kotlin/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:lib/src/main/kotlin/com/example/kmini",
+      "kind": "directory",
+      "path": "lib/src/main/kotlin/com/example/kmini",
+      "label": "kmini"
+    },
+    {
+      "id": "dir:lib/src/main/kotlin/com/example/kmini/lib",
+      "kind": "directory",
+      "path": "lib/src/main/kotlin/com/example/kmini/lib",
+      "label": "lib"
+    },
+    {
+      "id": "dir:src",
+      "kind": "directory",
+      "path": "src",
+      "label": "src"
+    },
+    {
+      "id": "dir:src/main",
+      "kind": "directory",
+      "path": "src/main",
+      "label": "main"
+    },
+    {
+      "id": "dir:src/main/java",
+      "kind": "directory",
+      "path": "src/main/java",
+      "label": "java"
+    },
+    {
+      "id": "dir:src/main/java/com",
+      "kind": "directory",
+      "path": "src/main/java/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:src/main/java/com/example",
+      "kind": "directory",
+      "path": "src/main/java/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:src/main/java/com/example/kmini",
+      "kind": "directory",
+      "path": "src/main/java/com/example/kmini",
+      "label": "kmini"
+    },
+    {
+      "id": "dir:src/main/java/com/example/kmini/legacy",
+      "kind": "directory",
+      "path": "src/main/java/com/example/kmini/legacy",
+      "label": "legacy"
+    },
+    {
+      "id": "dir:src/main/kotlin",
+      "kind": "directory",
+      "path": "src/main/kotlin",
+      "label": "kotlin"
+    },
+    {
+      "id": "dir:src/main/kotlin/com",
+      "kind": "directory",
+      "path": "src/main/kotlin/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:src/main/kotlin/com/example",
+      "kind": "directory",
+      "path": "src/main/kotlin/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:src/main/kotlin/com/example/kmini",
+      "kind": "directory",
+      "path": "src/main/kotlin/com/example/kmini",
+      "label": "kmini"
+    },
+    {
+      "id": "dir:src/main/kotlin/com/example/kmini/util",
+      "kind": "directory",
+      "path": "src/main/kotlin/com/example/kmini/util",
+      "label": "util"
+    },
+    {
+      "id": "dir:src/test",
+      "kind": "directory",
+      "path": "src/test",
+      "label": "test"
+    },
+    {
+      "id": "dir:src/test/kotlin",
+      "kind": "directory",
+      "path": "src/test/kotlin",
+      "label": "kotlin"
+    },
+    {
+      "id": "dir:src/test/kotlin/com",
+      "kind": "directory",
+      "path": "src/test/kotlin/com",
+      "label": "com"
+    },
+    {
+      "id": "dir:src/test/kotlin/com/example",
+      "kind": "directory",
+      "path": "src/test/kotlin/com/example",
+      "label": "example"
+    },
+    {
+      "id": "dir:src/test/kotlin/com/example/kmini",
+      "kind": "directory",
+      "path": "src/test/kotlin/com/example/kmini",
+      "label": "kmini"
+    },
+    {
+      "id": "ext:maven:com.google.gson.Gson",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "com.google.gson.Gson"
+    },
+    {
+      "id": "ext:maven:java.util.Locale",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "java.util.Locale"
+    },
+    {
+      "id": "ext:maven:kotlin.collections.List",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "kotlin.collections.List"
+    },
+    {
+      "id": "ext:maven:org.jetbrains.kotlin.gradle.dsl.JvmTarget",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "org.jetbrains.kotlin.gradle.dsl.JvmTarget"
+    },
+    {
+      "id": "ext:maven:org.junit.Test",
+      "kind": "external",
+      "ecosystem": "maven",
+      "label": "org.junit.Test"
+    },
+    {
+      "id": "file:build.gradle.kts",
+      "kind": "file",
+      "path": "build.gradle.kts",
+      "label": "build.gradle.kts",
+      "language": "kotlin",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 4
+      }
+    },
+    {
+      "id": "file:lib/src/main/kotlin/com/example/kmini/lib/Lib.kt",
+      "kind": "file",
+      "path": "lib/src/main/kotlin/com/example/kmini/lib/Lib.kt",
+      "label": "Lib.kt",
+      "language": "kotlin",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 20
+      }
+    },
+    {
+      "id": "file:settings.gradle.kts",
+      "kind": "file",
+      "path": "settings.gradle.kts",
+      "label": "settings.gradle.kts",
+      "language": "kotlin",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 2
+      }
+    },
+    {
+      "id": "file:src/main/java/com/example/kmini/legacy/Legacy.java",
+      "kind": "file",
+      "path": "src/main/java/com/example/kmini/legacy/Legacy.java",
+      "label": "Legacy.java",
+      "language": "java",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 32
+      }
+    },
+    {
+      "id": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "kind": "file",
+      "path": "src/main/kotlin/com/example/kmini/App.kt",
+      "label": "App.kt",
+      "language": "kotlin",
+      "lineCount": 17,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "kind": "file",
+      "path": "src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "label": "Helper.kt",
+      "language": "kotlin",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 56
+      }
+    },
+    {
+      "id": "file:src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "kind": "file",
+      "path": "src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "label": "Strings.kt",
+      "language": "kotlin",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 22
+      }
+    },
+    {
+      "id": "file:src/test/kotlin/com/example/kmini/AppTest.kt",
+      "kind": "file",
+      "path": "src/test/kotlin/com/example/kmini/AppTest.kt",
+      "label": "AppTest.kt",
+      "language": "kotlin",
+      "lineCount": 13,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 18
+      }
+    },
+    {
+      "id": "unresolved:src/test/kotlin/com/example/kmini/AppTest.kt::com.example.kmini.missing.Gone",
+      "kind": "unresolved",
+      "label": "com.example.kmini.missing.Gone",
+      "reason": "not-found"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:lib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:build.gradle.kts",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:settings.gradle.kts",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib",
+      "type": "contains",
+      "target": "dir:lib/src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "dir:lib/src/main",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main",
+      "type": "contains",
+      "target": "dir:lib/src/main/kotlin",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main/kotlin",
+      "type": "contains",
+      "target": "dir:lib/src/main/kotlin/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main/kotlin/com",
+      "type": "contains",
+      "target": "dir:lib/src/main/kotlin/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main/kotlin/com/example",
+      "type": "contains",
+      "target": "dir:lib/src/main/kotlin/com/example/kmini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main/kotlin/com/example/kmini",
+      "type": "contains",
+      "target": "dir:lib/src/main/kotlin/com/example/kmini/lib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src/main/kotlin/com/example/kmini/lib",
+      "type": "contains",
+      "target": "file:lib/src/main/kotlin/com/example/kmini/lib/Lib.kt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/main",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/test",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main",
+      "type": "contains",
+      "target": "dir:src/main/java",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main",
+      "type": "contains",
+      "target": "dir:src/main/kotlin",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/java",
+      "type": "contains",
+      "target": "dir:src/main/java/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/java/com",
+      "type": "contains",
+      "target": "dir:src/main/java/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/java/com/example",
+      "type": "contains",
+      "target": "dir:src/main/java/com/example/kmini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/java/com/example/kmini",
+      "type": "contains",
+      "target": "dir:src/main/java/com/example/kmini/legacy",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/java/com/example/kmini/legacy",
+      "type": "contains",
+      "target": "file:src/main/java/com/example/kmini/legacy/Legacy.java",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin",
+      "type": "contains",
+      "target": "dir:src/main/kotlin/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com",
+      "type": "contains",
+      "target": "dir:src/main/kotlin/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com/example",
+      "type": "contains",
+      "target": "dir:src/main/kotlin/com/example/kmini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com/example/kmini",
+      "type": "contains",
+      "target": "dir:src/main/kotlin/com/example/kmini/util",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com/example/kmini",
+      "type": "contains",
+      "target": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com/example/kmini/util",
+      "type": "contains",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/main/kotlin/com/example/kmini/util",
+      "type": "contains",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test",
+      "type": "contains",
+      "target": "dir:src/test/kotlin",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/kotlin",
+      "type": "contains",
+      "target": "dir:src/test/kotlin/com",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/kotlin/com",
+      "type": "contains",
+      "target": "dir:src/test/kotlin/com/example",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/kotlin/com/example",
+      "type": "contains",
+      "target": "dir:src/test/kotlin/com/example/kmini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/test/kotlin/com/example/kmini",
+      "type": "contains",
+      "target": "file:src/test/kotlin/com/example/kmini/AppTest.kt",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:build.gradle.kts",
+      "type": "imports",
+      "target": "ext:maven:org.jetbrains.kotlin.gradle.dsl.JvmTarget",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 49
+        }
+      },
+      "specifier": "org.jetbrains.kotlin.gradle.dsl.JvmTarget"
+    },
+    {
+      "source": "file:src/main/java/com/example/kmini/legacy/Legacy.java",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 37
+        }
+      },
+      "specifier": "com.example.kmini.util.Helper"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "ext:maven:com.google.gson.Gson",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 11,
+          "col": 8
+        },
+        "end": {
+          "line": 11,
+          "col": 28
+        }
+      },
+      "specifier": "com.google.gson.Gson"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "ext:maven:kotlin.collections.List",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 12,
+          "col": 8
+        },
+        "end": {
+          "line": 12,
+          "col": 31
+        }
+      },
+      "specifier": "kotlin.collections.List"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:lib/src/main/kotlin/com/example/kmini/lib/Lib.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 9,
+          "col": 8
+        },
+        "end": {
+          "line": 9,
+          "col": 33
+        }
+      },
+      "specifier": "com.example.kmini.lib.Lib"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/java/com/example/kmini/legacy/Legacy.java",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 10,
+          "col": 8
+        },
+        "end": {
+          "line": 10,
+          "col": 39
+        }
+      },
+      "specifier": "com.example.kmini.legacy.Legacy"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 8
+        },
+        "end": {
+          "line": 5,
+          "col": 37
+        }
+      },
+      "specifier": "com.example.kmini.util.Helper"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 8
+        },
+        "end": {
+          "line": 6,
+          "col": 37
+        }
+      },
+      "specifier": "com.example.kmini.util.Helper"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 7,
+          "col": 32
+        }
+      },
+      "specifier": "com.example.kmini.util.*"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 7,
+          "col": 32
+        }
+      },
+      "specifier": "com.example.kmini.util.*"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/App.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 8,
+          "col": 8
+        },
+        "end": {
+          "line": 8,
+          "col": 36
+        }
+      },
+      "specifier": "com.example.kmini.util.greet"
+    },
+    {
+      "source": "file:src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "type": "imports",
+      "target": "ext:maven:java.util.Locale",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 24
+        }
+      },
+      "specifier": "java.util.Locale"
+    },
+    {
+      "source": "file:src/test/kotlin/com/example/kmini/AppTest.kt",
+      "type": "imports",
+      "target": "ext:maven:org.junit.Test",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 8
+        },
+        "end": {
+          "line": 5,
+          "col": 22
+        }
+      },
+      "specifier": "org.junit.Test"
+    },
+    {
+      "source": "file:src/test/kotlin/com/example/kmini/AppTest.kt",
+      "type": "imports",
+      "target": "file:src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 37
+        }
+      },
+      "specifier": "com.example.kmini.util.Helper"
+    },
+    {
+      "source": "file:src/test/kotlin/com/example/kmini/AppTest.kt",
+      "type": "imports",
+      "target": "unresolved:src/test/kotlin/com/example/kmini/AppTest.kt::com.example.kmini.missing.Gone",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 38
+        }
+      },
+      "specifier": "com.example.kmini.missing.Gone"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/main/kotlin/com/example/kmini/util/Helper.kt",
+      "score": 56,
+      "why": "Used by 3 files, impacts 3 files, and has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "impact": 3,
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/kotlin/com/example/kmini/App.kt",
+      "score": 50,
+      "why": "imports 4 files, impacts 4 files, and has 17 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 4,
+        "impact": 4,
+        "size": 17,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/java/com/example/kmini/legacy/Legacy.java",
+      "score": 32,
+      "why": "Used by 1 file, imports 1 file, impacts 2 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 2,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/main/kotlin/com/example/kmini/util/Strings.kt",
+      "score": 22,
+      "why": "Used by 1 file, impacts 1 file, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/main/kotlin/com/example/kmini/lib/Lib.kt",
+      "score": 20,
+      "why": "Used by 1 file, impacts 1 file, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/test/kotlin/com/example/kmini/AppTest.kt",
+      "score": 18,
+      "why": "imports 1 file, impacts 1 file, and has 13 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 1,
+        "size": 13,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "build.gradle.kts",
+      "score": 4,
+      "why": "has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "settings.gradle.kts",
+      "score": 2,
+      "why": "has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 93,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "7% of imports could not be resolved",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 33,
+            "unresolvedPercent": 7
+          },
+          "penalty": 7
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 7 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 7
+          },
+          "gain": 7
+        },
+        {
+          "text": "Resolve the missing imports to gain about 3 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 3
+          },
+          "gain": 3
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "src/test",
+        "score": 80,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "33% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 33
+            },
+            "penalty": 20
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 20 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 20
+            },
+            "gain": 20
+          },
+          {
+            "text": "Resolve the missing imports to gain about 15 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          }
+        ]
+      },
+      {
+        "path": "src/test/kotlin",
+        "score": 80,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "33% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 33
+            },
+            "penalty": 20
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 20 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 20
+            },
+            "gain": 20
+          },
+          {
+            "text": "Resolve the missing imports to gain about 15 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          }
+        ]
+      },
+      {
+        "path": "src/test/kotlin/com",
+        "score": 80,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "33% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 33
+            },
+            "penalty": 20
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 20 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 20
+            },
+            "gain": 20
+          },
+          {
+            "text": "Resolve the missing imports to gain about 15 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          }
+        ]
+      },
+      {
+        "path": "src/test/kotlin/com/example",
+        "score": 80,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "33% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 33
+            },
+            "penalty": 20
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 20 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 20
+            },
+            "gain": 20
+          },
+          {
+            "text": "Resolve the missing imports to gain about 15 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          }
+        ]
+      },
+      {
+        "path": "src/test/kotlin/com/example/kmini",
+        "score": 80,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "33% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 33
+            },
+            "penalty": 20
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 20 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 20
+            },
+            "gain": 20
+          },
+          {
+            "text": "Resolve the missing imports to gain about 15 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          }
+        ]
+      },
+      {
+        "path": "src/main/kotlin/com/example/kmini/util",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "src",
+        "score": 94,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "7% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 29,
+              "unresolvedPercent": 7
+            },
+            "penalty": 6
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 6 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 6
+            },
+            "gain": 6
+          },
+          {
+            "text": "Resolve the missing imports to gain about 3 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 27,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main/kotlin",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main/kotlin/com",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main/kotlin/com/example",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "src/main/kotlin/com/example/kmini",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 30,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "lib",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main/kotlin",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main/kotlin/com",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main/kotlin/com/example",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main/kotlin/com/example/kmini",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/src/main/kotlin/com/example/kmini/lib",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/java",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/java/com",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/java/com/example",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/java/com/example/kmini",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "src/main/java/com/example/kmini/legacy",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

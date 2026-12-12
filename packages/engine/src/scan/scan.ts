@@ -25,6 +25,8 @@ import { GoResolver, parseGoModulePath } from '../adapters/go/resolver.js'
 import { JAVA_ADAPTER_ID, JAVA_ADAPTER_VERSION, createJavaAdapter } from '../adapters/java/adapter.js'
 import { JavaResolver } from '../adapters/java/resolver.js'
 import { readJavaPackage } from '../adapters/java/extract.js'
+import { KOTLIN_ADAPTER_ID, KOTLIN_ADAPTER_VERSION, createKotlinAdapter } from '../adapters/kotlin/adapter.js'
+import { readKotlinPackage, readKotlinTopLevelNames } from '../adapters/kotlin/extract.js'
 import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../adapters/rust/adapter.js'
 import { RustResolver } from '../adapters/rust/resolver.js'
 import { C_CPP_ADAPTER_ID, C_CPP_ADAPTER_VERSION, createCCppAdapter } from '../adapters/c-cpp/adapter.js'
@@ -702,10 +704,12 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const rustAdapter = createRustAdapter()
   const csharpAdapter = createCSharpAdapter()
   const cCppAdapter = createCCppAdapter()
+  const kotlinAdapter = createKotlinAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
     if (language === 'go') return { adapter: goAdapter, id: GO_ADAPTER_ID, version: GO_ADAPTER_VERSION }
     if (language === 'java') return { adapter: javaAdapter, id: JAVA_ADAPTER_ID, version: JAVA_ADAPTER_VERSION }
+    if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
     if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
     if (language === 'csharp') return { adapter: csharpAdapter, id: CSHARP_ADAPTER_ID, version: CSHARP_ADAPTER_VERSION }
@@ -742,6 +746,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('rust')) await rustAdapter.load()
       if (analyseLanguages.has('csharp')) await csharpAdapter.load()
       if (analyseLanguages.has('c') || analyseLanguages.has('cpp')) await cCppAdapter.load()
+      if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
     }
     for (const file of walk.files) {
       if (options.signal?.aborted) throw new InterruptedError()
@@ -856,15 +861,31 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ignoredPaths: walk.ignoredPaths,
     modules: goModules
   })
+  // One JVM resolver serves Java and Kotlin: a type name resolves to `.java` or `.kt` under the
+  // `src/{main,test}/{java,kotlin}` source sets or a package-derived root.
   const javaPackages = new Map<string, string>()
+  const kotlinTopLevel = new Map<string, string[]>()
   for (const source of sources) {
-    if (source.language !== 'java') continue
-    javaPackages.set(source.path, readJavaPackage(source.content) ?? '')
+    if (source.language === 'java') {
+      javaPackages.set(source.path, readJavaPackage(source.content) ?? '')
+    } else if (source.language === 'kotlin' && source.path.endsWith('.kt')) {
+      const packageName = readKotlinPackage(source.content) ?? ''
+      javaPackages.set(source.path, packageName)
+      if (packageName === '') continue
+      for (const name of readKotlinTopLevelNames(source.content)) {
+        const key = `${packageName}.${name}`
+        const paths = kotlinTopLevel.get(key)
+        if (paths) paths.push(source.path)
+        else kotlinTopLevel.set(key, [source.path])
+      }
+    }
   }
   const javaResolver = JavaResolver.create({
     files: new Set(filesByPath.keys()),
     ignoredPaths: walk.ignoredPaths,
-    packages: javaPackages
+    packages: javaPackages,
+    extensions: ['.java', '.kt'],
+    topLevel: kotlinTopLevel
   })
   const cargoDirs = new Set<string>()
   for (const file of walk.files) {
@@ -943,7 +964,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       const literal = reference.specifier
       const outcomes: ResolveOutcome[] = file.language === 'go'
         ? goResolver.resolveAll(literal, file.path)
-        : file.language === 'java'
+        : file.language === 'java' || file.language === 'kotlin'
           ? javaResolver.resolveAll(literal, file.path)
           : file.language === 'rust'
             ? rustResolver.resolveAll(literal, file.path)

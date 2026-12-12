@@ -73,7 +73,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   rust: 'Rust',
   csharp: 'C#',
   c: 'C',
-  cpp: 'C++'
+  cpp: 'C++',
+  kotlin: 'Kotlin'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'

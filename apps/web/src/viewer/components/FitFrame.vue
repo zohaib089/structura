@@ -478,6 +478,33 @@ function declutter() {
     }
     if (placed) continue
     if (isMust(n)) {
+      const keepAlways =
+        n.classList.contains('is-selected') || n.dataset.nbhGroup === 'true' || n.dataset.hasFindings === 'true'
+      // Ring-1 names (not findings, the selection or a neighbourhood group) get wider nudges first; if the name
+      // still cannot sit clear of another dot or name it hides (tap/focus reveals it; the "Files in view" list names it).
+      if (!keepAlways) {
+        outerWide: for (const place of placementsFor(n)) {
+          n.setAttribute('data-label-flip', place)
+          for (const nudge of [-36, 36, -48, 48, -60, 60]) {
+            if (place === 'above' || place === 'below') {
+              n.style.setProperty('--label-nudge-x', `${nudge}px`)
+              n.style.removeProperty('--label-nudge-y')
+            } else {
+              n.style.setProperty('--label-nudge-y', `${nudge}px`)
+              n.style.removeProperty('--label-nudge-x')
+            }
+            void canvas.offsetWidth
+            const box = labelRect(n)
+            if (!box) continue
+            const obs = obstacles().filter((o) => o.id !== `${n.dataset.nodeId}::label`)
+            if (!conflicts(n, box, obs)) {
+              placed = true
+              break outerWide
+            }
+          }
+        }
+        if (placed) continue
+      }
       if (n.dataset.hasFindings === 'true') {
         unplacedFindings.push(n.dataset.nodeId ?? n.querySelector('.label')?.textContent ?? '?')
       }
@@ -489,6 +516,22 @@ function declutter() {
       n.style.removeProperty('--label-nudge-x')
       n.style.removeProperty('--label-nudge-y')
       void canvas.offsetWidth
+      if (!keepAlways) {
+        // Painted strictly over another dot or name (or off the canvas): hide it instead (tap/focus + the file list show it).
+        const box = labelRect(n)
+        const obs = obstacles().filter((o) => o.id !== `${n.dataset.nodeId}::label`)
+        const ownId = n.dataset.nodeId ?? ''
+        const strict =
+          box != null &&
+          (outside(box) ||
+            obs.some((o) => o.id !== ownId && !o.id.startsWith(`${ownId}::`) && hitRect(box, o.box, -1)))
+        if (strict) {
+          n.removeAttribute('data-label-flip')
+          n.style.removeProperty('--label-nudge-x')
+          n.style.removeProperty('--label-nudge-y')
+          n.setAttribute('data-label-hidden', 'true')
+        }
+      }
       continue
     }
     n.removeAttribute('data-label-flip')
