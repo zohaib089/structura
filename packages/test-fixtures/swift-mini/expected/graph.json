@@ -1,0 +1,1677 @@
+{
+  "schemaVersion": "1.14.0",
+  "summary": {
+    "nodes": 29,
+    "edges": 40,
+    "files": 8
+  },
+  "coverage": {
+    "files": {
+      "discovered": 8,
+      "parsed": 8,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 0,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": "swift",
+        "parsed": 8,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [],
+    "accounting": {
+      "discovered": 8,
+      "accounted": 8
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:Extras",
+      "kind": "directory",
+      "path": "Extras",
+      "label": "Extras"
+    },
+    {
+      "id": "dir:Extras/Sources",
+      "kind": "directory",
+      "path": "Extras/Sources",
+      "label": "Sources"
+    },
+    {
+      "id": "dir:Extras/Sources/Widgets",
+      "kind": "directory",
+      "path": "Extras/Sources/Widgets",
+      "label": "Widgets"
+    },
+    {
+      "id": "dir:Extras/Tests",
+      "kind": "directory",
+      "path": "Extras/Tests",
+      "label": "Tests"
+    },
+    {
+      "id": "dir:Extras/Tests/WidgetsTests",
+      "kind": "directory",
+      "path": "Extras/Tests/WidgetsTests",
+      "label": "WidgetsTests"
+    },
+    {
+      "id": "dir:Sources",
+      "kind": "directory",
+      "path": "Sources",
+      "label": "Sources"
+    },
+    {
+      "id": "dir:Sources/App",
+      "kind": "directory",
+      "path": "Sources/App",
+      "label": "App"
+    },
+    {
+      "id": "dir:Sources/Core",
+      "kind": "directory",
+      "path": "Sources/Core",
+      "label": "Core"
+    },
+    {
+      "id": "dir:Sources/Core/Util",
+      "kind": "directory",
+      "path": "Sources/Core/Util",
+      "label": "Util"
+    },
+    {
+      "id": "dir:Sources/Net",
+      "kind": "directory",
+      "path": "Sources/Net",
+      "label": "Net"
+    },
+    {
+      "id": "dir:Tests",
+      "kind": "directory",
+      "path": "Tests",
+      "label": "Tests"
+    },
+    {
+      "id": "dir:Tests/CoreTests",
+      "kind": "directory",
+      "path": "Tests/CoreTests",
+      "label": "CoreTests"
+    },
+    {
+      "id": "ext:swift:Darwin",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "Darwin"
+    },
+    {
+      "id": "ext:swift:Dispatch",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "Dispatch"
+    },
+    {
+      "id": "ext:swift:Foundation",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "Foundation"
+    },
+    {
+      "id": "ext:swift:PackageDescription",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "PackageDescription"
+    },
+    {
+      "id": "ext:swift:SwiftUI",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "SwiftUI"
+    },
+    {
+      "id": "ext:swift:UIKit",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "UIKit"
+    },
+    {
+      "id": "ext:swift:XCTest",
+      "kind": "external",
+      "ecosystem": "swift",
+      "label": "XCTest"
+    },
+    {
+      "id": "ext:swiftpm:Algorithms",
+      "kind": "external",
+      "ecosystem": "swiftpm",
+      "label": "Algorithms"
+    },
+    {
+      "id": "file:Extras/Sources/Widgets/Widget.swift",
+      "kind": "file",
+      "path": "Extras/Sources/Widgets/Widget.swift",
+      "label": "Widget.swift",
+      "language": "swift",
+      "lineCount": 2,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 36
+      }
+    },
+    {
+      "id": "file:Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "kind": "file",
+      "path": "Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "label": "WidgetTests.swift",
+      "language": "swift",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 12
+      }
+    },
+    {
+      "id": "file:Package.swift",
+      "kind": "file",
+      "path": "Package.swift",
+      "label": "Package.swift",
+      "language": "swift",
+      "lineCount": 16,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 10
+      }
+    },
+    {
+      "id": "file:Sources/App/main.swift",
+      "kind": "file",
+      "path": "Sources/App/main.swift",
+      "label": "main.swift",
+      "language": "swift",
+      "lineCount": 12,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 48
+      }
+    },
+    {
+      "id": "file:Sources/Core/Core.swift",
+      "kind": "file",
+      "path": "Sources/Core/Core.swift",
+      "label": "Core.swift",
+      "language": "swift",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 57
+      }
+    },
+    {
+      "id": "file:Sources/Core/Util/Strings.swift",
+      "kind": "file",
+      "path": "Sources/Core/Util/Strings.swift",
+      "label": "Strings.swift",
+      "language": "swift",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 55
+      }
+    },
+    {
+      "id": "file:Sources/Net/Client.swift",
+      "kind": "file",
+      "path": "Sources/Net/Client.swift",
+      "label": "Client.swift",
+      "language": "swift",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 42
+      }
+    },
+    {
+      "id": "file:Tests/CoreTests/CoreTests.swift",
+      "kind": "file",
+      "path": "Tests/CoreTests/CoreTests.swift",
+      "label": "CoreTests.swift",
+      "language": "swift",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 23
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:Extras",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:Sources",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:Tests",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:Package.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras",
+      "type": "contains",
+      "target": "dir:Extras/Sources",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras",
+      "type": "contains",
+      "target": "dir:Extras/Tests",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras/Sources",
+      "type": "contains",
+      "target": "dir:Extras/Sources/Widgets",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras/Sources/Widgets",
+      "type": "contains",
+      "target": "file:Extras/Sources/Widgets/Widget.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras/Tests",
+      "type": "contains",
+      "target": "dir:Extras/Tests/WidgetsTests",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Extras/Tests/WidgetsTests",
+      "type": "contains",
+      "target": "file:Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources",
+      "type": "contains",
+      "target": "dir:Sources/App",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources",
+      "type": "contains",
+      "target": "dir:Sources/Core",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources",
+      "type": "contains",
+      "target": "dir:Sources/Net",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources/App",
+      "type": "contains",
+      "target": "file:Sources/App/main.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources/Core",
+      "type": "contains",
+      "target": "dir:Sources/Core/Util",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources/Core",
+      "type": "contains",
+      "target": "file:Sources/Core/Core.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources/Core/Util",
+      "type": "contains",
+      "target": "file:Sources/Core/Util/Strings.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Sources/Net",
+      "type": "contains",
+      "target": "file:Sources/Net/Client.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Tests",
+      "type": "contains",
+      "target": "dir:Tests/CoreTests",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:Tests/CoreTests",
+      "type": "contains",
+      "target": "file:Tests/CoreTests/CoreTests.swift",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "type": "imports",
+      "target": "ext:swift:XCTest",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 14
+        }
+      },
+      "specifier": "XCTest"
+    },
+    {
+      "source": "file:Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "type": "imports",
+      "target": "file:Extras/Sources/Widgets/Widget.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 25
+        }
+      },
+      "specifier": "Widgets"
+    },
+    {
+      "source": "file:Package.swift",
+      "type": "imports",
+      "target": "ext:swift:PackageDescription",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 26
+        }
+      },
+      "specifier": "PackageDescription"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "ext:swift:SwiftUI",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 15
+        }
+      },
+      "specifier": "SwiftUI"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "ext:swift:UIKit",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 7,
+          "col": 8
+        },
+        "end": {
+          "line": 7,
+          "col": 13
+        }
+      },
+      "specifier": "UIKit"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "file:Extras/Sources/Widgets/Widget.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 15
+        }
+      },
+      "specifier": "Widgets"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Core.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 12
+        }
+      },
+      "specifier": "Core"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Util/Strings.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 12
+        }
+      },
+      "specifier": "Core"
+    },
+    {
+      "source": "file:Sources/App/main.swift",
+      "type": "imports",
+      "target": "file:Sources/Net/Client.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 18
+        }
+      },
+      "specifier": "Networking"
+    },
+    {
+      "source": "file:Sources/Core/Core.swift",
+      "type": "imports",
+      "target": "ext:swift:Foundation",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 18
+        }
+      },
+      "specifier": "Foundation"
+    },
+    {
+      "source": "file:Sources/Core/Core.swift",
+      "type": "imports",
+      "target": "ext:swiftpm:Algorithms",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 18
+        }
+      },
+      "specifier": "Algorithms"
+    },
+    {
+      "source": "file:Sources/Core/Util/Strings.swift",
+      "type": "imports",
+      "target": "ext:swift:Foundation",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 18
+        }
+      },
+      "specifier": "Foundation"
+    },
+    {
+      "source": "file:Sources/Net/Client.swift",
+      "type": "imports",
+      "target": "ext:swift:Darwin",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 13
+        },
+        "end": {
+          "line": 4,
+          "col": 26
+        }
+      },
+      "specifier": "Darwin.getpid"
+    },
+    {
+      "source": "file:Sources/Net/Client.swift",
+      "type": "imports",
+      "target": "ext:swift:Dispatch",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 24
+        },
+        "end": {
+          "line": 2,
+          "col": 32
+        }
+      },
+      "specifier": "Dispatch"
+    },
+    {
+      "source": "file:Sources/Net/Client.swift",
+      "type": "imports",
+      "target": "ext:swift:Foundation",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 15
+        },
+        "end": {
+          "line": 3,
+          "col": 29
+        }
+      },
+      "specifier": "Foundation.URL"
+    },
+    {
+      "source": "file:Sources/Net/Client.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Core.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 19
+        },
+        "end": {
+          "line": 1,
+          "col": 23
+        }
+      },
+      "specifier": "Core"
+    },
+    {
+      "source": "file:Sources/Net/Client.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Util/Strings.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 19
+        },
+        "end": {
+          "line": 1,
+          "col": 23
+        }
+      },
+      "specifier": "Core"
+    },
+    {
+      "source": "file:Tests/CoreTests/CoreTests.swift",
+      "type": "imports",
+      "target": "ext:swift:XCTest",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 14
+        }
+      },
+      "specifier": "XCTest"
+    },
+    {
+      "source": "file:Tests/CoreTests/CoreTests.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Core.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 22
+        }
+      },
+      "specifier": "Core"
+    },
+    {
+      "source": "file:Tests/CoreTests/CoreTests.swift",
+      "type": "imports",
+      "target": "file:Sources/Core/Util/Strings.swift",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 22
+        }
+      },
+      "specifier": "Core"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "Sources/Core/Core.swift",
+      "score": 57,
+      "why": "Used by 3 files, impacts 3 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "impact": 3,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Sources/Core/Util/Strings.swift",
+      "score": 55,
+      "why": "Used by 3 files, impacts 3 files, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "impact": 3,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Sources/App/main.swift",
+      "score": 48,
+      "why": "imports 4 files, impacts 4 files, and has 12 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 4,
+        "impact": 4,
+        "size": 12,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Sources/Net/Client.swift",
+      "score": 42,
+      "why": "Used by 1 file, imports 2 files, impacts 3 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 2,
+        "impact": 3,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Extras/Sources/Widgets/Widget.swift",
+      "score": 36,
+      "why": "Used by 2 files, impacts 2 files, and has 2 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 2,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Tests/CoreTests/CoreTests.swift",
+      "score": 23,
+      "why": "imports 2 files, impacts 2 files, and has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 2,
+        "impact": 2,
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Extras/Tests/WidgetsTests/WidgetTests.swift",
+      "score": 12,
+      "why": "imports 1 file, impacts 1 file, and has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 1,
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Package.swift",
+      "score": 10,
+      "why": "has 16 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 16,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 94,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "55% of imports come from third-party packages",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 55,
+            "unresolvedPercent": 0
+          },
+          "penalty": 6
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 6 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 6
+          },
+          "gain": 6
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "Sources/Core",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "Sources/Core/Util",
+        "score": 90,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "100% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 100,
+              "unresolvedPercent": 0
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          }
+        ]
+      },
+      {
+        "path": "Sources",
+        "score": 94,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "57% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 57,
+              "unresolvedPercent": 0
+            },
+            "penalty": 6
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 6 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 6
+            },
+            "gain": 6
+          }
+        ]
+      },
+      {
+        "path": "Sources/Net",
+        "score": 94,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "60% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 60,
+              "unresolvedPercent": 0
+            },
+            "penalty": 6
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 6 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 6
+            },
+            "gain": 6
+          }
+        ]
+      },
+      {
+        "path": "Extras",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "Extras/Tests",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "Extras/Tests/WidgetsTests",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "Sources/App",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "Tests",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "Tests/CoreTests",
+        "score": 97,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 33,
+              "unresolvedPercent": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 3 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 3
+            },
+            "gain": 3
+          }
+        ]
+      },
+      {
+        "path": "Extras/Sources",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "Extras/Sources/Widgets",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

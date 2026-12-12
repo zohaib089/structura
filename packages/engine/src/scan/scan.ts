@@ -27,6 +27,11 @@ import { JavaResolver } from '../adapters/java/resolver.js'
 import { readJavaPackage } from '../adapters/java/extract.js'
 import { KOTLIN_ADAPTER_ID, KOTLIN_ADAPTER_VERSION, createKotlinAdapter } from '../adapters/kotlin/adapter.js'
 import { readKotlinPackage, readKotlinTopLevelNames } from '../adapters/kotlin/extract.js'
+import { DART_ADAPTER_ID, DART_ADAPTER_VERSION, createDartAdapter } from '../adapters/dart/adapter.js'
+import { DartResolver, parseDartPubspec, type DartPackage } from '../adapters/dart/resolver.js'
+import { SWIFT_ADAPTER_ID, SWIFT_ADAPTER_VERSION, createSwiftAdapter } from '../adapters/swift/adapter.js'
+import { parseSwiftPackageManifest, type SwiftManifestTarget } from '../adapters/swift/manifest.js'
+import { SwiftResolver } from '../adapters/swift/resolver.js'
 import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../adapters/rust/adapter.js'
 import { RustResolver } from '../adapters/rust/resolver.js'
 import { C_CPP_ADAPTER_ID, C_CPP_ADAPTER_VERSION, createCCppAdapter } from '../adapters/c-cpp/adapter.js'
@@ -704,15 +709,19 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const goAdapter = createGoAdapter()
   const javaAdapter = createJavaAdapter()
   const rustAdapter = createRustAdapter()
+  const swiftAdapter = createSwiftAdapter()
   const csharpAdapter = createCSharpAdapter()
   const cCppAdapter = createCCppAdapter()
   const phpAdapter = createPhpAdapter()
   const kotlinAdapter = createKotlinAdapter()
+  const dartAdapter = createDartAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
     if (language === 'go') return { adapter: goAdapter, id: GO_ADAPTER_ID, version: GO_ADAPTER_VERSION }
     if (language === 'java') return { adapter: javaAdapter, id: JAVA_ADAPTER_ID, version: JAVA_ADAPTER_VERSION }
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
+    if (language === 'dart') return { adapter: dartAdapter, id: DART_ADAPTER_ID, version: DART_ADAPTER_VERSION }
+    if (language === 'swift') return { adapter: swiftAdapter, id: SWIFT_ADAPTER_ID, version: SWIFT_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
     if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
     if (language === 'csharp') return { adapter: csharpAdapter, id: CSHARP_ADAPTER_ID, version: CSHARP_ADAPTER_VERSION }
@@ -748,10 +757,12 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('go')) await goAdapter.load()
       if (analyseLanguages.has('java')) await javaAdapter.load()
       if (analyseLanguages.has('rust')) await rustAdapter.load()
+      if (analyseLanguages.has('swift')) await swiftAdapter.load()
       if (analyseLanguages.has('csharp')) await csharpAdapter.load()
       if (analyseLanguages.has('c') || analyseLanguages.has('cpp')) await cCppAdapter.load()
       if (analyseLanguages.has('php')) await phpAdapter.load()
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
+      if (analyseLanguages.has('dart')) await dartAdapter.load()
     }
     for (const file of walk.files) {
       if (options.signal?.aborted) throw new InterruptedError()
@@ -902,6 +913,31 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ignoredPaths: walk.ignoredPaths,
     cargoDirs
   })
+  // Dart: pubspec.yaml is read statically (name and dependency keys) to resolve `package:` URIs.
+  const dartPackages = new Map<string, DartPackage>()
+  for (const file of walk.files) {
+    if (baseName(file.path) !== 'pubspec.yaml') continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    dartPackages.set(parentPath(file.path) ?? ROOT_PATH, parseDartPubspec(decodeSource(read.content).text))
+  }
+  const dartResolver = DartResolver.create({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    packages: dartPackages
+  })
+  const swiftManifests = new Map<string, SwiftManifestTarget[]>()
+  for (const file of walk.files) {
+    if (baseName(file.path) !== 'Package.swift') continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    swiftManifests.set(parentPath(file.path) ?? ROOT_PATH, parseSwiftPackageManifest(decodeSource(read.content).text))
+  }
+  const swiftResolver = SwiftResolver.create({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    manifests: swiftManifests
+  })
   const csharpNamespaces = new Map<string, string[]>()
   for (const source of sources) {
     if (source.language !== 'csharp') continue
@@ -983,7 +1019,11 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
         ? goResolver.resolveAll(literal, file.path)
         : file.language === 'java' || file.language === 'kotlin'
           ? javaResolver.resolveAll(literal, file.path)
-          : file.language === 'rust'
+          : file.language === 'dart'
+            ? dartResolver.resolveAll(literal, file.path)
+          : file.language === 'swift'
+            ? swiftResolver.resolveAll(literal, file.path)
+            : file.language === 'rust'
             ? rustResolver.resolveAll(literal, file.path)
             : file.language === 'csharp'
               ? csharpResolver.resolveAll(literal, file.path)
