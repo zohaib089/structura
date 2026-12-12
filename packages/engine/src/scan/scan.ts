@@ -35,6 +35,9 @@ import type { RubyRequireKind } from '../adapters/ruby/extract.js'
 import { SCALA_ADAPTER_ID, SCALA_ADAPTER_VERSION, createScalaAdapter } from '../adapters/scala/adapter.js'
 import { ScalaResolver, parseSbtDependencies } from '../adapters/scala/resolver.js'
 import { readScalaPackage, readScalaTopLevelNames } from '../adapters/scala/extract.js'
+import { LUA_ADAPTER_ID, LUA_ADAPTER_VERSION, createLuaAdapter } from '../adapters/lua/adapter.js'
+import { LuaResolver, parseRockspecDependencies, ROCK_MODULES } from '../adapters/lua/resolver.js'
+import type { LuaRequireKind } from '../adapters/lua/extract.js'
 import { SWIFT_ADAPTER_ID, SWIFT_ADAPTER_VERSION, createSwiftAdapter } from '../adapters/swift/adapter.js'
 import { parseSwiftPackageManifest, type SwiftManifestTarget } from '../adapters/swift/manifest.js'
 import { SwiftResolver } from '../adapters/swift/resolver.js'
@@ -723,6 +726,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const dartAdapter = createDartAdapter()
   const rubyAdapter = createRubyAdapter()
   const scalaAdapter = createScalaAdapter()
+  const luaAdapter = createLuaAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
     if (language === 'go') return { adapter: goAdapter, id: GO_ADAPTER_ID, version: GO_ADAPTER_VERSION }
@@ -731,6 +735,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'dart') return { adapter: dartAdapter, id: DART_ADAPTER_ID, version: DART_ADAPTER_VERSION }
     if (language === 'ruby') return { adapter: rubyAdapter, id: RUBY_ADAPTER_ID, version: RUBY_ADAPTER_VERSION }
     if (language === 'scala') return { adapter: scalaAdapter, id: SCALA_ADAPTER_ID, version: SCALA_ADAPTER_VERSION }
+    if (language === 'lua') return { adapter: luaAdapter, id: LUA_ADAPTER_ID, version: LUA_ADAPTER_VERSION }
     if (language === 'swift') return { adapter: swiftAdapter, id: SWIFT_ADAPTER_ID, version: SWIFT_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
     if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
@@ -775,6 +780,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('dart')) await dartAdapter.load()
       if (analyseLanguages.has('ruby')) await rubyAdapter.load()
       if (analyseLanguages.has('scala')) await scalaAdapter.load()
+      if (analyseLanguages.has('lua')) await luaAdapter.load()
     }
     for (const file of walk.files) {
       if (options.signal?.aborted) throw new InterruptedError()
@@ -966,6 +972,23 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     topLevel: scalaTopLevel,
     dependencies: scalaDependencies
   })
+  // Lua: *.rockspec files are read as text for dependency names (LuaRocks is never run).
+  const rockspecDependencies = new Set<string>()
+  for (const file of walk.files) {
+    if (!baseName(file.path).endsWith('.rockspec')) continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    for (const dep of parseRockspecDependencies(decodeSource(read.content).text)) {
+      rockspecDependencies.add(dep)
+      rockspecDependencies.add(dep.split('.')[0] as string)
+      for (const alias of ROCK_MODULES[dep] ?? []) rockspecDependencies.add(alias)
+    }
+  }
+  const luaResolver = new LuaResolver({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    rockspecDependencies
+  })
   // Ruby: Gemfile and *.gemspec are read as text (gem names) to tell declared gems from unknown requires.
   const gemfileGems = new Set<string>()
   const gemspecs = new Map<string, string | undefined>()
@@ -1087,6 +1110,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
             ? dartResolver.resolveAll(literal, file.path)
           : file.language === 'scala'
             ? scalaResolver.resolveAll(literal, file.path)
+          : file.language === 'lua'
+            ? luaResolver.resolveAll(literal, file.path, reference.names?.[0] as LuaRequireKind | undefined)
           : file.language === 'ruby'
             ? rubyResolver.resolveAll(literal, file.path, reference.names?.[0] as RubyRequireKind | undefined)
           : file.language === 'swift'
