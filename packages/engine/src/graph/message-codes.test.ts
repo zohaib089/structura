@@ -1,3 +1,4 @@
+import { validateStrict } from './validate-strict.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
@@ -150,6 +151,18 @@ describe('emitted graph codes', () => {
     for (const item of hot.hotspots ?? []) {
       assert.equal(item.code, undefined)
     }
+  })
+})
+
+describe('emitted graph codes at scale', () => {
+  test('a cycle of more than 64 files lists 64 files in its tip params so the graph still validates', () => {
+    const files = Array.from({ length: 70 }, (_, index) => fileNode(`m${String(index).padStart(2, '0')}.ts`, 4))
+    const edges = files.map((file, index) => importEdge(file.path, files[(index + 1) % files.length]!.path))
+    const quality = attachQuality(baseGraph(files, edges))
+    const tip = quality.quality?.project.tips.find(item => item.code === 'quality.tip.cycle')
+    assert.ok(tip)
+    assert.equal((tip!.params!.files as string[]).length, 64)
+    assert.equal(validateStrict(quality).ok, true)
   })
 })
 

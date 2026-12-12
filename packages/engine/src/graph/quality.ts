@@ -40,6 +40,8 @@ export const QUALITY_CAPS = {
   size: 15
 } as const
 
+/** The graph schema allows at most this many items in a message-parameter list (`messageParams`). */
+export const MESSAGE_PARAM_MAX_ITEMS = 64
 export const ARCH_HIGH_PENALTY = 6
 export const ARCH_MEDIUM_PENALTY = 3
 export const CYCLE_FIRST_PENALTY = 8
@@ -341,7 +343,7 @@ export function tipsOf(inputs: QualityInputs, emitCodes = false): QualityTip[] {
     const next = cloneInputs(inputs)
     next.cycles = next.cycles.filter(item => item !== cycle)
     tip(`Break the cycle ${cycleLabel(cycle.paths)} ${aboutGain(gainFor(next))}`, gainFor(next), 'quality.tip.cycle', {
-      files: cycle.paths
+      files: cycle.paths.slice(0, MESSAGE_PARAM_MAX_ITEMS)
     })
   }
 
@@ -581,72 +583,158 @@ export function collectFileCycles(graph: Graph): QualityCycle[] {
   return collectCycles(graph, idToPath, null)
 }
 
-export function collectQualityInputs(graph: Graph, folder: string | null = null): QualityInputs {
+/**
+ * Everything `collectQualityInputs` needs that does not depend on the folder, computed once per graph.
+ * Scoring a project with F folders used to re-walk the whole graph (and re-run the cycle search) F times.
+ */
+interface QualityIndex {
+  files: FileNode[]
+  largeFunctions: QualityLargeFunction[]
+  findings: QualityFinding[]
+  /** One entry per import edge whose source is a file node. */
+  importEdges: Array<{ path: string; target: 'unresolved' | 'external' | 'other' }>
+  /** Whole-graph cycles, canonical and sorted. */
+  cycles: QualityCycle[]
+}
+
+/** The index items that fall inside one folder (or the whole project). */
+interface QualityItems {
+  files: FileNode[]
+  largeFunctions: QualityLargeFunction[]
+  findings: QualityFinding[]
+  importEdges: number
+  unresolvedEdges: number
+  externalEdges: number
+  cycles: QualityCycle[]
+}
+
+function buildQualityIndex(graph: Graph): QualityIndex {
   const files: FileNode[] = []
   const idToPath = new Map<string, string>()
-  const functionLines: QualityLargeFunction[] = []
+  const largeFunctions: QualityLargeFunction[] = []
   for (const node of graph.nodes) {
     if (node.kind === 'file') {
       idToPath.set(node.id, node.path)
-      if (inFolder(node.path, folder)) files.push(node)
+      files.push(node)
     }
   }
   for (const node of graph.nodes) {
     if (node.kind !== 'symbol' || node.symbolKind !== 'function') continue
     const path = idToPath.get(node.file)
-    if (!path || !inFolder(path, folder)) continue
+    if (!path) continue
     const lines = spanLines(node.span)
-    if (lines >= LARGE_FUNCTION_LINES) functionLines.push({ path, name: node.label, lines })
+    if (lines >= LARGE_FUNCTION_LINES) largeFunctions.push({ path, name: node.label, lines })
   }
 
   const findings: QualityFinding[] = []
   for (const finding of graph.architecture?.findings ?? []) {
-    if (!inFolder(finding.file, folder)) continue
     findings.push({
       file: finding.file,
       rule: finding.rule,
       severity: HIGH_ARCH_RULES.has(finding.rule) ? 'high' : 'medium'
     })
   }
+
+  const nodesById = new Map(graph.nodes.map(node => [node.id, node]))
+  const importEdges: QualityIndex['importEdges'] = []
+  for (const edge of graph.edges) {
+    if (!IMPORT_TYPES.has(edge.type)) continue
+    const path = idToPath.get(edge.source)
+    if (path === undefined) continue
+    const target = nodesById.get(edge.target)
+    importEdges.push({ path, target: target?.kind === 'unresolved' ? 'unresolved' : target?.kind === 'external' ? 'external' : 'other' })
+  }
+
+  return { files, largeFunctions, findings, importEdges, cycles: collectCycles(graph, idToPath, null) }
+}
+
+function emptyItems(): QualityItems {
+  return { files: [], largeFunctions: [], findings: [], importEdges: 0, unresolvedEdges: 0, externalEdges: 0, cycles: [] }
+}
+
+function countImportEdge(items: QualityItems, target: 'unresolved' | 'external' | 'other'): void {
+  items.importEdges += 1
+  if (target === 'unresolved') items.unresolvedEdges += 1
+  else if (target === 'external') items.externalEdges += 1
+}
+
+/** Items inside one folder, by scanning the index. Used for a single folder. */
+function selectItems(index: QualityIndex, folder: string | null): QualityItems {
+  const items = emptyItems()
+  for (const file of index.files) if (inFolder(file.path, folder)) items.files.push(file)
+  for (const fn of index.largeFunctions) if (inFolder(fn.path, folder)) items.largeFunctions.push(fn)
+  for (const finding of index.findings) if (inFolder(finding.file, folder)) items.findings.push(finding)
+  for (const edge of index.importEdges) if (inFolder(edge.path, folder)) countImportEdge(items, edge.target)
+  for (const cycle of index.cycles) if (folder === null || cycle.paths.some(path => inFolder(path, folder))) items.cycles.push(cycle)
+  return items
+}
+
+/**
+ * Items for every folder in one pass: each item is added to its own folder and every ancestor, so the work is
+ * proportional to items times path depth rather than items times folders. Same result as `selectItems` per folder.
+ */
+function bucketItemsByFolder(index: QualityIndex, folders: readonly string[]): Map<string, QualityItems> {
+  const buckets = new Map<string, QualityItems>(folders.map(folder => [folder, emptyItems()]))
+  const chains = new Map<string, QualityItems[]>()
+  const chainOf = (path: string): QualityItems[] => {
+    const cached = chains.get(path)
+    if (cached) return cached
+    const chain: QualityItems[] = []
+    const self = buckets.get(path)
+    if (self) chain.push(self)
+    let current = parentPath(path)
+    while (current !== undefined && current !== '.') {
+      const bucket = buckets.get(current)
+      if (bucket) chain.push(bucket)
+      current = parentPath(current)
+    }
+    chains.set(path, chain)
+    return chain
+  }
+  for (const file of index.files) for (const bucket of chainOf(file.path)) bucket.files.push(file)
+  for (const fn of index.largeFunctions) for (const bucket of chainOf(fn.path)) bucket.largeFunctions.push(fn)
+  for (const finding of index.findings) for (const bucket of chainOf(finding.file)) bucket.findings.push(finding)
+  for (const edge of index.importEdges) for (const bucket of chainOf(edge.path)) countImportEdge(bucket, edge.target)
+  for (const cycle of index.cycles) {
+    const hit = new Set<QualityItems>()
+    for (const path of cycle.paths) for (const bucket of chainOf(path)) hit.add(bucket)
+    for (const bucket of hit) bucket.cycles.push(cycle)
+  }
+  return buckets
+}
+
+function inputsFromItems(items: QualityItems): QualityInputs {
+  const findings = [...items.findings]
   findings.sort((left, right) => compareStrings(left.file, right.file) || compareStrings(left.rule, right.rule))
 
   const largeFiles: QualityLargeFile[] = []
   const hotspots: QualityHotspot[] = []
-  for (const file of files) {
+  for (const file of items.files) {
     if (file.lineCount !== null && file.lineCount >= LARGE_FILE_LINES) {
       largeFiles.push({ path: file.path, lines: file.lineCount })
     }
     const score = file.hotspot?.score ?? 0
     if (score >= HOTSPOT_HIGH_THRESHOLD) hotspots.push({ path: file.path, score })
   }
+  const functionLines = [...items.largeFunctions]
   largeFiles.sort((left, right) => right.lines - left.lines || compareStrings(left.path, right.path))
   functionLines.sort((left, right) => right.lines - left.lines || compareStrings(left.path, right.path) || compareStrings(left.name, right.name))
   hotspots.sort((left, right) => right.score - left.score || compareStrings(left.path, right.path))
 
-  const nodesById = new Map(graph.nodes.map(node => [node.id, node]))
-  let importEdges = 0
-  let unresolvedEdges = 0
-  let externalEdges = 0
-  const fileIds = new Set(files.map(file => file.id))
-  for (const edge of graph.edges) {
-    if (!IMPORT_TYPES.has(edge.type)) continue
-    if (!fileIds.has(edge.source)) continue
-    const target = nodesById.get(edge.target)
-    importEdges += 1
-    if (target?.kind === 'unresolved') unresolvedEdges += 1
-    else if (target?.kind === 'external') externalEdges += 1
-  }
-
   return {
     findings,
-    cycles: collectCycles(graph, idToPath, folder),
+    cycles: items.cycles,
     hotspots,
-    unresolvedEdges,
-    externalEdges,
-    importEdges,
+    unresolvedEdges: items.unresolvedEdges,
+    externalEdges: items.externalEdges,
+    importEdges: items.importEdges,
     largeFiles,
     largeFunctions: functionLines
   }
+}
+
+export function collectQualityInputs(graph: Graph, folder: string | null = null): QualityInputs {
+  return inputsFromItems(selectItems(buildQualityIndex(graph), folder))
 }
 
 function folderSet(graph: Graph): string[] {
@@ -668,10 +756,13 @@ function folderSet(graph: Graph): string[] {
  */
 export function attachQuality(graph: Graph): Graph {
   const emitCodes = graphEmitsMessageCodes(graph.schemaVersion)
-  const project = buildScore(collectQualityInputs(graph, null), emitCodes)
+  const index = buildQualityIndex(graph)
+  const project = buildScore(inputsFromItems(selectItems(index, null)), emitCodes)
   const folders: FolderQualityScore[] = []
-  for (const path of folderSet(graph)) {
-    const score = buildScore(collectQualityInputs(graph, path), emitCodes)
+  const folderPaths = folderSet(graph)
+  const buckets = bucketItemsByFolder(index, folderPaths)
+  for (const path of folderPaths) {
+    const score = buildScore(inputsFromItems(buckets.get(path) ?? emptyItems()), emitCodes)
     folders.push({ path, ...score })
   }
   folders.sort((left, right) => left.score - right.score || compareStrings(left.path, right.path))
