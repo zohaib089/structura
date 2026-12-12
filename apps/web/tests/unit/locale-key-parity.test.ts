@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dashboardMessages } from '../../src/services/dashboard-messages'
 import { WEB_LOCALES, type WebLocale } from '../../src/services/locale'
+import { compareScansMessages } from '../../src/services/compare-scans-messages'
 import { scanMessages } from '../../src/services/scan-messages'
 import { scanReportMessages } from '../../src/services/scan-report-messages'
 import { viewerMessages } from '../../src/viewer/messages'
@@ -49,6 +50,7 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
   { name: 'dashboard', read: dashboardMessages },
   { name: 'scan-report', read: scanReportMessages },
   { name: 'scan', read: scanMessages },
+  { name: 'compare-scans', read: compareScansMessages },
   { name: 'viewer', read: viewerMessages }
 ]
 
@@ -294,6 +296,7 @@ const MUST_TRANSLATE_PREFIXES = [
   'viewGraph',
   'viewReport',
   'dropOr',
+  'compare',
   'engine',
   'usesCaption',
   'usedByCaption',
@@ -328,6 +331,7 @@ const MAY_MATCH_EN = new Set([
   'zh-Hans:focusEsc',
   'hi:focusEsc',
   'ur:focusEsc',
+  'compareScanOption', // only placeholders: date and scan source
   'activityExactTimeLabel',
   'riskiestFilesScore',
   'duplicatesPercentValue',

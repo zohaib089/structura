@@ -23,6 +23,8 @@ export interface Scan {
   updatedAt: string
   startedAt: string | null
   finishedAt: string | null
+  /** The project the scan belongs to, when the API says so. */
+  projectId?: string | null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,7 +84,8 @@ function parseScan(value: unknown): Scan {
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     startedAt: value.startedAt,
-    finishedAt: value.finishedAt
+    finishedAt: value.finishedAt,
+    ...(typeof value.projectId === 'string' || value.projectId === null ? { projectId: value.projectId } : {})
   }
 }
 

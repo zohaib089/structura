@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** ReportHeader - title, scan meta, Graph shortcut and the Export menu. Flat; no card chrome. */
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import { ArrowLeft, Network } from '@lucide/vue'
+import { ArrowLeft, GitCompareArrows, Network } from '@lucide/vue'
 import type { FilteredScanReportExport } from '../../../api/scan-report-types'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import ReportExportMenu from './ReportExportMenu.vue'
@@ -13,6 +13,10 @@ defineProps<{
   backTo: RouteLocationRaw
   graphTo: RouteLocationRaw
   graphAvailable: boolean
+  /** Where "Compare scans" goes. Omit to hide the link. */
+  compareTo?: RouteLocationRaw
+  compareLabel?: string
+  compareTooltip?: string
   buildExport: () => FilteredScanReportExport
   exportCount: number
 }>()
@@ -36,6 +40,16 @@ defineProps<{
       >
         <Network :size="14" aria-hidden="true" />
         {{ messages.openGraph }}
+      </RouterLink>
+      <RouterLink
+        v-if="compareTo && compareLabel"
+        class="report-header__graph"
+        data-testid="compare-scans-link"
+        :to="compareTo"
+        :title="compareTooltip"
+      >
+        <GitCompareArrows :size="14" aria-hidden="true" />
+        {{ compareLabel }}
       </RouterLink>
       <ReportExportMenu
         :messages="messages"
