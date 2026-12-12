@@ -994,3 +994,95 @@ test('scans with no project stay visible to every workspace member', async () =>
     await api.app.close()
   }
 })
+
+function diffGraphFixture(edges: Array<[string, string]>) {
+  const files = ['src/a.ts', 'src/b.ts', 'lib/c.ts']
+  const span = { start: { line: 1, col: 1 }, end: { line: 1, col: 5 } }
+  return {
+    schemaVersion: '1.0.0',
+    nodes: files.map(path => ({ id: `file:${path}`, kind: 'file', path, label: path, language: 'typescript', lineCount: 1, parse: { status: 'parsed' } })),
+    edges: edges.map(([from, to]) => ({ source: `file:${from}`, type: 'imports', target: `file:${to}`, provenance: 'EXTRACTED', span, specifier: to }))
+  }
+}
+
+function seedScan(api: ReturnType<typeof createScanApi>, id: string, projectId: string | null, graph: unknown, status = 'succeeded') {
+  api.scans.set(id, {
+    id,
+    workspace_id: 'workspace-1',
+    requested_by: 'user-1',
+    source: 'git',
+    source_url: 'https://github.com/org/repo',
+    source_branch: null,
+    status,
+    step: null,
+    error_message: null,
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-01T00:00:00.000Z',
+    started_at: null,
+    finished_at: null,
+    project_id: projectId,
+    graph_json: graph
+  })
+}
+
+test('diff route compares two scans of one project and answers 404 when access is denied', async () => {
+  const api = createProjectScopedScanApi()
+  try {
+    seedScan(api, 'scan-base', 'restricted-1', diffGraphFixture([['src/a.ts', 'src/b.ts'], ['src/b.ts', 'src/a.ts']]))
+    seedScan(api, 'scan-head', 'restricted-1', diffGraphFixture([['src/a.ts', 'src/b.ts'], ['src/a.ts', 'lib/c.ts']]))
+    const url = '/api/workspaces/workspace-1/scans/scan-head/diff?base=scan-base'
+
+    const ok = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer granted-session' } })
+    assert.equal(ok.statusCode, 200)
+    const body = ok.json()
+    assert.equal(body.success, true)
+    assert.equal(body.projectId, 'restricted-1')
+    assert.equal(body.base.scanId, 'scan-base')
+    assert.equal(body.head.scanId, 'scan-head')
+    assert.equal(body.diff.format, 1)
+    assert.deepEqual(body.diff.cycles.resolved, [['src/a.ts', 'src/b.ts']])
+    assert.deepEqual(body.diff.edges.added.map((edge: { to: string }) => edge.to), ['lib/c.ts'])
+    assert.deepEqual(body.diff.edges.removed.map((edge: { from: string }) => edge.from), ['src/b.ts'])
+    const admin = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer admin-session' } })
+    assert.equal(admin.statusCode, 200)
+
+    const denied = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer denied-session' } })
+    assert.equal(denied.statusCode, 404)
+    assert.equal(denied.json().message, 'Scan not found.')
+    const noAuth = await api.app.inject({ method: 'GET', url })
+    assert.equal(noAuth.statusCode, 401)
+    const outsider = await api.app.inject({ method: 'GET', url: url.replace('workspace-1', 'workspace-9'), headers: { authorization: 'Bearer valid-session' } })
+    assert.equal(outsider.statusCode, 404)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('diff route rejects bad input and scans that are not comparable', async () => {
+  const api = createProjectScopedScanApi()
+  try {
+    const headers = { authorization: 'Bearer owner-session' }
+    seedScan(api, 'a', 'open-1', diffGraphFixture([]))
+    seedScan(api, 'b', 'open-1', diffGraphFixture([['src/a.ts', 'src/b.ts']]))
+    seedScan(api, 'other-project', 'restricted-1', diffGraphFixture([]))
+    seedScan(api, 'no-project', null, diffGraphFixture([]))
+    seedScan(api, 'running', 'open-1', null, 'running')
+    seedScan(api, 'failed', 'open-1', null, 'failed')
+    const get = (path: string) => api.app.inject({ method: 'GET', url: `/api/workspaces/workspace-1/scans/${path}`, headers })
+
+    assert.equal((await get('b/diff')).statusCode, 400)
+    assert.equal((await get('b/diff?base=a&maxEdges=0')).statusCode, 400)
+    assert.equal((await get('b/diff?base=other-project')).statusCode, 400)
+    assert.equal((await get('no-project/diff?base=no-project')).statusCode, 400)
+    assert.equal((await get('b/diff?base=missing')).statusCode, 404)
+    assert.equal((await get('missing/diff?base=a')).statusCode, 404)
+    assert.equal((await get('b/diff?base=running')).statusCode, 409)
+    assert.equal((await get('b/diff?base=failed')).statusCode, 404)
+
+    const capped = await get('b/diff?base=a&maxEdges=1')
+    assert.equal(capped.statusCode, 200)
+    assert.equal(capped.json().diff.summary.edgesAdded, 1)
+  } finally {
+    await api.app.close()
+  }
+})
