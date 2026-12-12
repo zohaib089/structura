@@ -1,0 +1,812 @@
+{
+  "schemaVersion": "1.12.0",
+  "summary": {
+    "nodes": 14,
+    "edges": 21,
+    "files": 6
+  },
+  "coverage": {
+    "files": {
+      "discovered": 6,
+      "parsed": 6,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 0,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": "cpp",
+        "parsed": 6,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [],
+    "accounting": {
+      "discovered": 6,
+      "accounted": 6
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:include",
+      "kind": "directory",
+      "path": "include",
+      "label": "include"
+    },
+    {
+      "id": "dir:include/widgets",
+      "kind": "directory",
+      "path": "include/widgets",
+      "label": "widgets"
+    },
+    {
+      "id": "dir:src",
+      "kind": "directory",
+      "path": "src",
+      "label": "src"
+    },
+    {
+      "id": "dir:src/impl",
+      "kind": "directory",
+      "path": "src/impl",
+      "label": "impl"
+    },
+    {
+      "id": "ext:system:cstdio",
+      "kind": "external",
+      "ecosystem": "system",
+      "label": "cstdio"
+    },
+    {
+      "id": "ext:system:string",
+      "kind": "external",
+      "ecosystem": "system",
+      "label": "string"
+    },
+    {
+      "id": "ext:system:vector",
+      "kind": "external",
+      "ecosystem": "system",
+      "label": "vector"
+    },
+    {
+      "id": "file:include/widgets/button.hpp",
+      "kind": "file",
+      "path": "include/widgets/button.hpp",
+      "label": "button.hpp",
+      "language": "cpp",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 37
+      }
+    },
+    {
+      "id": "file:include/widgets/helpers.hh",
+      "kind": "file",
+      "path": "include/widgets/helpers.hh",
+      "label": "helpers.hh",
+      "language": "cpp",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 47
+      }
+    },
+    {
+      "id": "file:src/app.cpp",
+      "kind": "file",
+      "path": "src/app.cpp",
+      "label": "app.cpp",
+      "language": "cpp",
+      "lineCount": 13,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:src/app.hpp",
+      "kind": "file",
+      "path": "src/app.hpp",
+      "label": "app.hpp",
+      "language": "cpp",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 50
+      }
+    },
+    {
+      "id": "file:src/impl/detail.cc",
+      "kind": "file",
+      "path": "src/impl/detail.cc",
+      "label": "detail.cc",
+      "language": "cpp",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 14
+      }
+    },
+    {
+      "id": "file:src/impl/detail.hpp",
+      "kind": "file",
+      "path": "src/impl/detail.hpp",
+      "label": "detail.hpp",
+      "language": "cpp",
+      "lineCount": 3,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 25
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:include",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:include",
+      "type": "contains",
+      "target": "dir:include/widgets",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:include/widgets",
+      "type": "contains",
+      "target": "file:include/widgets/button.hpp",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:include/widgets",
+      "type": "contains",
+      "target": "file:include/widgets/helpers.hh",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "dir:src/impl",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/app.cpp",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src",
+      "type": "contains",
+      "target": "file:src/app.hpp",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/impl",
+      "type": "contains",
+      "target": "file:src/impl/detail.cc",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:src/impl",
+      "type": "contains",
+      "target": "file:src/impl/detail.hpp",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:include/widgets/button.hpp",
+      "type": "imports",
+      "target": "file:include/widgets/helpers.hh",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 22
+        }
+      },
+      "specifier": "\"helpers.hh\""
+    },
+    {
+      "source": "file:include/widgets/button.hpp",
+      "type": "imports",
+      "target": "file:include/widgets/helpers.hh",
+      "provenance": "INFERRED",
+      "confidence": 0.6,
+      "reason": "src-root-guess",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 1
+        },
+        "end": {
+          "line": 3,
+          "col": 30
+        }
+      },
+      "specifier": "<widgets/helpers.hh>"
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "ext:system:string",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 18
+        }
+      },
+      "specifier": "<string>"
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "ext:system:vector",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 18
+        }
+      },
+      "specifier": "<vector>"
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "file:include/widgets/button.hpp",
+      "provenance": "INFERRED",
+      "confidence": 0.6,
+      "reason": "src-root-guess",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 1
+        },
+        "end": {
+          "line": 3,
+          "col": 30
+        }
+      },
+      "specifier": "<widgets/button.hpp>"
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "file:include/widgets/helpers.hh",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 1
+        },
+        "end": {
+          "line": 5,
+          "col": 41
+        }
+      },
+      "specifier": "\"../include/widgets/helpers.hh\""
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "file:src/app.hpp",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 1
+        },
+        "end": {
+          "line": 4,
+          "col": 19
+        }
+      },
+      "specifier": "\"app.hpp\""
+    },
+    {
+      "source": "file:src/app.cpp",
+      "type": "imports",
+      "target": "file:src/impl/detail.hpp",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 1
+        },
+        "end": {
+          "line": 6,
+          "col": 27
+        }
+      },
+      "specifier": "\"impl/detail.hpp\""
+    },
+    {
+      "source": "file:src/app.hpp",
+      "type": "imports",
+      "target": "ext:system:string",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 18
+        }
+      },
+      "specifier": "<string>"
+    },
+    {
+      "source": "file:src/impl/detail.cc",
+      "type": "imports",
+      "target": "ext:system:cstdio",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 1
+        },
+        "end": {
+          "line": 2,
+          "col": 18
+        }
+      },
+      "specifier": "<cstdio>"
+    },
+    {
+      "source": "file:src/impl/detail.cc",
+      "type": "imports",
+      "target": "file:src/app.hpp",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 1
+        },
+        "end": {
+          "line": 1,
+          "col": 22
+        }
+      },
+      "specifier": "\"../app.hpp\""
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/app.cpp",
+      "score": 50,
+      "why": "imports 4 files, impacts 4 files, and has 13 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 4,
+        "impact": 4,
+        "size": 13,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/app.hpp",
+      "score": 50,
+      "why": "Used by 2 files, impacts 2 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "include/widgets/helpers.hh",
+      "score": 47,
+      "why": "Used by 2 files, impacts 2 files, and has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 2,
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "include/widgets/button.hpp",
+      "score": 37,
+      "why": "Used by 1 file, imports 1 file, impacts 2 files, and has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 2,
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/impl/detail.hpp",
+      "score": 25,
+      "why": "Used by 1 file, impacts 1 file, and has 3 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 1,
+        "size": 3,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "src/impl/detail.cc",
+      "score": 14,
+      "why": "imports 1 file, impacts 1 file, and has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 1,
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 96,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "Imports resolve cleanly",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 36,
+            "unresolvedPercent": 0
+          },
+          "penalty": 4
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 4 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 4
+          },
+          "gain": 4
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "src/impl",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "src",
+        "score": 96,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 44,
+              "unresolvedPercent": 0
+            },
+            "penalty": 4
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 4 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 4
+            },
+            "gain": 4
+          }
+        ]
+      },
+      {
+        "path": "include",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "include/widgets",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ export {
   type ArchiveExtractResult
 } from './archive-extract.js'
 export { shallowCloneRepository, type GitCloneOptions, type GitCloneResult, type SpawnGit } from './git-clone.js'
+export { GitRefError, exportGitRef, type GitRefExport } from './git-ref.js'
 export {
   DEFAULT_SOURCE_INGEST_LIMITS,
   limitsFromEnv,

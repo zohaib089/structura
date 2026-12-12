@@ -62,6 +62,7 @@ This repository uses a two-job workflow (scan with `contents: read` only, then a
 | `checkout` | `true` | Check out the pull-request merge commit with `fetch-depth: 2` and `persist-credentials: false`. Set to `false` if the job already checked out the repository that way. |
 | `post-comment` | `true` | Post or update the sticky comment (`<!-- atlasmith-pr-check -->`). Skipped gracefully when the token cannot write. |
 | `comment-b64` | _(empty)_ | If set, skip the scan and only post this base64-encoded comment. Use this in a job that must not run the scan. |
+| `fail-on-new-cycles` | `false` | Fail the job when the pull request introduces a new import cycle. The action always prints the before/after architecture diff (`atlasmith diff`) in the job summary; this input only controls failing. |
 | `cli-source` | `auto` | `auto` uses this monorepo's `packages/cli` when the checkout is Atlasmith, otherwise the CLI from the action's ref. `workspace` and `action` force one or the other. |
 
 ## Outputs
@@ -70,3 +71,4 @@ This repository uses a two-job workflow (scan with `contents: read` only, then a
 | --- | --- |
 | `comment_b64` | The rendered comment, base64-encoded, so a later job can post it. |
 | `scan_exit` | Scan exit code (`0` = clean, `4` = architecture rules broken). |
+| `diff_exit` | Architecture diff exit code: `0` ok or skipped, `4` a new import cycle with `fail-on-new-cycles: true`. |

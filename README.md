@@ -137,10 +137,30 @@ Read-only MCP server over stdio on a scanned `graph.json`:
 
 ```sh
 npm run build -w @atlasmith/cli
-atlasmith mcp --graph path/to/.atlasmith/graph.json
+atlasmith mcp --graph path/to/.atlasmith/graph.json [--root path/to/repo]
 ```
 
-Default graph: `./.atlasmith/graph.json`. Tools: `list_modules`, `file_deps`, `symbol_lookup`, `architecture_findings`, `impact_lite`, `change_scope_check`. No writes and no network after startup.
+Default graph: `./.atlasmith/graph.json`. Tools: `list_modules`, `file_deps`, `symbol_lookup`, `architecture_findings`, `impact_lite`, `plan_imports`, `change_scope_check`. No writes and no network after startup.
+
+`--root` names the scanned repository. It is only used by `plan_imports`, to read `package.json` and `tsconfig.json` files that are already nodes in the graph. It defaults to the parent of the graph's `.atlasmith` folder.
+
+#### `plan_imports`: check imports before writing them
+
+Give it a file (existing or planned) and the imports you intend to add. It answers before any code exists:
+
+```json
+{ "file": "packages/engine/src/graph/qa.ts", "imports": ["../../../cli/src/run.js", "./quality.js", "fs"] }
+```
+
+| Result field | Meaning |
+| --- | --- |
+| `imports[]` | One entry per distinct planned import: `status` is `resolved` (with `target`, `module`, `provenance`), `external` (npm or stdlib, never rule-checked) or `unresolved` (with `reason`). `alreadyImported` marks an edge the file already has. |
+| `violations[]` | Declared architecture rules the new edges would break (`deny-list`, `allow-list`, `deny-undeclared`). It runs the same rule code as the scan, so results match `architecture_findings`. |
+| `cycles[]` | New import cycles: the planned edge plus the existing import path back to the file, as `path` (`file -> target -> ... -> file`; a self import is `[file, file]`). |
+| `layerBreaks[]` | Wrong-direction dependencies: the target's module already depends, through `allow` lists, on the file's module, and not the other way round. `declaredPath` shows that chain. |
+| `summary.ok` | True only when there are no violations, cycles, layer breaks or unresolved entries. |
+
+Each entry is a module specifier as written in source or a repo-relative target path. A target path that is a file in the graph is taken as is. Other specifiers go through the scanner's resolver for the file's language: TypeScript, JavaScript and Vue use the TS/JS resolver (with `tsconfig` paths and workspace packages when the repo root is known); Python uses the Python resolver. For other languages, pass target paths. A specifier that cannot be resolved is reported as `unresolved` with `not-found` or `unsupported-resolution`, never dropped. Output is deterministic: entries are de-duplicated and sorted, and there are no model calls. Without a declared architecture (`atlasmith.yml`) only cycles are reported. The graph is never modified, so `graph.json` is unchanged.
 
 **Claude Code** — `~/.claude/settings.json` or project `.mcp.json`:
 
