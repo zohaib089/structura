@@ -3,7 +3,8 @@ import { hotPathBetween } from '../hot-path'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
 import { VueFlow, type Edge, type Node } from '@vue-flow/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { GRAPH_DISC_SCALE_KEY } from '../edge-trim'
 import { FLOW_EDGE_TYPE, FLOW_NODE_TYPE } from '../caps'
 import { motionMs, prefersReducedMotion } from '../motion'
 import { discCentre, type OverviewEdgeModel, type OverviewNodeModel } from '../overview'
@@ -126,6 +127,8 @@ const foldedIds = computed(() => {
   return out
 })
 const fitFrame = ref<InstanceType<typeof FitFrame> | null>(null)
+// Disc size at the current zoom (FitFrame sets it); edges read it to stop at the circle rim.
+provide(GRAPH_DISC_SCALE_KEY, ref(1))
 const zoomPad = ref<InstanceType<typeof ZoomPad> | null>(null)
 
 function getViewport() {
@@ -531,8 +534,12 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .canvas :deep(.vue-flow__node[data-id="__radial-guides__"]),
 .canvas :deep(.vue-flow__node[data-id="__radial-guides__"] *) {
   pointer-events: none !important;
-  z-index: 1 !important;
 }
+/* Paint order, bottom to top: edges (their own layer) < ring guides + their captions < node circles and
+   their labels. The guides used to sit above the circles, so the rings ran across the dots. */
+.canvas :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: 1 !important; }
+.canvas :deep(.vue-flow__node:not([data-id="__radial-guides__"]):not(:focus-within)) { z-index: 2 !important; }
+.canvas :deep(.vue-flow__edges) { z-index: 0; }
 .canvas :deep(.vue-flow__handle) { opacity: 0; }
 .file-list { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .file-list.is-phone {

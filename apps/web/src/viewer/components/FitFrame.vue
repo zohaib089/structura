@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { inject, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RADIAL_RING_GAP } from '../overview'
 import { radialFitViewport, type FitBox } from '../radial-fit'
 import { motionMs } from '../motion'
 import { pickKeyLabels } from '../label-priority'
-import { EMBEDDED_MAX_MARK_SCALE, LABEL_PX, BASE_LABEL_PX, isPhoneCanvas, markScaleForZoom } from '../graph-mark-scale'
+import { GRAPH_DISC_SCALE_KEY } from '../edge-trim'
+import { DESKTOP_DISC_PX, EMBEDDED_MAX_MARK_SCALE, LABEL_PX, BASE_LABEL_PX, PHONE_DISC_PX, isPhoneCanvas, markScaleForZoom } from '../graph-mark-scale'
 
 const props = defineProps<{
   signature: string
@@ -27,6 +28,7 @@ const props = defineProps<{
   panelBottomInset?: number
 }>()
 const flow = useVueFlow()
+const discScaleRef = inject(GRAPH_DISC_SCALE_KEY, null)
 
 function overlays(canvas: HTMLElement) {
   const box = canvas.getBoundingClientRect()
@@ -151,7 +153,11 @@ function fitOnce(duration = props.duration ?? 0) {
         ),
       // Phone with an open sheet: the zoom pad is a short row above the sheet (bottom reserve), so its
       // width must not also narrow the fit; keep the usual 56px edge reserve only.
-      right: phone && measured.zoom && measured.zoom.width > measured.zoom.height
+      // Embedded phone: the bottom reserve below already clears the zoom pad, so the pad does not also take a
+      // full column on the right (that pushed the graph left and clipped its right edge).
+      right: phone && props.reserveZoomPad
+        ? 0
+        : phone && measured.zoom && measured.zoom.width > measured.zoom.height
         ? (props.reserveZoomPad ? 56 : 0)
         : Math.max(measured.right - inset, props.reserveZoomPad ? 56 : 0),
       left: 0
@@ -160,6 +166,9 @@ function fitOnce(duration = props.duration ?? 0) {
     ringRadius: focus.size === 0 && (props.ringCount ?? 0) > 0 && !openFan ? RADIAL_RING_GAP : null,
     // Phone: extra padding so kept labels are not clipped at the canvas edge.
     // Embedded desktop: slightly tighter than 0.2 so ring-1 labels keep more screen arc.
+    // Embedded panes and phones: keep a disc radius + margin of clear space on every side, so the circles at the
+    // rim (and the selected ring) are never cut off by the pane edge at 300px or 900px.
+    edge: props.reserveZoomPad || phone ? (phone ? PHONE_DISC_PX : DESKTOP_DISC_PX) / 2 + 12 : 0,
     padding: phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
     // Phone with an expanded group: ring 2 fans out on one side only, so a fit centred on the
     // nucleus would push that fan off the panel. Fit the painted bounds instead.
@@ -968,6 +977,7 @@ watch(
     const { mark, disc } = markScaleForZoom(zoom, phone, props.reserveZoomPad ? EMBEDDED_MAX_MARK_SCALE : undefined)
     el.style.setProperty('--graph-mark-scale', mark.toFixed(3))
     el.style.setProperty('--graph-disc-scale', disc.toFixed(3))
+    if (discScaleRef) discScaleRef.value = Number(disc.toFixed(3))
     scheduleDeclutter()
   },
   { immediate: true }
