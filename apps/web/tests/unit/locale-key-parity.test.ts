@@ -147,6 +147,7 @@ const MUST_TRANSLATE_PREFIXES = [
   'treeCollapseFolder',
   'historyHotspotsHint',
   'historyChurnHint',
+  'gitInsight',
   'analyserColumnDetails',
   'analyserColumnDuration',
   'analyserColumnName',
@@ -417,6 +418,7 @@ function sample(key: string, value: unknown, self?: unknown): string {
   if (/coverageOfFiles/.test(key)) return call(10, 20)
   if (/coverageOfChecks/.test(key)) return call(3, 5)
   if (/severityCount/.test(key)) return call('High', 3)
+  if (/gitInsightUnavailable/.test(key)) return call('shallow-clone')
   if (/seeAllFindings/.test(key)) return call(4)
   if (/nextStepCritical/.test(key)) return call(2)
   if (/filtersShowing/.test(key)) return call(5, 20)
