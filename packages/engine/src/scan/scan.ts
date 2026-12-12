@@ -29,6 +29,9 @@ import { KOTLIN_ADAPTER_ID, KOTLIN_ADAPTER_VERSION, createKotlinAdapter } from '
 import { readKotlinPackage, readKotlinTopLevelNames } from '../adapters/kotlin/extract.js'
 import { DART_ADAPTER_ID, DART_ADAPTER_VERSION, createDartAdapter } from '../adapters/dart/adapter.js'
 import { DartResolver, parseDartPubspec, type DartPackage } from '../adapters/dart/resolver.js'
+import { RUBY_ADAPTER_ID, RUBY_ADAPTER_VERSION, createRubyAdapter } from '../adapters/ruby/adapter.js'
+import { RubyResolver, parseGemfileGems, parseGemspec } from '../adapters/ruby/resolver.js'
+import type { RubyRequireKind } from '../adapters/ruby/extract.js'
 import { SWIFT_ADAPTER_ID, SWIFT_ADAPTER_VERSION, createSwiftAdapter } from '../adapters/swift/adapter.js'
 import { parseSwiftPackageManifest, type SwiftManifestTarget } from '../adapters/swift/manifest.js'
 import { SwiftResolver } from '../adapters/swift/resolver.js'
@@ -715,12 +718,14 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const phpAdapter = createPhpAdapter()
   const kotlinAdapter = createKotlinAdapter()
   const dartAdapter = createDartAdapter()
+  const rubyAdapter = createRubyAdapter()
   const adapterFor = (language: string | null): { adapter: LanguageAdapter; id: string; version: string } => {
     if (language === 'python') return { adapter: pyAdapter, id: PYTHON_ADAPTER_ID, version: PYTHON_ADAPTER_VERSION }
     if (language === 'go') return { adapter: goAdapter, id: GO_ADAPTER_ID, version: GO_ADAPTER_VERSION }
     if (language === 'java') return { adapter: javaAdapter, id: JAVA_ADAPTER_ID, version: JAVA_ADAPTER_VERSION }
     if (language === 'kotlin') return { adapter: kotlinAdapter, id: KOTLIN_ADAPTER_ID, version: KOTLIN_ADAPTER_VERSION }
     if (language === 'dart') return { adapter: dartAdapter, id: DART_ADAPTER_ID, version: DART_ADAPTER_VERSION }
+    if (language === 'ruby') return { adapter: rubyAdapter, id: RUBY_ADAPTER_ID, version: RUBY_ADAPTER_VERSION }
     if (language === 'swift') return { adapter: swiftAdapter, id: SWIFT_ADAPTER_ID, version: SWIFT_ADAPTER_VERSION }
     if (language === 'rust') return { adapter: rustAdapter, id: RUST_ADAPTER_ID, version: RUST_ADAPTER_VERSION }
     if (language === 'c' || language === 'cpp') return { adapter: cCppAdapter, id: C_CPP_ADAPTER_ID, version: C_CPP_ADAPTER_VERSION }
@@ -763,6 +768,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       if (analyseLanguages.has('php')) await phpAdapter.load()
       if (analyseLanguages.has('kotlin')) await kotlinAdapter.load()
       if (analyseLanguages.has('dart')) await dartAdapter.load()
+      if (analyseLanguages.has('ruby')) await rubyAdapter.load()
     }
     for (const file of walk.files) {
       if (options.signal?.aborted) throw new InterruptedError()
@@ -926,6 +932,30 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ignoredPaths: walk.ignoredPaths,
     packages: dartPackages
   })
+  // Ruby: Gemfile and *.gemspec are read as text (gem names) to tell declared gems from unknown requires.
+  const gemfileGems = new Set<string>()
+  const gemspecs = new Map<string, string | undefined>()
+  const gemspecDependencies = new Set<string>()
+  for (const file of walk.files) {
+    const name = baseName(file.path)
+    const isGemfile = name === 'Gemfile' || name === 'gems.rb'
+    if (!isGemfile && !name.endsWith('.gemspec')) continue
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    if (!read.ok || read.binary) continue
+    const text = decodeSource(read.content).text
+    if (isGemfile) {
+      for (const gem of parseGemfileGems(text)) gemfileGems.add(gem)
+    } else {
+      const parsed = parseGemspec(text)
+      gemspecs.set(parentPath(file.path) ?? ROOT_PATH, parsed.name)
+      for (const dep of parsed.dependencies) gemspecDependencies.add(dep)
+    }
+  }
+  const rubyResolver = new RubyResolver({
+    files: new Set(filesByPath.keys()),
+    ignoredPaths: walk.ignoredPaths,
+    manifests: { gemfileGems, gemspecs, gemspecDependencies }
+  })
   const swiftManifests = new Map<string, SwiftManifestTarget[]>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'Package.swift') continue
@@ -1021,6 +1051,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
           ? javaResolver.resolveAll(literal, file.path)
           : file.language === 'dart'
             ? dartResolver.resolveAll(literal, file.path)
+          : file.language === 'ruby'
+            ? rubyResolver.resolveAll(literal, file.path, reference.names?.[0] as RubyRequireKind | undefined)
           : file.language === 'swift'
             ? swiftResolver.resolveAll(literal, file.path)
             : file.language === 'rust'
