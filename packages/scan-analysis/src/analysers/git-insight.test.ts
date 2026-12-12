@@ -164,7 +164,7 @@ test('runScanAnalysis emits a schema-valid report with gitInsight, and still wor
   const plain = mkdtempSync(join(tmpdir(), 'git-insight-plain-'))
   try {
     const withGit = await runScanAnalysis({ rootDir: dir, graph: fixture, hasGit: true, now: () => NOW, runCommand: gitOnly })
-    assert.equal(withGit.schemaVersion, '1.1.0')
+    assert.equal(withGit.schemaVersion, '1.2.0')
     assert.equal(withGit.gitInsight?.available, true)
     assert.equal(withGit.analysers['git-insight']?.status, 'ran')
 

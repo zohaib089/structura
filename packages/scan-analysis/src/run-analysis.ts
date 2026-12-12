@@ -75,6 +75,7 @@ export async function runScanAnalysis(options: ScanAnalysisOptions): Promise<Sca
     },
     history: historyResult.history,
     gitInsight: gitInsight.gitInsight,
+    ...(options.changeScope ? { changeScope: options.changeScope } : {}),
     findings,
     improvements: buildImprovements(findings)
   }
