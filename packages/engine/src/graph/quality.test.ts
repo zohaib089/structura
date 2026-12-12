@@ -270,3 +270,31 @@ test('attachQuality does not mutate the input and serialises stably', () => {
   assert.equal(first, second)
   assert.equal(validateStrict(JSON.parse(first)).ok, true)
 })
+
+test('per-folder scores from attachQuality equal scoring each folder on its own', () => {
+  const files = [
+    fileNode('a/x.ts', 900, 90), fileNode('a/y.ts', 20), fileNode('a/deep/z.ts', 1700),
+    fileNode('b/p.ts', 30), fileNode('b/q.ts', 40), fileNode('c.ts', 10), fileNode('b/inner/r.ts', 15)
+  ]
+  const edges: GraphEdge[] = [
+    importEdge('a/x.ts', 'a/y.ts'), importEdge('a/y.ts', 'a/x.ts'),
+    importEdge('a/deep/z.ts', 'b/p.ts'), importEdge('b/p.ts', 'b/q.ts'), importEdge('b/q.ts', 'a/deep/z.ts'),
+    importEdge('b/inner/r.ts', 'c.ts'), importEdge('c.ts', 'b/inner/r.ts'),
+    unresolvedEdge('b/q.ts', 'missing'), unresolvedEdge('a/y.ts', 'gone')
+  ]
+  const extras = [functionSymbol('a/x.ts', 'big', 1, 200), functionSymbol('b/p.ts', 'huge', 1, 300), functionSymbol('c.ts', 'small', 1, 5)]
+  const graph = attachQuality(graphOf(files, edges, extras, [finding('a/x.ts', 'forbidden'), finding('b/q.ts', 'undeclared')]))
+  const folders = graph.quality?.folders ?? []
+  assert.deepEqual(folders.map(folder => folder.path).sort(), ['a', 'a/deep', 'b', 'b/inner'])
+  for (const folder of folders) {
+    const alone = collectQualityInputs(graph, folder.path)
+    assert.equal(folder.score, scoreOf(alone), folder.path)
+    assert.equal(folder.breakdown.reduce((sum, item) => sum + item.penalty, 0), Object.values(penaltiesOf(alone)).reduce((sum, value) => sum + value, 0), folder.path)
+  }
+  // The cross-folder cycle a/deep -> b -> a/deep counts against both a/deep and b, and against a.
+  const penaltyOf = (path: string) => folders.find(folder => folder.path === path)?.breakdown.find(item => item.category === 'cycles')?.penalty
+  assert.ok((penaltyOf('b') ?? 0) > 0)
+  assert.ok((penaltyOf('a/deep') ?? 0) > 0)
+  assert.equal(collectQualityInputs(graph, 'b').cycles.length, 2)
+  assert.equal(collectQualityInputs(graph, 'a').cycles.length, 2)
+})
