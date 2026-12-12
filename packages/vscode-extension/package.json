@@ -1,8 +1,7 @@
 {
-  "name": "@atlasmith/vscode-extension",
+  "name": "atlasmith",
   "displayName": "Atlasmith",
   "version": "0.1.0",
-  "private": true,
   "description": "Read-only Atlasmith graph of the current file or the whole project, generated on this computer.",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -21,6 +20,10 @@
     "type": "git",
     "url": "https://github.com/zohaib089/structura.git",
     "directory": "packages/vscode-extension"
+  },
+  "homepage": "https://github.com/zohaib089/structura/tree/main/packages/vscode-extension#readme",
+  "bugs": {
+    "url": "https://github.com/zohaib089/structura/issues"
   },
   "publisher": "atlasmith",
   "license": "Apache-2.0",
