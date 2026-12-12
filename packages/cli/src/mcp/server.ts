@@ -137,12 +137,13 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
         diff: z.string().optional().describe('Unified diff text, for example the output of git diff'),
         files: z.array(z.string()).optional().describe('Changed paths when no diff is available; each counts as modified'),
         depth: z.number().int().positive().optional().describe('Max import hops for the impact radius (default 3, max 16)'),
-        top: z.number().int().positive().optional().describe('Example dependent paths listed per bucket (default 5, max 100)')
+        top: z.number().int().positive().optional().describe('Example dependent paths listed per bucket (default 5, max 100)'),
+        baseGraphPath: z.string().min(1).optional().describe('Path of a graph.json scanned before the change; gives deleted files and the old path of renames a real impact radius')
       }
     },
-    async ({ plan, diff, files, depth, top }) => {
+    async ({ plan, diff, files, depth, top, baseGraphPath }) => {
       try {
-        return jsonText(changeScopeCheck(graph, { plan, diff, files, depth, top }))
+        return jsonText(changeScopeCheck(graph, { plan, diff, files, depth, top, baseGraphPath }))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }

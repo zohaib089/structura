@@ -210,3 +210,53 @@ test('results are deterministic regardless of input order', () => {
   const backward = checkChangeScope(graph, ['a/**', 'b/**'], changesFromPaths(['src/app.ts', 'src/core.ts', 'src/util.ts']))
   assert.equal(JSON.stringify(forward), JSON.stringify(backward))
 })
+
+/** Same nodes as chainGraph, minus the listed paths (and edges touching them). */
+function withoutFiles(graph: Graph, removed: string[]): Graph {
+  const ids = new Set(removed.map(path => 'file:' + path))
+  return {
+    ...graph,
+    nodes: graph.nodes.filter(node => !ids.has(node.id)),
+    edges: graph.edges.filter(edge => !ids.has(edge.source) && !ids.has(edge.target))
+  } as Graph
+}
+
+test('a deleted file gets its radius from the base graph, and none without it', () => {
+  const base = chainGraph()
+  const head = withoutFiles(base, ['src/core.ts'])
+  const deleted = [{ path: 'src/core.ts', status: 'deleted' as const }]
+  const without = checkChangeScope(head, [], deleted)
+  assert.equal(without.outOfPlan[0]?.impact.inGraph, false)
+  assert.equal(without.outOfPlan[0]?.impact.radiusFrom, 'head')
+  assert.equal(without.outOfPlan[0]?.impact.direct.count, 0)
+  const withBase = checkChangeScope(head, [], deleted, { baseGraph: base })
+  const impact = withBase.outOfPlan[0]?.impact
+  assert.equal(impact?.inGraph, true)
+  assert.equal(impact?.radiusFrom, 'base')
+  assert.deepEqual(impact?.direct, { count: 2, top: ['src/side.ts', 'src/util.ts'] })
+  assert.deepEqual(impact?.transitive, { count: 2, top: ['src/app.ts', 'src/entry.ts'] })
+  // Without a base graph, output differs only by the new radiusFrom field.
+  const plain = checkChangeScope(base, [], changesFromPaths(['src/util.ts']))
+  assert.equal(plain.outOfPlan[0]?.impact.radiusFrom, 'head')
+})
+
+test('a rename uses the head graph for the new path and the base graph for the old path', () => {
+  const base = chainGraph()
+  const head = withoutFiles(base, ['src/util.ts'])
+  const headWithNew = {
+    ...head,
+    nodes: [...head.nodes, { id: 'file:src/moved.ts', kind: 'file', path: 'src/moved.ts', label: 'moved.ts', language: 'typescript', lineCount: 1, parse: { status: 'parsed' } }]
+  } as Graph
+  const rename = [{ path: 'src/moved.ts', status: 'renamed' as const, oldPath: 'src/util.ts' }]
+  const noBase = checkChangeScope(headWithNew, [], rename)
+  assert.equal(noBase.outOfPlan[0]?.impact.radiusFrom, 'head')
+  assert.equal(noBase.outOfPlan[0]?.impact.direct.count, 0)
+  const withBase = checkChangeScope(headWithNew, [], rename, { baseGraph: base })
+  assert.equal(withBase.outOfPlan[0]?.impact.radiusFrom, 'head+base')
+  assert.deepEqual(withBase.outOfPlan[0]?.impact.direct, { count: 1, top: ['src/app.ts'] })
+  assert.deepEqual(withBase.outOfPlan[0]?.impact.transitive, { count: 1, top: ['src/entry.ts'] })
+  // A base graph never overrides a path the head graph has.
+  const modified = checkChangeScope(base, [], changesFromPaths(['src/core.ts']), { baseGraph: withoutFiles(base, ['src/util.ts']) })
+  assert.equal(modified.outOfPlan[0]?.impact.radiusFrom, 'head')
+  assert.equal(modified.outOfPlan[0]?.impact.direct.count, 2)
+})

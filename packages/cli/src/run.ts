@@ -26,6 +26,7 @@ import { graphCommandExitCode, runExplain, runQuery } from './graph-commands.js'
 import {
   assertChangeScopeSource,
   changeScopePayload,
+  loadBaseGraph,
   loadChangeScopeInputs,
   runChangeScope,
   type ChangeScopeSource
@@ -78,7 +79,7 @@ function helpText(): string {
     `       ${CLI_BIN} explain <graph.json> <id|path> [--json]`,
     `       ${CLI_BIN} export --format <mermaid|structurizr|likec4|obsidian|svg> [--graph <path>] [--out <path>]`,
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
-    `       ${CLI_BIN} change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>) [--graph <path>] [--depth <n>] [--top <n>] [--json] [--warn-only]`,
+    `       ${CLI_BIN} change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>) [--graph <path>] [--base-graph <graph.json> | --base <ref>] [--depth <n>] [--top <n>] [--json] [--warn-only]`,
     `       ${CLI_BIN} diff --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--json] [--max-edges <n>] [--fail-on-new-cycles] [--fail-on-new-violations]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
@@ -108,6 +109,8 @@ function helpText(): string {
     '  --scope-plan <file>   With --report: plan file (one path or glob per line, or JSON) for a changeScope section (repeatable)',
     '  --scope-diff <file>   With --report: unified diff of the change set for the changeScope section',
     '  --scope-range <r>     With --report: git range base..head of the change set for the changeScope section',
+    '  --scope-base-graph <f> With --report: graph.json from before the change, for the radius of deleted or renamed-away files',
+    '  --scope-base <ref>    With --report: git ref from before the change; exported read-only and scanned for the same purpose',
     '  -h, --help            Show this help',
     '',
     'Query reads an existing graph.json (nodes by default; edges when --type, --from, or --to is set).',
@@ -187,7 +190,9 @@ export async function run(argv: readonly string[], io: RunIo = {
         report: { type: 'boolean', default: false },
         'scope-plan': { type: 'string', multiple: true },
         'scope-diff': { type: 'string' },
-        'scope-range': { type: 'string' }
+        'scope-range': { type: 'string' },
+        'scope-base-graph': { type: 'string' },
+        'scope-base': { type: 'string' }
       }
     })
     } catch (error) {
@@ -207,11 +212,14 @@ export async function run(argv: readonly string[], io: RunIo = {
       planFiles: parsed.values['scope-plan'] ?? [],
       planEntries: [],
       diffFile: parsed.values['scope-diff'],
-      range: parsed.values['scope-range']
+      range: parsed.values['scope-range'],
+      baseGraphFile: parsed.values['scope-base-graph'],
+      baseRef: parsed.values['scope-base']
     }
-    const scopeRequested = scopeSource.planFiles.length > 0 || scopeSource.diffFile !== undefined || scopeSource.range !== undefined
+    const scopeBaseRequested = scopeSource.baseGraphFile !== undefined || scopeSource.baseRef !== undefined
+    const scopeRequested = scopeBaseRequested || scopeSource.planFiles.length > 0 || scopeSource.diffFile !== undefined || scopeSource.range !== undefined
     if (scopeRequested) {
-      if (!parsed.values.report) throw new UsageError('--scope-plan, --scope-diff and --scope-range require --report')
+      if (!parsed.values.report) throw new UsageError('--scope-plan, --scope-diff, --scope-range, --scope-base-graph and --scope-base require --report')
       assertChangeScopeSource(scopeSource, {
         plan: 'the changeScope report section needs --scope-plan <file> as well as --scope-diff or --scope-range',
         change: 'the changeScope report section needs --scope-diff <file> or --scope-range <base..head> as well as --scope-plan'
@@ -290,7 +298,8 @@ export async function run(argv: readonly string[], io: RunIo = {
       if (scopeRequested) {
         const inputs = await loadChangeScopeInputs(io.cwd, resolved.path, scopeSource)
         try {
-          const result = checkChangeScope(output.graph, inputs.plan, inputs.changes)
+          const baseGraph = await loadBaseGraph(io.cwd, resolved.path, scopeSource)
+          const result = checkChangeScope(output.graph, inputs.plan, inputs.changes, { baseGraph })
           changeScope = changeScopePayload(result, inputs)
         } catch (error) {
           if (error instanceof ChangeScopeUsageError) throw new UsageError(error.message)

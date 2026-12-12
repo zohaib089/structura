@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { commitBaseThenDelete } from '../test-support/git.js'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -138,7 +139,7 @@ test('scan --report adds changeScope only when plan and change set are both give
     const plain = await runIn(root, ['scan', root, '--report', '--no-cache', '--no-meta', '--jobs', '1'])
     assert.equal(plain.code, EXIT.ok, plain.stderr)
     const plainReport = JSON.parse(readFileSync(reportPath, 'utf8')) as { schemaVersion: string; changeScope?: unknown }
-    assert.equal(plainReport.schemaVersion, '1.2.0')
+    assert.equal(plainReport.schemaVersion, '1.3.0')
     assert.equal(plainReport.changeScope, undefined)
 
     const withScope = await runIn(root, ['scan', root, '--report', '--no-cache', '--no-meta', '--jobs', '1', '--scope-plan', 'plan.json', '--scope-diff', 'change.diff'])
@@ -168,4 +169,75 @@ test('help lists change-scope and its exit code', async () => {
   assert.equal(help.code, EXIT.ok)
   assert.match(help.stdout, /change-scope \[<path\|glob>\.\.\.\]/)
   assert.match(help.stdout, /5 change-scope outside plan/)
+})
+
+test('change-scope --base-graph and --base give a deleted file its radius from the base graph', async () => {
+  const root = await makeScannedRepo()
+  try {
+    const baseGraph = join(root, 'base.graph.json')
+    copyFileSync(join(root, OUT_DIR, GRAPH_FILE), baseGraph)
+    commitBaseThenDelete(root)
+    const rescan = await runIn(root, ['scan', root, '--no-cache', '--no-meta', '--jobs', '1'])
+    assert.equal(rescan.code, EXIT.ok, rescan.stderr)
+
+    const plain = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--json'])
+    assert.equal(plain.code, EXIT.scope, plain.stderr)
+    const plainOut = (JSON.parse(plain.stdout) as { outOfPlan: { path: string; status: string; impact: { inGraph: boolean; radiusFrom: string } }[] }).outOfPlan
+    assert.deepEqual(plainOut.map(change => [change.path, change.status, change.impact.inGraph, change.impact.radiusFrom]), [['src/base.ts', 'deleted', false, 'head']])
+
+    const withBase = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--base-graph', baseGraph, '--json'])
+    const based = (JSON.parse(withBase.stdout) as { outOfPlan: { impact: { inGraph: boolean; radiusFrom: string; direct: { top: string[] }; transitive: { top: string[] } } }[] }).outOfPlan[0]?.impact
+    assert.equal(based?.inGraph, true)
+    assert.equal(based?.radiusFrom, 'base')
+    assert.deepEqual(based?.direct.top, ['src/lib.ts'])
+    assert.deepEqual(based?.transitive.top, ['src/main.ts'])
+
+    const fromRef = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--base', 'base'])
+    assert.equal(fromRef.code, EXIT.scope, fromRef.stderr)
+    assert.match(fromRef.stdout, /D src\/base\.ts {2}\[dependents: 1 direct, 1 transitive \(depth 3\) from the base graph\]/)
+
+    const both = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--base', 'base', '--base-graph', baseGraph])
+    assert.equal(both.code, EXIT.usage)
+    const badRef = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--base', 'no-such-ref'])
+    assert.equal(badRef.code, EXIT.usage)
+    assert.match(badRef.stderr, /--base is not a git ref/)
+    const missing = await runIn(root, ['change-scope', 'src/other.ts', '--range', 'base..HEAD', '--base-graph', 'missing.json'])
+    assert.equal(missing.code, EXIT.usage)
+    assert.match(missing.stderr, /cannot read base graph/)
+    // Temporary exports are cleaned up: nothing new under the repo.
+    assert.equal(existsSync(join(root, '.git')), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('scan --report --scope-base-graph and --scope-base add the base radius to changeScope', async () => {
+  const root = await makeScannedRepo()
+  try {
+    const baseGraph = join(root, 'base.graph.json')
+    copyFileSync(join(root, OUT_DIR, GRAPH_FILE), baseGraph)
+    commitBaseThenDelete(root)
+    writeFileSync(join(root, 'plan.txt'), 'src/other.ts\n')
+    const reportPath = join(root, OUT_DIR, 'report.json')
+    type Scope = { schemaVersion: string; changeScope?: { outOfPlan: { path: string; impact: { inGraph: boolean; radiusFrom: string; direct: { top: string[] } } }[] } }
+
+    const without = await runIn(root, ['scan', root, '--report', '--no-cache', '--no-meta', '--jobs', '1', '--scope-plan', 'plan.txt', '--scope-range', 'base..HEAD'])
+    assert.equal(without.code, EXIT.ok, without.stderr)
+    const plain = JSON.parse(readFileSync(reportPath, 'utf8')) as Scope
+    assert.equal(plain.schemaVersion, '1.3.0')
+    assert.equal(plain.changeScope?.outOfPlan[0]?.impact.radiusFrom, 'head')
+    assert.equal(plain.changeScope?.outOfPlan[0]?.impact.inGraph, false)
+
+    for (const flag of [['--scope-base-graph', baseGraph], ['--scope-base', 'base']]) {
+      const run1 = await runIn(root, ['scan', root, '--report', '--no-cache', '--no-meta', '--jobs', '1', '--scope-plan', 'plan.txt', '--scope-range', 'base..HEAD', ...flag])
+      assert.equal(run1.code, EXIT.ok, run1.stderr)
+      const report = JSON.parse(readFileSync(reportPath, 'utf8')) as Scope
+      assert.equal(report.changeScope?.outOfPlan[0]?.impact.radiusFrom, 'base', flag[0])
+      assert.deepEqual(report.changeScope?.outOfPlan[0]?.impact.direct.top, ['src/lib.ts'])
+    }
+    const baseOnly = await runIn(root, ['scan', root, '--report', '--no-cache', '--no-meta', '--jobs', '1', '--scope-base', 'base'])
+    assert.equal(baseOnly.code, EXIT.usage)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

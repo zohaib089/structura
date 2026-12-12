@@ -106,6 +106,7 @@ export {
   type ChangeScopeImpact,
   type ChangeScopeOptions,
   type ChangeScopeResult,
+  type ChangeScopeRadiusFrom,
   type ChangeStatus,
   type ChangedFile,
   type OutOfPlanChange
