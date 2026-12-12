@@ -1,6 +1,6 @@
-/** 1.1.0 adds the optional gitInsight section; 1.0.0 reports remain valid. */
-export const REPORT_SCHEMA_VERSION = '1.1.0' as const
-export type ReportSchemaVersion = '1.0.0' | typeof REPORT_SCHEMA_VERSION
+/** 1.2.0 adds the optional changeScope section; 1.1.0 added gitInsight. Older reports remain valid. */
+export const REPORT_SCHEMA_VERSION = '1.2.0' as const
+export type ReportSchemaVersion = '1.0.0' | '1.1.0' | typeof REPORT_SCHEMA_VERSION
 
 export type AnalyserRunStatus = 'ran' | 'skipped' | 'failed' | 'timeout'
 export type FindingSection =
@@ -111,12 +111,48 @@ export interface GitInsightPayload {
   folders: GitInsightScope[]
 }
 
+export type ChangeScopeStatus = 'added' | 'modified' | 'deleted' | 'renamed'
+
+export interface ChangeScopeBucket {
+  count: number
+  top: string[]
+}
+
+export interface ChangeScopeImpact {
+  /** False when none of the change's paths is a file in the graph. */
+  inGraph: boolean
+  direct: ChangeScopeBucket
+  transitive: ChangeScopeBucket
+}
+
+export interface ChangeScopeChange {
+  path: string
+  status: ChangeScopeStatus
+  oldPath?: string
+}
+
+export interface ChangeScopeOutOfPlan extends ChangeScopeChange {
+  impact: ChangeScopeImpact
+}
+
+/** Agent change-scope check: a plan compared with a change set. Present only when both were supplied. */
+export interface ChangeScopePayload {
+  source: { kind: 'range' | 'diff'; range?: string }
+  plan: string[]
+  changedFiles: number
+  depthLimit: number
+  inPlan: ChangeScopeChange[]
+  outOfPlan: ChangeScopeOutOfPlan[]
+  untouchedPlan: string[]
+}
+
 export interface ScanReport {
   schemaVersion: ReportSchemaVersion
   generatedAt: string
   analysers: Record<string, AnalyserStatus>
   history: HistoryPayload | null
   gitInsight?: GitInsightPayload
+  changeScope?: ChangeScopePayload
   findings: ScanFinding[]
   improvements: ScanImprovement[]
 }

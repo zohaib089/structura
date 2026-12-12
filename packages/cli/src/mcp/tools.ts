@@ -1,12 +1,17 @@
 import {
+  ChangeScopeUsageError,
   GraphNodeNotFoundError,
+  changesFromPaths,
+  checkChangeScope,
   compareStrings,
   fileId,
   indexNodes,
+  parseUnifiedDiff,
   resolveNodeRef,
   walkFileImpact,
   type ArchitectureFinding,
   type ArchitectureModuleDecl,
+  type ChangeScopeResult,
   type Graph,
   type GraphEdge,
   type GraphNode,
@@ -223,6 +228,34 @@ export function impactLite(
     limit: resultLimit,
     truncated: walk.truncated,
     dependents
+  }
+}
+
+export interface ChangeScopeCheckInput {
+  /** Intended files, directories or globs (repo-relative, anchored at the repo root). */
+  plan: readonly string[]
+  /** Unified diff text (git diff output). */
+  diff?: string
+  /** Changed paths when no diff is at hand; each counts as modified. */
+  files?: readonly string[]
+  depth?: number
+  top?: number
+}
+
+export function changeScopeCheck(graph: Graph, input: ChangeScopeCheckInput): ChangeScopeResult {
+  if (!Array.isArray(input.plan)) throw new McpToolError('plan must be a list of paths or globs')
+  const hasDiff = typeof input.diff === 'string' && input.diff.trim().length > 0
+  const hasFiles = Array.isArray(input.files) && input.files.length > 0
+  if (!hasDiff && !hasFiles) throw new McpToolError('give a diff or a non-empty files list')
+  const changes = [
+    ...(hasDiff ? parseUnifiedDiff(input.diff as string) : []),
+    ...(hasFiles ? changesFromPaths(input.files as readonly string[]) : [])
+  ]
+  try {
+    return checkChangeScope(graph, input.plan, changes, { depth: input.depth, top: input.top })
+  } catch (error) {
+    if (error instanceof ChangeScopeUsageError) throw new McpToolError(error.message)
+    throw error
   }
 }
 

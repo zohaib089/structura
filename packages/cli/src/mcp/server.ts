@@ -4,6 +4,7 @@ import { CLI_BIN, GRAPH_FILE, PRODUCT_NAME, type Graph } from '@atlasmith/engine
 import { z } from 'zod'
 import {
   architectureFindings,
+  changeScopeCheck,
   fileDeps,
   impactLite,
   listModules,
@@ -33,7 +34,7 @@ export function createGraphMcpServer(graph: Graph): McpServer {
     {
       instructions:
         `Read-only access to a ${PRODUCT_NAME} scan (${GRAPH_FILE} v1). ` +
-        `Use these tools to inspect modules, imports, symbols, architecture drift, and lightweight impact. ` +
+        `Use these tools to inspect modules, imports, symbols, architecture drift, lightweight impact, and whether a change stayed inside its plan. ` +
         `Edge provenance is EXTRACTED (from source) or INFERRED (heuristic).`
     }
   )
@@ -110,6 +111,31 @@ export function createGraphMcpServer(graph: Graph): McpServer {
     async ({ file, depth, limit }) => {
       try {
         return jsonText(impactLite(graph, file, depth, limit))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'change_scope_check',
+    {
+      description:
+        'Compare an agent plan with what changed. Give the planned files or globs and a unified diff (or a list of changed paths). ' +
+        'Returns the files changed outside the plan with their dependents (direct and transitive, from the import graph), the files inside the plan, and plan entries that were not touched. ' +
+        'A rename is inside the plan only when both its old and new path are planned. Deterministic, read-only.',
+      annotations: readOnly,
+      inputSchema: {
+        plan: z.array(z.string()).describe('Planned repo-relative files, directories or globs (for example "src/**")'),
+        diff: z.string().optional().describe('Unified diff text, for example the output of git diff'),
+        files: z.array(z.string()).optional().describe('Changed paths when no diff is available; each counts as modified'),
+        depth: z.number().int().positive().optional().describe('Max import hops for the impact radius (default 3, max 16)'),
+        top: z.number().int().positive().optional().describe('Example dependent paths listed per bucket (default 5, max 100)')
+      }
+    },
+    async ({ plan, diff, files, depth, top }) => {
+      try {
+        return jsonText(changeScopeCheck(graph, { plan, diff, files, depth, top }))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }

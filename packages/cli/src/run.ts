@@ -13,6 +13,8 @@ import {
   OutputRefusedError,
   ScanRootError,
   StrictCoverageError,
+  ChangeScopeUsageError,
+  checkChangeScope,
   escapeTerminal,
   scanRepository,
   type LimitOverrides,
@@ -21,11 +23,18 @@ import {
 import { runBench } from './bench/command.js'
 import { exportCommandExitCode, runExport } from './export-commands.js'
 import { graphCommandExitCode, runExplain, runQuery } from './graph-commands.js'
+import {
+  assertChangeScopeSource,
+  changeScopePayload,
+  loadChangeScopeInputs,
+  runChangeScope,
+  type ChangeScopeSource
+} from './change-scope-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { resolveScanTarget } from './scan-target.js'
 
-export const EXIT = { ok: 0, runtime: 1, usage: 2, accounting: 3, strict: 4, interrupted: 130 } as const
+export const EXIT = { ok: 0, runtime: 1, usage: 2, accounting: 3, strict: 4, scope: 5, interrupted: 130 } as const
 
 export class UsageError extends Error {
   readonly exitCode = EXIT.usage
@@ -68,6 +77,7 @@ function helpText(): string {
     `       ${CLI_BIN} explain <graph.json> <id|path> [--json]`,
     `       ${CLI_BIN} export --format <mermaid|structurizr|likec4|obsidian|svg> [--graph <path>] [--out <path>]`,
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
+    `       ${CLI_BIN} change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>) [--graph <path>] [--depth <n>] [--top <n>] [--json] [--warn-only]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
     '',
@@ -93,15 +103,19 @@ function helpText(): string {
     '  --jobs <n>            Parser worker count',
     '  --branch <name>       Git branch to clone when scanning an https GitHub/GitLab URL',
     '  --report              Write report.json next to graph.json (offline analysis)',
+    '  --scope-plan <file>   With --report: plan file (one path or glob per line, or JSON) for a changeScope section (repeatable)',
+    '  --scope-diff <file>   With --report: unified diff of the change set for the changeScope section',
+    '  --scope-range <r>     With --report: git range base..head of the change set for the changeScope section',
     '  -h, --help            Show this help',
     '',
     'Query reads an existing graph.json (nodes by default; edges when --type, --from, or --to is set).',
     'Explain prints one node: kind, label, span, provenance, edges by type, and file coverage.',
     'Export converts graph.json into mermaid, Structurizr DSL, LikeC4, Obsidian notes, or SVG.',
+    'Change-scope compares a plan (paths, globs or a plan file) with a diff or git range: files changed outside the plan, their dependents, and untouched plan entries. Exit ' + String(EXIT.scope) + ' when files changed outside the plan; --warn-only exits 0.',
     'Impact walks import/reexport paths upstream and downstream of a file or symbol (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
     `Default export graph path: <cwd>/${OUT_DIR}/${GRAPH_FILE}. Obsidian requires --out directory.`,
     'MCP runs a read-only Model Context Protocol server over graph.json on stdio (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
-    `Exit codes: 0 ok, 1 runtime, 2 usage or unsupported graph, 3 accounting failure, 4 --strict, 130 interrupted.`,
+    `Exit codes: 0 ok, 1 runtime, 2 usage or unsupported graph, 3 accounting failure, 4 --strict, 5 change-scope outside plan, 130 interrupted.`,
     `Repo config ${CONFIG_FILE} may only lower limits. graph.json is ${GRAPH_FILE}.`
   ].join('\n')
 }
@@ -133,10 +147,11 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'explain') return await runExplain(rest, io)
     if (command === 'export') return await runExport(rest, io)
     if (command === 'impact') return await runImpact(rest, io)
+    if (command === 'change-scope') return await runChangeScope(rest, io)
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, bench, mcp`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, bench, mcp`)
     }
     let parsed
     try {
@@ -165,7 +180,10 @@ export async function run(argv: readonly string[], io: RunIo = {
         'max-depth': { type: 'string' },
         jobs: { type: 'string' },
         branch: { type: 'string' },
-        report: { type: 'boolean', default: false }
+        report: { type: 'boolean', default: false },
+        'scope-plan': { type: 'string', multiple: true },
+        'scope-diff': { type: 'string' },
+        'scope-range': { type: 'string' }
       }
     })
     } catch (error) {
@@ -181,6 +199,20 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (parsed.values['cache-dir'] && parsed.values['no-cache']) throw new UsageError('--cache-dir and --no-cache cannot be combined')
     if (parsed.values.cache && parsed.values['no-cache']) throw new UsageError('--cache and --no-cache cannot be combined')
     if (parsed.positionals.length > 1) throw new UsageError('scan accepts at most one path')
+    const scopeSource: ChangeScopeSource = {
+      planFiles: parsed.values['scope-plan'] ?? [],
+      planEntries: [],
+      diffFile: parsed.values['scope-diff'],
+      range: parsed.values['scope-range']
+    }
+    const scopeRequested = scopeSource.planFiles.length > 0 || scopeSource.diffFile !== undefined || scopeSource.range !== undefined
+    if (scopeRequested) {
+      if (!parsed.values.report) throw new UsageError('--scope-plan, --scope-diff and --scope-range require --report')
+      assertChangeScopeSource(scopeSource, {
+        plan: 'the changeScope report section needs --scope-plan <file> as well as --scope-diff or --scope-range',
+        change: 'the changeScope report section needs --scope-diff <file> or --scope-range <base..head> as well as --scope-plan'
+      })
+    }
     const limits: LimitOverrides = {}
     const maxFileSizeBytes = integerFlag(parsed.values['max-file-size'], '--max-file-size')
     const parseTimeoutMs = integerFlag(parsed.values['parse-timeout'], '--parse-timeout')
@@ -250,10 +282,22 @@ export async function run(argv: readonly string[], io: RunIo = {
     }
     if (parsed.values.report) {
       const hasGit = await access(join(resolved.path, '.git')).then(() => true).catch(() => false)
+      let changeScope
+      if (scopeRequested) {
+        const inputs = await loadChangeScopeInputs(io.cwd, resolved.path, scopeSource)
+        try {
+          const result = checkChangeScope(output.graph, inputs.plan, inputs.changes)
+          changeScope = changeScopePayload(result, inputs)
+        } catch (error) {
+          if (error instanceof ChangeScopeUsageError) throw new UsageError(error.message)
+          throw error
+        }
+      }
       const report = await runScanAnalysis({
         rootDir: resolved.path,
         graph: output.graph,
-        hasGit
+        hasGit,
+        ...(changeScope ? { changeScope } : {})
       })
       const reportPath = join(dirname(output.graphPath), 'report.json')
       await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
