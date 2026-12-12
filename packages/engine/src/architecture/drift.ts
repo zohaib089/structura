@@ -13,9 +13,14 @@ const EXTERNAL_MODULE = 'external'
  */
 export const PACKAGE_IMPORT_REASONS: ReadonlySet<string> = new Set(['build-output-mapping', 'src-subpath', 'conventional-entry'])
 
+/** True when an edge with this provenance (and INFERRED reason) is subject to architecture rules. */
+export function isRuleCheckedProvenance(provenance: 'EXTRACTED' | 'INFERRED', reason?: string): boolean {
+  if (provenance === 'EXTRACTED') return true
+  return reason !== undefined && PACKAGE_IMPORT_REASONS.has(reason)
+}
+
 function checkedEdge(edge: GraphEdge): boolean {
-  if (edge.provenance === 'EXTRACTED') return true
-  return edge.provenance === 'INFERRED' && 'reason' in edge && PACKAGE_IMPORT_REASONS.has(edge.reason)
+  return isRuleCheckedProvenance(edge.provenance, 'reason' in edge ? edge.reason : undefined)
 }
 
 function filePathFromId(id: string): string | undefined {
@@ -43,7 +48,11 @@ function effectivePolicy(mod: ArchitectureModuleDecl | undefined, config: Resolv
   return mod?.policy ?? config.defaultPolicy ?? 'allow-undeclared'
 }
 
-function violationRule(
+/**
+ * The one place a (source module, target module) pair is judged against the declared rules.
+ * Shared by the scan-time drift check and the planned-imports check so they cannot diverge.
+ */
+export function violationRule(
   sourceMod: ArchitectureModuleDecl | undefined,
   sourceName: string | undefined,
   targetName: string | undefined,
