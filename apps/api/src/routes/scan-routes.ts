@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { MultipartFile } from '@fastify/multipart'
-import { answerGraphQuestion, GRAPH_QA_MAX_QUESTION_LENGTH, isGraphLike } from '@atlasmith/engine'
+import { answerGraphQuestion, diffGraphs, GRAPH_QA_MAX_QUESTION_LENGTH, isGraphLike, type Graph } from '@atlasmith/engine'
 import {
   assertAllowlistedGitHttpsUrl,
   limitsFromEnv
@@ -386,6 +386,61 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
       }
 
       return { success: true, graph: scan.graph_json }
+    }
+  )
+
+  /**
+   * Architecture diff between two scans of one project: `:scanId` is the head, `?base=<scanId>` the base.
+   * Both scans must be readable by the caller (same rule as every other scan route; anything else is a 404)
+   * and must belong to the same project. Optional `?maxEdges=<n>` caps the listed added/removed edges.
+   */
+  app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { base?: string; maxEdges?: string } }>(
+    '/api/workspaces/:workspaceId/scans/:scanId/diff',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const membership = await loadWorkspaceMembership(database, request.params.workspaceId, userId)
+      if (!membership) {
+        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      }
+
+      const baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
+      if (!baseId) {
+        return reply.code(400).send({ success: false, message: 'A base scan id is required (?base=<scanId>).' })
+      }
+      let maxEdges: number | undefined
+      if (request.query.maxEdges !== undefined) {
+        if (!/^[0-9]+$/.test(request.query.maxEdges) || Number(request.query.maxEdges) < 1 || Number(request.query.maxEdges) > 100_000) {
+          return reply.code(400).send({ success: false, message: 'maxEdges must be an integer from 1 to 100000.' })
+        }
+        maxEdges = Number(request.query.maxEdges)
+      }
+
+      const head = await loadAccessibleScan(database.query, request.params.workspaceId, request.params.scanId, userId, membership.role)
+      const base = await loadAccessibleScan(database.query, request.params.workspaceId, baseId, userId, membership.role)
+      if (!head || !base) {
+        return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      }
+      if (head.project_id == null || head.project_id === '' || head.project_id !== base.project_id) {
+        return reply.code(400).send({ success: false, message: 'Both scans must belong to the same project.' })
+      }
+      for (const scan of [base, head]) {
+        if (scan.status === 'queued' || scan.status === 'running') {
+          return reply.code(409).send({ success: false, message: 'Graph is not ready yet.', scanId: scan.id, status: scan.status })
+        }
+        if (scan.status === 'failed' || scan.graph_json == null || !isGraphLike(scan.graph_json)) {
+          return reply.code(404).send({ success: false, message: 'Graph is not available for this scan.' })
+        }
+      }
+
+      const diff = diffGraphs(base.graph_json as Graph, head.graph_json as Graph, { maxEdges })
+      return {
+        success: true,
+        projectId: String(head.project_id),
+        base: { scanId: String(base.id), createdAt: base.created_at ?? null },
+        head: { scanId: String(head.id), createdAt: head.created_at ?? null },
+        diff
+      }
     }
   )
 

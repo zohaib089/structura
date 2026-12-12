@@ -49,6 +49,10 @@ inputs:
     description: If set, skip the scan and only post this base64-encoded comment (for a job that does not check out PR code).
     required: false
     default: ""
+  fail-on-new-cycles:
+    description: Fail the job when the pull request introduces a new import cycle (see the architecture diff in the job summary).
+    required: false
+    default: "false"
   cli-source:
     description: Where to load the Atlasmith CLI from. auto uses this repo's packages/cli when present, otherwise the action's own ref.
     required: false
@@ -61,6 +65,9 @@ outputs:
   scan_exit:
     description: "Scan exit code (0 = clean, 4 = architecture rules broken)."
     value: ${{ steps.scan.outputs.scan_exit }}
+  diff_exit:
+    description: "Architecture diff exit code (0 = ok or skipped, 4 = new import cycle with fail-on-new-cycles)."
+    value: ${{ steps.scan.outputs.diff_exit }}
 
 runs:
   using: composite
@@ -88,6 +95,7 @@ runs:
         ATLASMITH_STRICTNESS: ${{ inputs.strictness }}
         ATLASMITH_IMPACT_DEPTH: ${{ inputs.impact-depth }}
         ATLASMITH_CLI_SOURCE: ${{ inputs.cli-source }}
+        ATLASMITH_FAIL_ON_NEW_CYCLES: ${{ inputs.fail-on-new-cycles }}
         ATLASMITH_ACTION_PATH: ${{ github.action_path }}
         ATLASMITH_ACTION_REPOSITORY: ${{ github.action_repository }}
         ATLASMITH_ACTION_REF: ${{ github.action_ref }}
@@ -110,4 +118,11 @@ runs:
       shell: bash
       run: |
         echo "::error::This pull request breaks declared architecture rules. See the PR comment or the job summary."
+        exit 1
+
+    - name: Enforce no new import cycles
+      if: ${{ inputs.comment-b64 == '' && inputs.fail-on-new-cycles == 'true' && steps.scan.outputs.diff_exit == '4' }}
+      shell: bash
+      run: |
+        echo "::error::This pull request introduces a new import cycle. See the architecture diff in the job summary."
         exit 1

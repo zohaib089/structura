@@ -141,6 +141,33 @@ if [[ "$base_code" -ne 0 && "$base_code" -ne 4 ]]; then
   rm -f "$work/base/graph.json"
 fi
 
+# Before/after architecture diff (dependencies, cycles, rule violations, coupling). Best effort: a CLI without
+# the diff command, or a failed base scan, only skips it. Exit 4 means a new import cycle and only fails the job
+# when the fail-on-new-cycles input is true (the enforce step reads diff_exit).
+diff_code=0
+if [[ -f "$work/base/graph.json" && -f "$work/head/graph.json" ]]; then
+  diff_args=()
+  if is_true "${ATLASMITH_FAIL_ON_NEW_CYCLES:-false}"; then
+    diff_args+=(--fail-on-new-cycles)
+  fi
+  set +e
+  node "$cli" diff --base "$work/base/graph.json" --head "$work/head/graph.json" "${diff_args[@]}" > "$work/diff.txt" 2> "$work/diff.err"
+  diff_code=$?
+  node "$cli" diff --base "$work/base/graph.json" --head "$work/head/graph.json" --json > "$work/diff.json" 2>/dev/null
+  set -e
+  if [[ "$diff_code" -ne 0 && "$diff_code" -ne 4 ]]; then
+    echo "::warning::atlasmith diff did not run (exit $diff_code); skipping the architecture diff"
+    diff_code=0
+    rm -f "$work/diff.txt" "$work/diff.json"
+  else
+    cat "$work/diff.txt"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+      { echo; echo '### Architecture diff'; echo; echo '```text'; cat "$work/diff.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+    fi
+  fi
+fi
+echo "diff_exit=$diff_code" >> "$GITHUB_OUTPUT"
+
 sha_args=()
 if [[ -n "${HEAD_SHA:-}" ]]; then
   sha_args+=(--sha "$HEAD_SHA")

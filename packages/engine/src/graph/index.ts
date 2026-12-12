@@ -26,6 +26,19 @@ export {
   type WalkFileImpactOptions,
   type WalkFileImpactResult
 } from './impact.js'
+export {
+  GRAPH_DIFF_FORMAT,
+  diffGraphs,
+  type GraphDiff,
+  type GraphDiffCycles,
+  type GraphDiffEdge,
+  type GraphDiffEdges,
+  type GraphDiffFinding,
+  type GraphDiffModule,
+  type GraphDiffOptions,
+  type GraphDiffSide,
+  type GraphDiffViolations
+} from './diff.js'
 export { validateStrict, type ValidationResult } from './validate-strict.js'
 export { canonicalizeGraph, serializeGraph, graphChunks, compareEdges, compareNodes } from './canonical.js'
 export { GraphBuilder } from './builder.js'
@@ -38,6 +51,7 @@ export {
 } from './hotspots.js'
 export {
   attachQuality,
+  collectFileCycles,
   collectQualityInputs,
   gradeOf,
   penaltiesOf,
