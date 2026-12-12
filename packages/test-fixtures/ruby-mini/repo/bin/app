@@ -1,0 +1,4 @@
+#!/usr/bin/env ruby
+require 'ruby_mini'
+
+puts RubyMini.greet('app')
