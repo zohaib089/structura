@@ -227,6 +227,8 @@ const entryTitle = computed(() => {
   transition: inset-inline-start var(--dur-2) var(--easing-standard);
   pointer-events: none;
 }
+/* Right-to-left: the bar is anchored from the right, so it shifts the other way to stay centred. */
+.floating-bar:dir(rtl) { transform: translateX(50%); }
 .icon-button,
 .search-button,
 .fit-button,

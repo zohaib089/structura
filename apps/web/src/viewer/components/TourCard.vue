@@ -62,7 +62,8 @@ onMounted(() => {
 .tour-card {
   position: absolute;
   inset-block-end: var(--space-3);
-  inset-inline-start: var(--space-3);
+  /* Physical left in every language: the zoom pad stays on the right, so the card never covers it. */
+  left: var(--space-3);
   z-index: var(--z-viewer-panel);
   inline-size: min(24rem, calc(100% - var(--viewer-control-size, 2.75rem) - var(--space-8)));
   display: flex;
@@ -109,7 +110,7 @@ onMounted(() => {
 .tour-btn:focus-visible, .tour-exit:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .is-rtl .chev { transform: scaleX(-1); }
 @media (max-width: 640px) {
-  .tour-card { inset-block-end: var(--space-2); inset-inline: var(--space-2); inline-size: auto; padding: var(--space-3); }
+  .tour-card { inset-block-end: var(--space-2); left: var(--space-2); right: calc(var(--viewer-control-size, 2.75rem) + var(--space-4)); inline-size: auto; padding: var(--space-3); }
   .tour-hint { display: none; }
 }
 </style>

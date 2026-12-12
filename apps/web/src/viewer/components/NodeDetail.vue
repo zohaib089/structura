@@ -629,11 +629,14 @@ const riskLine = computed(() => {
   gap: 6px;
   min-inline-size: 0;
   min-block-size: 2.25rem;
-  padding: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-12);
-  white-space: nowrap;
+  line-height: 1.3;
+  /* Long names (Urdu, German-length words) wrap onto a second line instead of ending in an ellipsis. */
+  white-space: normal;
 }
-.actions button span { overflow: hidden; text-overflow: ellipsis; }
+.actions button span { min-inline-size: 0; overflow-wrap: anywhere; text-align: center; }
+.actions button svg { flex: none; }
 .actions button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .risk-line {
   display: flex;
