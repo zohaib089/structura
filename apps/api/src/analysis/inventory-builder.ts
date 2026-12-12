@@ -37,7 +37,12 @@ const languageByExtension: Readonly<Record<string, string>> = {
   '.py': 'python',
   '.rb': 'ruby',
   '.rs': 'rust',
+  '.scala': 'scala',
+  '.sc': 'scala',
+  '.dart': 'dart',
   '.kt': 'kotlin',
+  '.lua': 'lua',
+  '.rockspec': 'lua',
   '.swift': 'swift',
   '.kts': 'kotlin',
   '.ts': 'typescript',
@@ -57,6 +62,7 @@ const manifestNames = new Set([
   'pom.xml',
   'requirements.txt',
   'gemfile',
+  'build.sbt',
   'Gemfile.lock',
   'yarn.lock'
 ])
@@ -102,6 +108,9 @@ function fileKind(path: string, fileName: string, extension: string): InventoryF
 function languageId(path: string, extension: string): string | null {
   const lowerPath = path.toLowerCase()
   if (lowerPath.endsWith('.d.ts')) return 'typescript'
+  const lowerName = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  if (lowerName === 'gemfile' || lowerName === 'rakefile') return 'ruby'
+  if (lowerName === 'build.sbt') return 'scala'
   return languageByExtension[extension] ?? null
 }
 

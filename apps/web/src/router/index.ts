@@ -151,6 +151,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
             })
           },
           {
+            path: 'projects/:projectId/scans/:scanId/compare',
+            name: 'scan-compare',
+            component: dashboardView,
+            meta: { dashboardSection: 'scan-compare' }
+          },
+          {
             path: 'projects/:projectId/scans/:scanId/:tab?',
             name: 'scan-report',
             component: dashboardView,

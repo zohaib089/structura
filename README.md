@@ -103,7 +103,7 @@ Formats: `mermaid`, `structurizr`, `likec4`, `obsidian`, `svg`. Default graph pa
 
 ### `verify`
 
-Every scan writes `.atlasmith/receipt.json`: the input file hashes, a Merkle root, the settings hash and the output hashes (no contents, no secrets), optionally signed (HMAC or ed25519). `verify` re-hashes the inputs, re-runs the scan and exits 5 on any mismatch.
+Every scan writes `.atlasmith/receipt.json`: the input file hashes, a Merkle root, the settings hash and the output hashes (no contents, no secrets), optionally signed (HMAC or ed25519). `verify` re-hashes the inputs, re-runs the scan and exits 6 on any mismatch.
 
 ```bash
 atlasmith verify .atlasmith/receipt.json [--path dir] [--key-file key] [--require-signature]
@@ -119,6 +119,18 @@ atlasmith impact MySymbol --depth 5 --json
 ```
 
 Resolves a repo-relative file path or symbol name and walks import/reexport paths upstream and downstream up to `--depth` (default 3, max 16). Exit `2` if the target is missing or ambiguous.
+
+### `change-scope`
+
+Check an agent's work against its plan. Give the planned files (paths, directories or globs, anchored at the repo root) and the change set (a unified diff or a git range), and get the files changed outside the plan with their impact radius, plus the plan entries that were never touched.
+
+```sh
+atlasmith change-scope 'src/auth/**' docs/auth.md --range main..HEAD
+atlasmith change-scope --plan plan.txt --diff changes.diff --json
+atlasmith change-scope --plan plan.json --range origin/main...HEAD --warn-only
+```
+
+The plan comes from positional arguments, from one or more --plan files (one entry per line, "#" comments, or JSON: an array or an object with a plan array), or both. The change set is --diff (a git or plain unified diff) or --range base..head (read with a read-only git diff). Impact radius is the direct and transitive importers of each out-of-plan file from graph.json (default `./.atlasmith/graph.json`, --depth up to 16, --top example paths per bucket). A rename counts as in plan only when both its old and new path are planned. Deleted or renamed-away files are missing from the current graph; pass `--base-graph <graph.json>` or `--base <ref>` (exported read-only with `git archive`, scanned, removed) to take their dependents from the graph before the change. Each impact says which graph it came from in `radiusFrom` (`head`, `base` or `head+base`). Exit 5 when files changed outside the plan, 0 otherwise (also 0 with --warn-only, which prints a warning); exit 2 for usage errors. The same check is available to agents as the MCP tool `change_scope_check` and, for report.json, as the changeScope section below. See [docs/change-scope.md](docs/change-scope.md).
 
 ### `bench`
 
@@ -138,7 +150,7 @@ npm run build -w @atlasmith/cli
 atlasmith mcp --graph path/to/.atlasmith/graph.json [--root path/to/repo]
 ```
 
-Default graph: `./.atlasmith/graph.json`. Tools: `list_modules`, `file_deps`, `symbol_lookup`, `architecture_findings`, `impact_lite`, `plan_imports`. No writes and no network after startup.
+Default graph: `./.atlasmith/graph.json`. Tools: `list_modules`, `file_deps`, `symbol_lookup`, `architecture_findings`, `impact_lite`, `plan_imports`, `change_scope_check`. No writes and no network after startup.
 
 `--root` names the scanned repository. It is only used by `plan_imports`, to read `package.json` and `tsconfig.json` files that are already nodes in the graph. It defaults to the parent of the graph's `.atlasmith` folder.
 
@@ -227,6 +239,8 @@ In the hosted app (Compose or `npm --prefix apps/web run dev` with API running),
 When a scan succeeds, the hub loads graph insights and a **Project report** view: folder tree, severity badges, category tabs aligned with `report.json` v1, filters, optional architecture graph preview, analyser run status, and client-side export of the filtered view as JSON or Markdown. The CLI `--report` flag produces the same `report.json` shape locally without the dashboard.
 
 **Git-history insight (report.json 1.1.0).** When the scanned directory is a full git clone, `report.json` gains an optional `gitInsight` section computed offline from `git log` (no network): busiest files and folders by commits and lines changed over a window (default 365 days, capped at 5000 commits), the top three owners per file and folder with their share, and the bus factor (fewest authors covering more than 50% of commits) per folder and overall. Authors are merged by email with `.mailmap` applied. Only display names and a 12-character hash of the email are stored; raw author emails are never written to `report.json`. For non-git directories and shallow clones the section is present with `available: false` and a `reason`. Reports from 1.0.0 stay valid.
+
+**Change scope (report.json 1.2.0, `radiusFrom` in 1.3.0).** When `--report` is combined with `--scope-plan <file>` and either `--scope-diff <file>` or `--scope-range base..head`, `report.json` gains an optional `changeScope` section: the same result as `atlasmith change-scope` (files outside the plan with dependents, files inside the plan, untouched plan entries) computed against the graph of the scan. `--scope-base-graph <file>` or `--scope-base <ref>` adds the graph from before the change, so deleted or renamed-away files get their dependents from it (`impact.radiusFrom`). Without both a plan and a change set the section is absent, and 1.0.0 and 1.1.0 reports stay valid.
 
 ### Hosted scan API (file summaries)
 

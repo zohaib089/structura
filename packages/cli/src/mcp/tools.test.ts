@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { CONFIG_FILE, readGraph, type ArchitectureFinding } from '@atlasmith/engine'
 import {
   architectureFindings,
+  changeScopeCheck,
   fileDeps,
   impactLite,
   listModules,
@@ -143,4 +145,59 @@ test('impact_lite returns empty dependents when nothing imports the file', () =>
   const result = impactLite(canary, 'src/app.ts', 2, 10)
   assert.equal(result.truncated, false)
   assert.deepEqual(result.dependents, [])
+})
+
+test('change_scope_check flags out-of-plan changes from a diff or a file list', () => {
+  const diff = [
+    'diff --git a/src/app.ts b/src/app.ts',
+    '--- a/src/app.ts',
+    '+++ b/src/app.ts',
+    '@@ -1 +1 @@',
+    '-a',
+    '+b',
+    'diff --git a/src/other.ts b/src/other.ts',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/src/other.ts',
+    '@@ -0,0 +1 @@',
+    '+x',
+    ''
+  ].join('\n')
+  const fromDiff = changeScopeCheck(canary, { plan: ['src/app.ts', 'src/missing.ts'], diff })
+  assert.deepEqual(fromDiff.inPlan.map(change => change.path), ['src/app.ts'])
+  assert.deepEqual(fromDiff.outOfPlan.map(change => [change.path, change.status, change.impact.inGraph]), [['src/other.ts', 'added', false]])
+  assert.deepEqual(fromDiff.untouchedPlan, ['src/missing.ts'])
+  const fromFiles = changeScopeCheck(canary, { plan: ['lib/**'], files: ['src/app.ts'], depth: 1, top: 2 })
+  assert.equal(fromFiles.depthLimit, 1)
+  assert.deepEqual(fromFiles.outOfPlan.map(change => change.path), ['src/app.ts'])
+  assert.equal(fromFiles.outOfPlan[0]?.impact.inGraph, true)
+})
+
+test('change_scope_check rejects missing change sets and bad options', () => {
+  assert.throws(() => changeScopeCheck(canary, { plan: ['src/**'] }), McpToolError)
+  assert.throws(() => changeScopeCheck(canary, { plan: ['../x'], files: ['a.ts'] }), McpToolError)
+  assert.throws(() => changeScopeCheck(canary, { plan: ['src/**'], files: ['a.ts'], depth: 99 }), McpToolError)
+})
+
+test('change_scope_check uses baseGraphPath for a file missing from the head graph', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-base-'))
+  try {
+    const basePath = join(dir, 'base.graph.json')
+    writeFileSync(basePath, JSON.stringify(canary))
+    const head = { ...canary, nodes: canary.nodes.filter(node => !(node.kind === 'file' && node.path === 'src/app.ts')), edges: canary.edges.filter(edge => edge.source !== 'file:src/app.ts' && edge.target !== 'file:src/app.ts') }
+    const diff = ['diff --git a/src/app.ts b/src/app.ts', 'deleted file mode 100644', '--- a/src/app.ts', '+++ /dev/null', '@@ -1 +0,0 @@', '-x', ''].join('\n')
+    const without = changeScopeCheck(head, { plan: ['lib/**'], diff })
+    assert.equal(without.outOfPlan[0]?.status, 'deleted')
+    assert.equal(without.outOfPlan[0]?.impact.inGraph, false)
+    assert.equal(without.outOfPlan[0]?.impact.radiusFrom, 'head')
+    const withBase = changeScopeCheck(head, { plan: ['lib/**'], diff, baseGraphPath: basePath })
+    assert.equal(withBase.outOfPlan[0]?.impact.inGraph, true)
+    assert.equal(withBase.outOfPlan[0]?.impact.radiusFrom, 'base')
+    assert.throws(() => changeScopeCheck(head, { plan: ['lib/**'], diff, baseGraphPath: join(dir, 'missing.json') }), McpToolError)
+    const badPath = join(dir, 'bad.json')
+    writeFileSync(badPath, '{not json')
+    assert.throws(() => changeScopeCheck(head, { plan: ['lib/**'], diff, baseGraphPath: badPath }), McpToolError)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

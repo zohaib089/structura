@@ -1,0 +1,1100 @@
+{
+  "schemaVersion": "1.17.0",
+  "summary": {
+    "nodes": 21,
+    "edges": 28,
+    "files": 10
+  },
+  "coverage": {
+    "files": {
+      "discovered": 10,
+      "parsed": 9,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 1,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 1
+      },
+      {
+        "language": "ruby",
+        "parsed": 9,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 1
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "not-found",
+        "count": 1
+      }
+    ],
+    "accounting": {
+      "discovered": 10,
+      "accounted": 10
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:bin",
+      "kind": "directory",
+      "path": "bin",
+      "label": "bin"
+    },
+    {
+      "id": "dir:lib",
+      "kind": "directory",
+      "path": "lib",
+      "label": "lib"
+    },
+    {
+      "id": "dir:lib/ruby_mini",
+      "kind": "directory",
+      "path": "lib/ruby_mini",
+      "label": "ruby_mini"
+    },
+    {
+      "id": "dir:lib/ruby_mini/support",
+      "kind": "directory",
+      "path": "lib/ruby_mini/support",
+      "label": "support"
+    },
+    {
+      "id": "dir:spec",
+      "kind": "directory",
+      "path": "spec",
+      "label": "spec"
+    },
+    {
+      "id": "ext:ruby:json",
+      "kind": "external",
+      "ecosystem": "ruby",
+      "label": "json"
+    },
+    {
+      "id": "ext:rubygems:rake",
+      "kind": "external",
+      "ecosystem": "rubygems",
+      "label": "rake"
+    },
+    {
+      "id": "ext:rubygems:rspec",
+      "kind": "external",
+      "ecosystem": "rubygems",
+      "label": "rspec"
+    },
+    {
+      "id": "ext:rubygems:zeitwerk",
+      "kind": "external",
+      "ecosystem": "rubygems",
+      "label": "zeitwerk"
+    },
+    {
+      "id": "file:Gemfile",
+      "kind": "file",
+      "path": "Gemfile",
+      "label": "Gemfile",
+      "language": "ruby",
+      "lineCount": 10,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 9
+      }
+    },
+    {
+      "id": "file:Rakefile",
+      "kind": "file",
+      "path": "Rakefile",
+      "label": "Rakefile",
+      "language": "ruby",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 31
+      }
+    },
+    {
+      "id": "file:bin/app",
+      "kind": "file",
+      "path": "bin/app",
+      "label": "app",
+      "language": "ruby",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 29
+      }
+    },
+    {
+      "id": "file:lib/ruby_mini.rb",
+      "kind": "file",
+      "path": "lib/ruby_mini.rb",
+      "label": "ruby_mini.rb",
+      "language": "ruby",
+      "lineCount": 8,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 77
+      }
+    },
+    {
+      "id": "file:lib/ruby_mini/formatter.rb",
+      "kind": "file",
+      "path": "lib/ruby_mini/formatter.rb",
+      "label": "formatter.rb",
+      "language": "ruby",
+      "lineCount": 5,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 32
+      }
+    },
+    {
+      "id": "file:lib/ruby_mini/greeter.rb",
+      "kind": "file",
+      "path": "lib/ruby_mini/greeter.rb",
+      "label": "greeter.rb",
+      "language": "ruby",
+      "lineCount": 9,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 47
+      }
+    },
+    {
+      "id": "file:lib/ruby_mini/support/text.rb",
+      "kind": "file",
+      "path": "lib/ruby_mini/support/text.rb",
+      "label": "text.rb",
+      "language": "ruby",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 45
+      }
+    },
+    {
+      "id": "file:lib/ruby_mini/version.rb",
+      "kind": "file",
+      "path": "lib/ruby_mini/version.rb",
+      "label": "version.rb",
+      "language": "ruby",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 49
+      }
+    },
+    {
+      "id": "file:ruby_mini.gemspec",
+      "kind": "file",
+      "path": "ruby_mini.gemspec",
+      "label": "ruby_mini.gemspec",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:spec/greeter_spec.rb",
+      "kind": "file",
+      "path": "spec/greeter_spec.rb",
+      "label": "greeter_spec.rb",
+      "language": "ruby",
+      "lineCount": 11,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 35
+      }
+    },
+    {
+      "id": "unresolved:lib/ruby_mini/greeter.rb::missing_feature",
+      "kind": "unresolved",
+      "label": "missing_feature",
+      "reason": "not-found"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:bin",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:lib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:spec",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:Gemfile",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:Rakefile",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:ruby_mini.gemspec",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:bin",
+      "type": "contains",
+      "target": "file:bin/app",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib",
+      "type": "contains",
+      "target": "dir:lib/ruby_mini",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib",
+      "type": "contains",
+      "target": "file:lib/ruby_mini.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/ruby_mini",
+      "type": "contains",
+      "target": "dir:lib/ruby_mini/support",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/ruby_mini",
+      "type": "contains",
+      "target": "file:lib/ruby_mini/formatter.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/ruby_mini",
+      "type": "contains",
+      "target": "file:lib/ruby_mini/greeter.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/ruby_mini",
+      "type": "contains",
+      "target": "file:lib/ruby_mini/version.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/ruby_mini/support",
+      "type": "contains",
+      "target": "file:lib/ruby_mini/support/text.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:spec",
+      "type": "contains",
+      "target": "file:spec/greeter_spec.rb",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:Rakefile",
+      "type": "imports",
+      "target": "ext:rubygems:rake",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 9
+        },
+        "end": {
+          "line": 1,
+          "col": 15
+        }
+      },
+      "specifier": "rake",
+      "importKind": "require"
+    },
+    {
+      "source": "file:Rakefile",
+      "type": "imports",
+      "target": "file:lib/ruby_mini.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 18
+        },
+        "end": {
+          "line": 2,
+          "col": 33
+        }
+      },
+      "specifier": "lib/ruby_mini",
+      "importKind": "require"
+    },
+    {
+      "source": "file:bin/app",
+      "type": "imports",
+      "target": "file:lib/ruby_mini.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 9
+        },
+        "end": {
+          "line": 2,
+          "col": 20
+        }
+      },
+      "specifier": "ruby_mini",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini.rb",
+      "type": "imports",
+      "target": "ext:ruby:json",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 9
+        },
+        "end": {
+          "line": 1,
+          "col": 15
+        }
+      },
+      "specifier": "json",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini/formatter.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 24
+        },
+        "end": {
+          "line": 6,
+          "col": 45
+        }
+      },
+      "specifier": "ruby_mini/formatter",
+      "importKind": "dynamic"
+    },
+    {
+      "source": "file:lib/ruby_mini.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini/greeter.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 9
+        },
+        "end": {
+          "line": 2,
+          "col": 28
+        }
+      },
+      "specifier": "ruby_mini/greeter",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini/version.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 9
+        },
+        "end": {
+          "line": 3,
+          "col": 28
+        }
+      },
+      "specifier": "ruby_mini/version",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini/greeter.rb",
+      "type": "imports",
+      "target": "ext:rubygems:zeitwerk",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 9
+        },
+        "end": {
+          "line": 2,
+          "col": 19
+        }
+      },
+      "specifier": "zeitwerk",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini/greeter.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini/support/text.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 32
+        }
+      },
+      "specifier": "support/text",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini/greeter.rb",
+      "type": "imports",
+      "target": "unresolved:lib/ruby_mini/greeter.rb::missing_feature",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 9
+        },
+        "end": {
+          "line": 3,
+          "col": 26
+        }
+      },
+      "specifier": "missing_feature",
+      "importKind": "require"
+    },
+    {
+      "source": "file:lib/ruby_mini/support/text.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini/version.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 30
+        }
+      },
+      "specifier": "../version",
+      "importKind": "require"
+    },
+    {
+      "source": "file:spec/greeter_spec.rb",
+      "type": "imports",
+      "target": "ext:rubygems:rspec",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 9
+        },
+        "end": {
+          "line": 1,
+          "col": 16
+        }
+      },
+      "specifier": "rspec",
+      "importKind": "require"
+    },
+    {
+      "source": "file:spec/greeter_spec.rb",
+      "type": "imports",
+      "target": "file:lib/ruby_mini.rb",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 18
+        },
+        "end": {
+          "line": 2,
+          "col": 36
+        }
+      },
+      "specifier": "../lib/ruby_mini",
+      "importKind": "require"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "lib/ruby_mini.rb",
+      "score": 77,
+      "why": "Used by 3 files, imports 3 files, impacts 7 files, and has 8 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "fanOut": 3,
+        "impact": 7,
+        "size": 8,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/ruby_mini/version.rb",
+      "score": 49,
+      "why": "Used by 2 files, impacts 6 files, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 6,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/ruby_mini/greeter.rb",
+      "score": 47,
+      "why": "Used by 1 file, imports 1 file, impacts 6 files, and has 9 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 6,
+        "size": 9,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/ruby_mini/support/text.rb",
+      "score": 45,
+      "why": "Used by 1 file, imports 1 file, impacts 6 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 6,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "spec/greeter_spec.rb",
+      "score": 35,
+      "why": "imports 1 file, impacts 5 files, and has 11 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 5,
+        "size": 11,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/ruby_mini/formatter.rb",
+      "score": 32,
+      "why": "Used by 1 file, impacts 4 files, and has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 4,
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Rakefile",
+      "score": 31,
+      "why": "imports 1 file, impacts 5 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 5,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "bin/app",
+      "score": 29,
+      "why": "imports 1 file, impacts 5 files, and has 5 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 5,
+        "size": 5,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "Gemfile",
+      "score": 9,
+      "why": "has 10 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 10,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 93,
+      "grade": "A",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "No import cycles",
+          "code": "quality.cycles",
+          "params": {
+            "count": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "hotspots",
+          "label": "No highly connected hotspots",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 0,
+            "maxCount": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "imports",
+          "label": "8% of imports could not be resolved",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 31,
+            "unresolvedPercent": 8
+          },
+          "penalty": 7
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 7 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 7
+          },
+          "gain": 7
+        },
+        {
+          "text": "Resolve the missing imports to gain about 4 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 4
+          },
+          "gain": 4
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "lib/ruby_mini",
+        "score": 85,
+        "grade": "B",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "25% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 25,
+              "unresolvedPercent": 25
+            },
+            "penalty": 15
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 15 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 15
+            },
+            "gain": 15
+          },
+          {
+            "text": "Resolve the missing imports to gain about 12 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 12
+            },
+            "gain": 12
+          }
+        ]
+      },
+      {
+        "path": "lib",
+        "score": 91,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "13% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 25,
+              "unresolvedPercent": 13
+            },
+            "penalty": 9
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 9 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 9
+            },
+            "gain": 9
+          },
+          {
+            "text": "Resolve the missing imports to gain about 6 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 6
+            },
+            "gain": 6
+          }
+        ]
+      },
+      {
+        "path": "spec",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "bin",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      },
+      {
+        "path": "lib/ruby_mini/support",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

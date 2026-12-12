@@ -1,9 +1,13 @@
 import type { WebLocale } from '../services/locale'
 import { hotspotViewerMessages } from './hotspot-locale-overrides'
 import { viewerChromeMessages } from './viewer-chrome-locale-overrides'
+import { viewerLabelsMessages } from './viewer-labels-locale-overrides'
 import { viewerEngineEn, viewerEngineMessages, type ViewerEngineMessages } from './viewer-engine-locale-overrides'
+import { tourMessagesEn, tourMessagesLocales, type TourMessages } from './tour-messages'
 
 export interface ViewerMessages extends ViewerEngineMessages {
+  /** Guided tour (story mode) chrome and caption templates. */
+  tour: TourMessages
   title: string
   samplePill: string
   sampleFooter: string
@@ -290,6 +294,8 @@ export interface ViewerMessages extends ViewerEngineMessages {
   showHotspotsTooltip: string
   hotspotLegendTitle: string
   hotspotBandLabels: { low: string; medium: string; high: string }
+  /** Footer severity key: same words as the scan report's severity labels. */
+  severityLabels: { critical: string; high: string; medium: string; low: string; info: string }
   riskToChangeLabel: string
   riskToChangeValue: string
 }
@@ -605,22 +611,23 @@ const en: ViewerMessages = {
   showHotspotsTooltip: 'Colour files by how risky they are to change',
   hotspotLegendTitle: 'Risk to change',
   hotspotBandLabels: { low: 'Low', medium: 'Medium', high: 'High' },
+  severityLabels: { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' },
   riskToChangeLabel: 'Risk to change',
-  riskToChangeValue: '{score} ({band})'
-
+  riskToChangeValue: '{score} ({band})',
+  tour: tourMessagesEn
 }
 
 const messages: Record<WebLocale, ViewerMessages> = {
   en,
-  pt: { ...en, ...hotspotViewerMessages.pt, ...viewerChromeMessages.pt, ...viewerEngineMessages.pt },
-  it: { ...en, ...hotspotViewerMessages.it, ...viewerChromeMessages.it, ...viewerEngineMessages.it },
-  fr: { ...en, ...hotspotViewerMessages.fr, ...viewerChromeMessages.fr, ...viewerEngineMessages.fr },
-  nl: { ...en, ...hotspotViewerMessages.nl, ...viewerChromeMessages.nl, ...viewerEngineMessages.nl },
-  es: { ...en, ...hotspotViewerMessages.es, ...viewerChromeMessages.es, ...viewerEngineMessages.es },
-  ja: { ...en, ...hotspotViewerMessages.ja, ...viewerChromeMessages.ja, ...viewerEngineMessages.ja },
-  'zh-Hans': { ...en, ...hotspotViewerMessages['zh-Hans'], ...viewerChromeMessages['zh-Hans'], ...viewerEngineMessages['zh-Hans'] },
-  hi: { ...en, ...hotspotViewerMessages.hi, ...viewerChromeMessages.hi, ...viewerEngineMessages.hi },
-  ur: { ...en, ...hotspotViewerMessages.ur, ...viewerChromeMessages.ur, ...viewerEngineMessages.ur }
+  pt: { ...en, ...hotspotViewerMessages.pt, ...viewerChromeMessages.pt, ...viewerLabelsMessages.pt, ...viewerEngineMessages.pt, tour: tourMessagesLocales.pt },
+  it: { ...en, ...hotspotViewerMessages.it, ...viewerChromeMessages.it, ...viewerLabelsMessages.it, ...viewerEngineMessages.it, tour: tourMessagesLocales.it },
+  fr: { ...en, ...hotspotViewerMessages.fr, ...viewerChromeMessages.fr, ...viewerLabelsMessages.fr, ...viewerEngineMessages.fr, tour: tourMessagesLocales.fr },
+  nl: { ...en, ...hotspotViewerMessages.nl, ...viewerChromeMessages.nl, ...viewerLabelsMessages.nl, ...viewerEngineMessages.nl, tour: tourMessagesLocales.nl },
+  es: { ...en, ...hotspotViewerMessages.es, ...viewerChromeMessages.es, ...viewerLabelsMessages.es, ...viewerEngineMessages.es, tour: tourMessagesLocales.es },
+  ja: { ...en, ...hotspotViewerMessages.ja, ...viewerChromeMessages.ja, ...viewerLabelsMessages.ja, ...viewerEngineMessages.ja, tour: tourMessagesLocales.ja },
+  'zh-Hans': { ...en, ...hotspotViewerMessages['zh-Hans'], ...viewerChromeMessages['zh-Hans'], ...viewerLabelsMessages['zh-Hans'], ...viewerEngineMessages['zh-Hans'], tour: tourMessagesLocales['zh-Hans'] },
+  hi: { ...en, ...hotspotViewerMessages.hi, ...viewerChromeMessages.hi, ...viewerLabelsMessages.hi, ...viewerEngineMessages.hi, tour: tourMessagesLocales.hi },
+  ur: { ...en, ...hotspotViewerMessages.ur, ...viewerChromeMessages.ur, ...viewerLabelsMessages.ur, ...viewerEngineMessages.ur, tour: tourMessagesLocales.ur }
 }
 
 export function viewerMessages(locale: WebLocale): ViewerMessages {

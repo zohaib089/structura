@@ -474,3 +474,38 @@ test('zoom pad Fit after several zoom-outs lands on the same view as a normal Fi
     }
   }
 })
+
+test('guided tour: start, step with keys and buttons, and exit', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(pathToFileURL(builtHtml).href)
+  await page.locator('[data-testid="file-input"]').setInputFiles(resolve(root, 'fixtures/sample-graph.json'))
+  const canvas = page.locator('[data-testid="graph-canvas"]')
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
+
+  const start = page.locator('[data-testid="graph-tour-start"]')
+  await expect(start).toBeVisible()
+  await start.click()
+
+  const card = page.locator('[data-testid="tour-card"]')
+  await expect(card).toBeVisible()
+  await expect(page.locator('[data-testid="tour-step-label"]')).toContainText('Step 1 of')
+  await expect(page.locator('[data-testid="tour-title"]')).toBeFocused()
+  await expect(page.locator('[data-testid="tour-caption"]')).toContainText('main.ts starts the app')
+  await expect(card.locator('.tour-live')).toHaveAttribute('aria-live', 'polite')
+  await expect(page.locator('[data-testid="tour-back"]')).toBeDisabled()
+  await expect(page.locator('.overview-node[data-node-id="file:apps/web/main.ts"]')).toHaveAttribute('aria-selected', 'true')
+
+  await page.locator('[data-testid="tour-next"]').click()
+  await expect(page.locator('[data-testid="tour-step-label"]')).toContainText('Step 2 of')
+  await expect(page.locator('[data-testid="tour-back"]')).toBeEnabled()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('[data-testid="tour-step-label"]')).toContainText('Step 3 of')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[data-testid="tour-step-label"]')).toContainText('Step 2 of')
+
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await expect(start).toBeFocused()
+  expect(errors).toEqual([])
+})

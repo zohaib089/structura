@@ -445,6 +445,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
           :group-label="groupLabel ? groupLabel(nodeProps.data?.clusterSize ?? 0) : undefined"
           :show-hotspots="showHotspots"
           :hotspot-score="hotspotScores?.get(nodeProps.id) ?? null"
+          :links="nodeProps.data?.links"
           :hotspot-band-labels="hotspotBandLabels"
           @select="emit('select', nodeProps.id)"
           @toggle="emit('toggle', nodeProps.id)"

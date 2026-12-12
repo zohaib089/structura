@@ -11,7 +11,8 @@ import type { Scan } from '../../api/scans'
 import type { ScanReportV1 } from '../../api/scan-report-types'
 import type { GraphDocument } from '../../viewer/graph-types'
 import { useReportRouteState } from '../../composables/useReportRouteState'
-import { projectScansPath } from '../../services/dashboard-routes'
+import { projectScansPath, scanComparePath } from '../../services/dashboard-routes'
+import { compareScansMessages } from '../../services/compare-scans-messages'
 import type { WebLocale } from '../../services/locale'
 import { architectureViolationCount, graphHasArchitectureConfig } from '../../services/scan-report-architecture'
 import {
@@ -130,6 +131,10 @@ const headerMeta = computed(() =>
     formatRelativeTime(props.scan?.finishedAt ?? props.scan?.createdAt ?? props.report.generatedAt, props.locale)
   )
 )
+const compareText = computed(() => compareScansMessages(props.locale))
+const compareTo = computed(() =>
+  scanComparePath(props.locale, props.workspaceId, props.projectId, props.scanId)
+)
 const backTo = computed(() => projectScansPath(props.locale, props.workspaceId, props.projectId))
 const graphAvailable = computed(() => Boolean(props.graph) || Boolean(props.graphLoading))
 
@@ -159,6 +164,9 @@ function showAllFindings() {
       :back-to="backTo"
       :graph-to="graphHref()"
       :graph-available="graphAvailable"
+      :compare-to="compareTo"
+      :compare-label="compareText.compareEntryLabel"
+      :compare-tooltip="compareText.compareEntryTooltip"
       :build-export="buildExport"
       :export-count="exportCount"
     />
@@ -192,6 +200,7 @@ function showAllFindings() {
         :hotspots="graph?.hotspots ?? []"
         :quality="graph?.quality"
         :duplicates="graph?.duplicates"
+        :change-scope="report.changeScope"
       />
 
       <ReportFindingsTab

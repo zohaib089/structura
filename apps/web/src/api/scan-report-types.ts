@@ -49,6 +49,12 @@ export type ReportGitInsight =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').GitInsightPayload
 export type ReportGitInsightScope =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').GitInsightScope
+export type ReportChangeScope =
+  import('../../../../packages/scan-analysis/src/report.v1.types.ts').ChangeScopePayload
+export type ReportChangeScopeFile =
+  import('../../../../packages/scan-analysis/src/report.v1.types.ts').ChangeScopeChange
+export type ReportChangeScopeOutOfPlan =
+  import('../../../../packages/scan-analysis/src/report.v1.types.ts').ChangeScopeOutOfPlan
 export type ReportAnalyserStatus =
   import('../../../../packages/scan-analysis/src/report.v1.types.ts').AnalyserStatus
 export type ReportAnalyserRunStatus =

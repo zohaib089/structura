@@ -58,6 +58,7 @@ test('runScanAnalysis skips history without git', async () => {
   })
   assert.equal(report.analysers.history.status, 'skipped')
   assert.equal(report.history, null)
-  assert.equal(report.schemaVersion, '1.1.0')
+  assert.equal(report.schemaVersion, '1.3.0')
+  assert.equal(report.changeScope, undefined)
   assert.equal(report.gitInsight?.available, false)
 })

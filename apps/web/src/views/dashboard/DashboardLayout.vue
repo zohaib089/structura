@@ -8,6 +8,7 @@ import { getCurrentSession, logoutUser } from '../../services/auth'
 import ThemeToggle from '../../components/layout/ThemeToggle.vue'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { scanReportMessages } from '../../services/scan-report-messages'
+import { compareScansMessages } from '../../services/compare-scans-messages'
 import { reportTabBreadcrumbLabel } from '../../services/report-tab-label'
 import { shortScanId } from '../../services/scan-report-format'
 import { navigationMessages } from '../../services/navigation-messages'
@@ -131,6 +132,7 @@ const navItems = computed<SidebarNavItem[]>(() => {
         route.name === 'workspace-scans'
         || route.name === 'project-scans'
         || route.name === 'scan-report'
+        || route.name === 'scan-compare'
     },
     {
       id: 'members',
@@ -201,6 +203,8 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
     items.push({ label: messages.value.graphTabBreadcrumb })
   } else if (scanTab.value) {
     items.push({ label: reportTabBreadcrumbLabel(scanTab.value, reportMessages.value) })
+  } else if (route.name === 'scan-compare') {
+    items.push({ label: compareScansMessages(locale.value).compareTitle })
   } else if (route.name === 'open-project') {
     items.push({ label: messages.value.openProjectNav })
   } else if (route.name === 'workspace-settings') {

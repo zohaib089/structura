@@ -7,7 +7,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "enum": ["1.0.0", "1.1.0"]
+      "enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]
     },
     "generatedAt": {
       "type": "string",
@@ -30,6 +30,7 @@
       ]
     },
     "gitInsight": { "$ref": "#/$defs/gitInsightPayload" },
+    "changeScope": { "$ref": "#/$defs/changeScopePayload" },
     "findings": {
       "type": "array",
       "items": { "$ref": "#/$defs/finding" }
@@ -105,6 +106,69 @@
         }
       },
       "required": ["id", "message", "relatedFindingIds"],
+      "additionalProperties": false
+    },
+    "changeScopeBucket": {
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "top": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["count", "top"],
+      "additionalProperties": false
+    },
+    "changeScopeImpact": {
+      "type": "object",
+      "properties": {
+        "inGraph": { "type": "boolean" },
+        "radiusFrom": { "type": "string", "enum": ["head", "base", "head+base"] },
+        "direct": { "$ref": "#/$defs/changeScopeBucket" },
+        "transitive": { "$ref": "#/$defs/changeScopeBucket" }
+      },
+      "required": ["inGraph", "direct", "transitive"],
+      "additionalProperties": false
+    },
+    "changeScopeChange": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "enum": ["added", "modified", "deleted", "renamed"] },
+        "oldPath": { "type": "string", "minLength": 1 }
+      },
+      "required": ["path", "status"],
+      "additionalProperties": false
+    },
+    "changeScopeOutOfPlan": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "enum": ["added", "modified", "deleted", "renamed"] },
+        "oldPath": { "type": "string", "minLength": 1 },
+        "impact": { "$ref": "#/$defs/changeScopeImpact" }
+      },
+      "required": ["path", "status", "impact"],
+      "additionalProperties": false
+    },
+    "changeScopePayload": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "enum": ["range", "diff"] },
+            "range": { "type": "string" }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        "plan": { "type": "array", "items": { "type": "string" } },
+        "changedFiles": { "type": "integer", "minimum": 0 },
+        "depthLimit": { "type": "integer", "minimum": 1 },
+        "inPlan": { "type": "array", "items": { "$ref": "#/$defs/changeScopeChange" } },
+        "outOfPlan": { "type": "array", "items": { "$ref": "#/$defs/changeScopeOutOfPlan" } },
+        "untouchedPlan": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["source", "plan", "changedFiles", "depthLimit", "inPlan", "outOfPlan", "untouchedPlan"],
       "additionalProperties": false
     },
     "gitInsightOwner": {

@@ -1,6 +1,6 @@
-/** 1.1.0 adds the optional gitInsight section; 1.0.0 reports remain valid. */
-export const REPORT_SCHEMA_VERSION = '1.1.0' as const
-export type ReportSchemaVersion = '1.0.0' | typeof REPORT_SCHEMA_VERSION
+/** 1.3.0 adds impact.radiusFrom to changeScope; 1.2.0 added changeScope and 1.1.0 gitInsight. Older reports remain valid. */
+export const REPORT_SCHEMA_VERSION = '1.3.0' as const
+export type ReportSchemaVersion = '1.0.0' | '1.1.0' | '1.2.0' | typeof REPORT_SCHEMA_VERSION
 
 export type AnalyserRunStatus = 'ran' | 'skipped' | 'failed' | 'timeout'
 export type FindingSection =
@@ -111,12 +111,50 @@ export interface GitInsightPayload {
   folders: GitInsightScope[]
 }
 
+export type ChangeScopeStatus = 'added' | 'modified' | 'deleted' | 'renamed'
+
+export interface ChangeScopeBucket {
+  count: number
+  top: string[]
+}
+
+export interface ChangeScopeImpact {
+  /** False when none of the change's paths is a file in the graph. */
+  inGraph: boolean
+  /** Graph the radius came from: the scanned graph, the base graph, or both (1.3.0; absent in 1.2.0 reports). */
+  radiusFrom?: 'head' | 'base' | 'head+base'
+  direct: ChangeScopeBucket
+  transitive: ChangeScopeBucket
+}
+
+export interface ChangeScopeChange {
+  path: string
+  status: ChangeScopeStatus
+  oldPath?: string
+}
+
+export interface ChangeScopeOutOfPlan extends ChangeScopeChange {
+  impact: ChangeScopeImpact
+}
+
+/** Agent change-scope check: a plan compared with a change set. Present only when both were supplied. */
+export interface ChangeScopePayload {
+  source: { kind: 'range' | 'diff'; range?: string }
+  plan: string[]
+  changedFiles: number
+  depthLimit: number
+  inPlan: ChangeScopeChange[]
+  outOfPlan: ChangeScopeOutOfPlan[]
+  untouchedPlan: string[]
+}
+
 export interface ScanReport {
   schemaVersion: ReportSchemaVersion
   generatedAt: string
   analysers: Record<string, AnalyserStatus>
   history: HistoryPayload | null
   gitInsight?: GitInsightPayload
+  changeScope?: ChangeScopePayload
   findings: ScanFinding[]
   improvements: ScanImprovement[]
 }

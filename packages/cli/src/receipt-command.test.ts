@@ -64,7 +64,7 @@ test('SOURCE_DATE_EPOCH makes two receipts byte-identical', async () => {
   }
 })
 
-test('verify exits 5 on a tampered input, graph, or receipt and 2 on a bad receipt file', async () => {
+test('verify exits 6 on a tampered input, graph, or receipt and 2 on a bad receipt file', async () => {
   const root = makeRepo()
   try {
     await cli(root, ['scan', '--no-cache'])
@@ -73,7 +73,7 @@ test('verify exits 5 on a tampered input, graph, or receipt and 2 on a bad recei
 
     writeFileSync(join(root, 'src/b.ts'), 'export const b = 2\n')
     const changed = await cli(root, ['verify', receiptPath])
-    assert.equal(changed.code, 5)
+    assert.equal(changed.code, 6)
     assert.match(changed.stdout, /verification failed/)
     assert.match(changed.stdout, /input file changed: src\/b\.ts/)
     writeFileSync(join(root, 'src/b.ts'), 'export const b = 1\n')
@@ -82,13 +82,13 @@ test('verify exits 5 on a tampered input, graph, or receipt and 2 on a bad recei
     const graph = readFileSync(graphPath, 'utf8')
     writeFileSync(graphPath, graph.replace('"nodes"', '"nodez"'))
     const graphTampered = await cli(root, ['verify', receiptPath])
-    assert.equal(graphTampered.code, 5)
+    assert.equal(graphTampered.code, 6)
     assert.match(graphTampered.stdout, /output file differs from the receipt: graph\.json/)
     writeFileSync(graphPath, graph)
 
     writeFileSync(receiptPath, original.replace(/"sha256": ?"[0-9a-f]{64}"/, `"sha256":"${'0'.repeat(64)}"`))
     const forged = await cli(root, ['verify', receiptPath])
-    assert.equal(forged.code, 5)
+    assert.equal(forged.code, 6)
     assert.match(forged.stdout, /edited after it was written/)
     writeFileSync(receiptPath, original)
     assert.equal((await cli(root, ['verify', receiptPath])).code, 0)
@@ -117,7 +117,7 @@ test('HMAC key from the environment or a key file signs the receipt and is never
     assert.equal(readFileSync(receiptPath, 'utf8').includes(SECRET), false)
 
     const noKey = await cli(root, ['verify', receiptPath])
-    assert.equal(noKey.code, 5)
+    assert.equal(noKey.code, 6)
     assert.match(noKey.stdout, /no key was given/)
     assert.equal((await cli(root, ['verify', receiptPath, '--allow-unverified-signature'])).code, 0)
     const good = await cli(root, ['verify', receiptPath], env)
@@ -128,7 +128,7 @@ test('HMAC key from the environment or a key file signs the receipt and is never
     const viaEnvFile = await cli(root, ['verify', receiptPath], { [RECEIPT_KEY_FILE_ENV]: keyFile })
     assert.equal(viaEnvFile.code, 0)
     const wrong = await cli(root, ['verify', receiptPath], { [RECEIPT_KEY_ENV]: `${SECRET}x` })
-    assert.equal(wrong.code, 5)
+    assert.equal(wrong.code, 6)
     assert.match(wrong.stdout, /signature does not match/)
     for (const result of [scan, noKey, good, viaFile, wrong]) {
       assert.equal((result.stdout + result.stderr).includes(SECRET), false)
@@ -163,7 +163,7 @@ test('ed25519 receipts verify with the public key only; --no-receipt and --recei
     assert.match(ok.stdout, /signature valid/)
     // A receipt can be checked without the artifact files: the fresh scan must still reproduce the recorded output hash.
     rmSync(join(dir, 'graph.json'))
-    assert.equal((await cli(root, ['verify', custom, '--path', root, '--key-file', join(dir, 'public.pem')])).code, 5)
+    assert.equal((await cli(root, ['verify', custom, '--path', root, '--key-file', join(dir, 'public.pem')])).code, 6)
     assert.equal((await cli(root, ['verify', custom, '--path', root, '--key-file', join(dir, 'public.pem'), '--skip-outputs'])).code, 0)
     const required = await cli(root, ['verify', join(root, GRAPH_REL), '--require-signature'])
     assert.equal(required.code, 2)

@@ -47,7 +47,6 @@ import {
 } from './overview'
 import { parseGraphFile, type ParseHandle } from './parse-client'
 import './graph-surface.css'
-import { SEVERITY_LABELS } from '../services/severity-display'
 import { resolveGraphNodeId } from '../services/graph-node-focus'
 import type { ViewerReportFinding } from './report-types'
 import { scanReportMessages } from '../services/scan-report-messages'
@@ -59,6 +58,8 @@ import { graphHasHotspots, hotspotScoreByNodeId } from './hotspot-band'
 import { sampleGraph } from './sample-graph'
 import BudgetMeter from './components/BudgetMeter.vue'
 import CoachMark from './components/CoachMark.vue'
+import TourCard from './components/TourCard.vue'
+import { buildTour, describeTourStep, type Tour } from './tour'
 import LoadingSkeleton from './components/LoadingSkeleton.vue'
 import CoveragePanel from './components/CoveragePanel.vue'
 import DriftPanel from './components/DriftPanel.vue'
@@ -66,7 +67,7 @@ import ErrorBanner from './components/ErrorBanner.vue'
 import FilterRail from './components/FilterRail.vue'
 import FocusBar from './components/FocusBar.vue'
 import GraphCanvas from './components/GraphCanvas.vue'
-import { ArrowLeft, ChartPie, GitCompareArrows, PanelRightClose, PanelRightOpen, Waypoints } from '@lucide/vue'
+import { ArrowLeft, ChartPie, Compass, GitCompareArrows, PanelRightClose, PanelRightOpen, Waypoints } from '@lucide/vue'
 import GraphFloatingBar from './components/GraphFloatingBar.vue'
 import Tip from './components/Tip.vue'
 import GraphLegend from './components/GraphLegend.vue'
@@ -1105,6 +1106,26 @@ const coverageBanner = computed(() => {
 function onKeydown(event: KeyboardEvent) {
   const target = event.target
   const typing = target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+  if (tour.value && !palette.value && !shortcuts.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      exitTour()
+      return
+    }
+    if (!typing && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const rtl = direction === 'rtl'
+      if (event.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
+        event.preventDefault()
+        tourNext()
+        return
+      }
+      if (event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+        event.preventDefault()
+        tourBack()
+        return
+      }
+    }
+  }
   if (event.key === 'Escape') {
     if (palette.value) palette.value = false
     else if (shortcuts.value) shortcuts.value = false
@@ -1214,6 +1235,80 @@ const showAllCrossLabel = computed(() =>
     n: numbers.format(crossLinkCount.value)
   })
 )
+
+// Guided tour (story mode): built from the graph alone, no model. Only for the main entry-point view.
+const tour = shallowRef<Tour | null>(null)
+const tourIndex = ref(0)
+const tourAvailable = computed(() => Boolean(index.value) && props.overviewLayout === 'entry' && !props.fileNeighborhood)
+const severityWeight: Record<string, number> = { critical: 8, high: 4, medium: 2, low: 1 }
+const tourPlan = computed<Tour | null>(() => {
+  if (!tourAvailable.value || !index.value) return null
+  const findings = new Map<string, number>()
+  for (const [path, counts] of props.pathSeverityCounts ?? []) {
+    let weight = 0
+    for (const [key, value] of Object.entries(counts as unknown as Record<string, number>)) weight += (severityWeight[key] ?? 0) * (Number(value) || 0)
+    if (weight > 0) findings.set(path, weight)
+  }
+  return buildTour(index.value, { findings })
+})
+const tourView = computed(() => {
+  const current = tour.value
+  const step = current?.steps[tourIndex.value]
+  if (!current || !step) return null
+  const text = describeTourStep(step, messages.tour, locale, (n) => numbers.format(n))
+  return {
+    ...text,
+    stepLabel: format(messages.tour.stepOf, { n: numbers.format(tourIndex.value + 1), total: numbers.format(current.steps.length) }),
+    isFirst: tourIndex.value === 0,
+    isLast: tourIndex.value === current.steps.length - 1
+  }
+})
+function goToTourStep(at: number) {
+  const current = tour.value
+  const step = current?.steps[at]
+  if (!current || !step) return
+  tourIndex.value = at
+  if (step.nodeId) {
+    // One ring: this file and the files it uses. Easy to read, and light even on a huge graph.
+    if (index.value) {
+      viewState.value = { ...setNucleus(viewState.value, step.nodeId), maxRadialRing: 1 }
+      fitSignature.value += 1
+    }
+    selectNode(step.nodeId, false)
+  }
+}
+function startTour() {
+  const plan = tourPlan.value
+  if (!plan || plan.mode === 'none') return
+  remember() // The toolbar's Back returns to the view you had before the tour.
+  inspectorOpen.value = false
+  focus.value = null
+  tour.value = plan
+  announce.value = format(messages.tour.started, { total: numbers.format(plan.steps.length) })
+  goToTourStep(0)
+}
+function exitTour() {
+  if (!tour.value) return
+  tour.value = null
+  // Back to whichever start control is showing (toolbar button, or the chip on phones).
+  void nextTick(() => {
+    const starts = viewerEl.value?.querySelectorAll<HTMLElement>('[data-testid="graph-tour-start"], [data-testid="graph-tour-chip"]') ?? []
+    for (const el of starts) {
+      if (el.getClientRects().length > 0) {
+        el.focus()
+        return
+      }
+    }
+  })
+}
+function tourNext() {
+  if (!tour.value) return
+  if (tourIndex.value >= tour.value.steps.length - 1) exitTour()
+  else goToTourStep(tourIndex.value + 1)
+}
+function tourBack() {
+  if (tour.value && tourIndex.value > 0) goToTourStep(tourIndex.value - 1)
+}
 
 const coachSteps = computed(() => [
   messages.graphGuideStep1,
@@ -1346,6 +1441,11 @@ const snippet = 'layers: []\nrules: []\n'
         :show-hotspots-tooltip="messages.showHotspotsTooltip"
         :show-hotspots="showHotspots"
         @toggle-show-hotspots="showHotspots = !showHotspots"
+        :tour-label="tourAvailable ? messages.tour.button : undefined"
+        :tour-tooltip="tourPlan?.mode === 'none' ? messages.tour.unavailable : messages.tour.buttonTooltip"
+        :tour-disabled="tourPlan?.mode === 'none'"
+        :tour-active="Boolean(tour)"
+        @tour="startTour"
       >
         <template v-if="focus && focusSummary" #below>
           <FocusBar
@@ -1479,8 +1579,37 @@ const snippet = 'layers: []\nrules: []\n'
           :bands="hotspotLegendBands"
         />
       </div>
+      <TourCard
+        v-if="tour && tourView"
+        :key="'tour'"
+        :title="tourView.title"
+        :caption="tourView.caption"
+        :step-label="tourView.stepLabel"
+        :index="tourIndex"
+        :total="tour.steps.length"
+        :is-first="tourView.isFirst"
+        :is-last="tourView.isLast"
+        :rtl="direction === 'rtl'"
+        :labels="{ card: messages.tour.cardLabel, next: messages.tour.next, back: messages.tour.back, exit: messages.tour.exit, finish: messages.tour.finish, hint: messages.tour.keysHint }"
+        @next="tourNext"
+        @back="tourBack"
+        @exit="exitTour"
+      />
+      <button
+        v-if="tourAvailable && !tour"
+        type="button"
+        class="tour-chip"
+        :class="{ 'has-tips': !coachDismissed }"
+        :aria-disabled="tourPlan?.mode === 'none' ? 'true' : undefined"
+        :title="tourPlan?.mode === 'none' ? messages.tour.unavailable : messages.tour.buttonTooltip"
+        data-testid="graph-tour-chip"
+        @click="tourPlan?.mode === 'none' ? undefined : startTour()"
+      >
+        <Compass :size="16" aria-hidden="true" />
+        <span>{{ messages.tour.button }}</span>
+      </button>
       <CoachMark
-        v-if="overview && graph && graph.nodes.length > 0 && !coachDismissed"
+        v-if="overview && graph && graph.nodes.length > 0 && !coachDismissed && !tour"
         :steps="coachSteps"
         :skip-label="messages.coachSkip"
         :next-label="messages.coachNext"
@@ -1715,7 +1844,7 @@ const snippet = 'layers: []\nrules: []\n'
       </span>
       <!-- G4d: the footer key uses the same icons as the node discs, so severity never reads by colour alone. -->
       <span v-if="severityLegend.length > 0" class="status-severity" data-testid="severity-colour-legend">
-        <span v-for="sev in severityLegend" :key="sev" class="sev-key"><OctagonAlert v-if="sev === 'critical'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><TriangleAlert v-else-if="sev === 'high'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><CircleAlert v-else-if="sev === 'medium'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><Info v-else class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" />{{ SEVERITY_LABELS[sev] }}</span>
+        <span v-for="sev in severityLegend" :key="sev" class="sev-key"><OctagonAlert v-if="sev === 'critical'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><TriangleAlert v-else-if="sev === 'high'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><CircleAlert v-else-if="sev === 'medium'" class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" /><Info v-else class="sev-key__icon" :size="12" :stroke-width="2.5" :style="{ color: `var(--sev-${sev}-fg)` }" aria-hidden="true" />{{ messages.severityLabels[sev] }}</span>
       </span>
       <span v-if="sample" class="pill">{{ messages.samplePill }}</span>
       <span class="status-pan">{{ panStatus }}</span>
@@ -1820,7 +1949,7 @@ const snippet = 'layers: []\nrules: []\n'
   inset-inline-start: 0;
   inline-size: min(var(--viewer-rail-width), 88vw);
   border-inline-end: 1px solid var(--color-border);
-  transform: translateX(-110%);
+  transform: translateX(calc(-110% * var(--viewer-dir, 1)));
 }
 .viewer.viewer-radial {
   --viewer-panel-w: min(var(--viewer-inspector-width), 92vw);
@@ -1849,7 +1978,7 @@ const snippet = 'layers: []\nrules: []\n'
   inset-inline-end: 0;
   inline-size: var(--viewer-panel-w);
   border-inline-start: 1px solid var(--color-border);
-  transform: translateX(110%);
+  transform: translateX(calc(110% * var(--viewer-dir, 1)));
 }
 .viewer.viewer-radial .rail.is-open,
 .viewer.viewer-radial .inspector.is-open {
@@ -2157,7 +2286,7 @@ button:disabled { opacity: var(--alpha-40); }
   .hotspot-legend-wrap {
     /* Compact pill, centred just under the floating toolbar — not a card over the top-left nodes. */
     inset-inline-start: 50%;
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% * var(--viewer-dir, 1)));
     inset-block-start: calc(var(--space-3) + var(--space-1) + var(--viewer-hit-target, 2.75rem) + var(--space-1) + 2px + var(--space-2));
     max-inline-size: calc(100% - var(--space-4));
   }
@@ -2169,6 +2298,8 @@ button:disabled { opacity: var(--alpha-40); }
   }
 }
 .viewer { font-feature-settings: var(--font-feature-ui); }
+/* Drawers slide off the side they are pinned to; in right-to-left that side is mirrored. */
+.viewer:dir(rtl) { --viewer-dir: -1; }
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled) { transform: none; }
 }
@@ -2183,13 +2314,13 @@ button:disabled { opacity: var(--alpha-40); }
     z-index: var(--z-viewer-drawer);
     inset-block: var(--viewer-topbar-height) var(--viewer-statusbar-height);
     inline-size: min(var(--viewer-rail-width), 88vw);
-    transform: translateX(-110%);
+    transform: translateX(calc(-110% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial:not(.viewer-embedded) .inspector {
     inset-inline-start: auto;
     inset-inline-end: 0;
     inline-size: min(var(--viewer-inspector-width), 88vw);
-    transform: translateX(110%);
+    transform: translateX(calc(110% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial:not(.viewer-embedded) .inspector.is-collapsed { inline-size: 3rem; }
   .viewer.viewer-radial:not(.viewer-embedded) .rail.is-open,
@@ -2232,7 +2363,7 @@ button:disabled { opacity: var(--alpha-40); }
     block-size: 4px;
     border-radius: 999px;
     background: var(--color-border-strong, var(--color-border));
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% * var(--viewer-dir, 1)));
   }
   .viewer.viewer-radial .inspector.is-collapsed { block-size: auto; overflow: hidden; padding: calc(var(--space-2) + 8px) var(--space-3) var(--space-2); }
   .inspector-rail { flex-direction: row; justify-content: flex-start; }
@@ -2262,6 +2393,33 @@ button:disabled { opacity: var(--alpha-40); }
     /* The stage is already padded above the sheet, so only a small gap is needed. */
     margin-block-end: var(--space-2);
   }
+}
+/* Phones only: "Take a tour" chip above the Tips chip (the toolbar has no room). */
+.tour-chip {
+  display: none;
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: var(--space-3);
+  z-index: var(--z-viewer-panel);
+  align-items: center;
+  gap: 6px;
+  min-block-size: 2.25rem;
+  padding-inline: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 50%, var(--viewer-control-border, var(--color-border)));
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--color-brand-amber, #e9a53a) 14%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-12, 0.75rem);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.tour-chip.has-tips { inset-block-end: calc(var(--space-3) + 2.25rem + var(--space-2)); }
+.tour-chip[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.tour-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 640px) {
+  .tour-chip { display: inline-flex; }
 }
 </style>
 

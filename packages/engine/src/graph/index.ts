@@ -91,3 +91,23 @@ export {
   type MessageParams
 } from './message-codes.js'
 export { describeHotspotMessage } from './hotspots.js'
+export {
+  CHANGE_SCOPE_DEFAULT_TOP,
+  CHANGE_SCOPE_MAX_TOP,
+  ChangeScopeUsageError,
+  changesFromPaths,
+  checkChangeScope,
+  normalizePlan,
+  parseChangePlan,
+  parseGitNameStatus,
+  parseUnifiedDiff,
+  planEntryMatches,
+  type ChangeScopeBucket,
+  type ChangeScopeImpact,
+  type ChangeScopeOptions,
+  type ChangeScopeResult,
+  type ChangeScopeRadiusFrom,
+  type ChangeStatus,
+  type ChangedFile,
+  type OutOfPlanChange
+} from './change-scope.js'

@@ -27,6 +27,7 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
     const names = tools.tools.map(tool => tool.name).sort()
     assert.deepEqual(names, [
       'architecture_findings',
+      'change_scope_check',
       'file_deps',
       'impact_lite',
       'list_modules',
@@ -42,6 +43,14 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
     const parsed = JSON.parse(text.type === 'text' ? text.text : '') as { modules: unknown[] }
     assert.ok(Array.isArray(parsed.modules))
     assert.equal(parsed.modules.length, 0)
+    const scope = CallToolResultSchema.parse(
+      await client.callTool({ name: 'change_scope_check', arguments: { plan: ['lib/**'], files: ['src/app.ts'] } })
+    )
+    assert.equal(scope.isError, undefined)
+    const scopeText = scope.content[0]
+    const checked = JSON.parse(scopeText?.type === 'text' ? scopeText.text : '') as { outOfPlan: { path: string }[]; untouchedPlan: string[] }
+    assert.deepEqual(checked.outOfPlan.map(change => change.path), ['src/app.ts'])
+    assert.deepEqual(checked.untouchedPlan, ['lib/**'])
     const planned = CallToolResultSchema.parse(
       await client.callTool({ name: 'plan_imports', arguments: { file: 'src/app.ts', imports: ['left-pad', './nope'] } })
     )

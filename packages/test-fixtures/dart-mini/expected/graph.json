@@ -1,0 +1,1142 @@
+{
+  "schemaVersion": "1.17.0",
+  "summary": {
+    "nodes": 22,
+    "edges": 31,
+    "files": 11
+  },
+  "coverage": {
+    "files": {
+      "discovered": 11,
+      "parsed": 10,
+      "partial": 0,
+      "failed": 0,
+      "skipped": 1,
+      "ignored": 0
+    },
+    "byLanguage": [
+      {
+        "language": null,
+        "parsed": 0,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 1
+      },
+      {
+        "language": "dart",
+        "parsed": 10,
+        "partial": 0,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "skipped": [
+      {
+        "reason": "unsupported-language",
+        "count": 1
+      }
+    ],
+    "failed": [],
+    "ignored": [],
+    "unresolved": [
+      {
+        "reason": "not-found",
+        "count": 2
+      }
+    ],
+    "accounting": {
+      "discovered": 11,
+      "accounted": 11
+    }
+  },
+  "nodes": [
+    {
+      "id": "dir:.",
+      "kind": "directory",
+      "path": ".",
+      "label": "."
+    },
+    {
+      "id": "dir:bin",
+      "kind": "directory",
+      "path": "bin",
+      "label": "bin"
+    },
+    {
+      "id": "dir:lib",
+      "kind": "directory",
+      "path": "lib",
+      "label": "lib"
+    },
+    {
+      "id": "dir:lib/src",
+      "kind": "directory",
+      "path": "lib/src",
+      "label": "src"
+    },
+    {
+      "id": "dir:test",
+      "kind": "directory",
+      "path": "test",
+      "label": "test"
+    },
+    {
+      "id": "ext:dart:dart:async",
+      "kind": "external",
+      "ecosystem": "dart",
+      "label": "dart:async"
+    },
+    {
+      "id": "ext:dart:dart:io",
+      "kind": "external",
+      "ecosystem": "dart",
+      "label": "dart:io"
+    },
+    {
+      "id": "ext:pub:http",
+      "kind": "external",
+      "ecosystem": "pub",
+      "label": "http"
+    },
+    {
+      "id": "ext:pub:test",
+      "kind": "external",
+      "ecosystem": "pub",
+      "label": "test"
+    },
+    {
+      "id": "file:bin/main.dart",
+      "kind": "file",
+      "path": "bin/main.dart",
+      "label": "main.dart",
+      "language": "dart",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 32
+      }
+    },
+    {
+      "id": "file:lib/dart_mini.dart",
+      "kind": "file",
+      "path": "lib/dart_mini.dart",
+      "label": "dart_mini.dart",
+      "language": "dart",
+      "lineCount": 6,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 44
+      }
+    },
+    {
+      "id": "file:lib/src/greeter.dart",
+      "kind": "file",
+      "path": "lib/src/greeter.dart",
+      "label": "greeter.dart",
+      "language": "dart",
+      "lineCount": 18,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 80
+      }
+    },
+    {
+      "id": "file:lib/src/greeter_part.dart",
+      "kind": "file",
+      "path": "lib/src/greeter_part.dart",
+      "label": "greeter_part.dart",
+      "language": "dart",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 45
+      }
+    },
+    {
+      "id": "file:lib/src/heavy.dart",
+      "kind": "file",
+      "path": "lib/src/heavy.dart",
+      "label": "heavy.dart",
+      "language": "dart",
+      "lineCount": 2,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 33
+      }
+    },
+    {
+      "id": "file:lib/src/io_impl.dart",
+      "kind": "file",
+      "path": "lib/src/io_impl.dart",
+      "label": "io_impl.dart",
+      "language": "dart",
+      "lineCount": 2,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 1
+      }
+    },
+    {
+      "id": "file:lib/src/stub.dart",
+      "kind": "file",
+      "path": "lib/src/stub.dart",
+      "label": "stub.dart",
+      "language": "dart",
+      "lineCount": 2,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 33
+      }
+    },
+    {
+      "id": "file:lib/src/util.dart",
+      "kind": "file",
+      "path": "lib/src/util.dart",
+      "label": "util.dart",
+      "language": "dart",
+      "lineCount": 4,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 44
+      }
+    },
+    {
+      "id": "file:lib/src/web_impl.dart",
+      "kind": "file",
+      "path": "lib/src/web_impl.dart",
+      "label": "web_impl.dart",
+      "language": "dart",
+      "lineCount": 2,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 1
+      }
+    },
+    {
+      "id": "file:pubspec.yaml",
+      "kind": "file",
+      "path": "pubspec.yaml",
+      "label": "pubspec.yaml",
+      "language": null,
+      "lineCount": null,
+      "parse": {
+        "status": "skipped",
+        "reason": "unsupported-language"
+      }
+    },
+    {
+      "id": "file:test/greeter_test.dart",
+      "kind": "file",
+      "path": "test/greeter_test.dart",
+      "label": "greeter_test.dart",
+      "language": "dart",
+      "lineCount": 7,
+      "parse": {
+        "status": "parsed"
+      },
+      "hotspot": {
+        "score": 28
+      }
+    },
+    {
+      "id": "unresolved:lib/src/greeter.dart::gone.dart",
+      "kind": "unresolved",
+      "label": "gone.dart",
+      "reason": "not-found"
+    },
+    {
+      "id": "unresolved:lib/src/greeter.dart::package:missing_pkg/missing.dart",
+      "kind": "unresolved",
+      "label": "package:missing_pkg/missing.dart",
+      "reason": "not-found"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:bin",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:lib",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "dir:test",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:.",
+      "type": "contains",
+      "target": "file:pubspec.yaml",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:bin",
+      "type": "contains",
+      "target": "file:bin/main.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib",
+      "type": "contains",
+      "target": "dir:lib/src",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib",
+      "type": "contains",
+      "target": "file:lib/dart_mini.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/greeter.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/greeter_part.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/heavy.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/io_impl.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/stub.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/util.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:lib/src",
+      "type": "contains",
+      "target": "file:lib/src/web_impl.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "dir:test",
+      "type": "contains",
+      "target": "file:test/greeter_test.dart",
+      "provenance": "EXTRACTED"
+    },
+    {
+      "source": "file:bin/main.dart",
+      "type": "imports",
+      "target": "file:lib/dart_mini.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 42
+        }
+      },
+      "specifier": "package:dart_mini/dart_mini.dart"
+    },
+    {
+      "source": "file:lib/dart_mini.dart",
+      "type": "reexports",
+      "target": "file:lib/src/greeter.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 26
+        }
+      },
+      "specifier": "src/greeter.dart"
+    },
+    {
+      "source": "file:lib/dart_mini.dart",
+      "type": "reexports",
+      "target": "file:lib/src/util.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 8
+        },
+        "end": {
+          "line": 5,
+          "col": 23
+        }
+      },
+      "specifier": "src/util.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "ext:dart:dart:async",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 20
+        }
+      },
+      "specifier": "dart:async"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "ext:dart:dart:io",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 17
+        }
+      },
+      "specifier": "dart:io"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "ext:pub:http",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 3,
+          "col": 8
+        },
+        "end": {
+          "line": 3,
+          "col": 32
+        }
+      },
+      "specifier": "package:http/http.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "file:lib/src/greeter_part.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 13,
+          "col": 6
+        },
+        "end": {
+          "line": 13,
+          "col": 25
+        }
+      },
+      "specifier": "greeter_part.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "file:lib/src/heavy.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 10,
+          "col": 8
+        },
+        "end": {
+          "line": 10,
+          "col": 20
+        }
+      },
+      "specifier": "heavy.dart",
+      "importKind": "dynamic"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "file:lib/src/stub.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 6,
+          "col": 8
+        },
+        "end": {
+          "line": 6,
+          "col": 19
+        }
+      },
+      "specifier": "stub.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "file:lib/src/util.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 4,
+          "col": 8
+        },
+        "end": {
+          "line": 4,
+          "col": 41
+        }
+      },
+      "specifier": "package:dart_mini/src/util.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "file:lib/src/util.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 9,
+          "col": 8
+        },
+        "end": {
+          "line": 9,
+          "col": 19
+        }
+      },
+      "specifier": "util.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "unresolved:lib/src/greeter.dart::gone.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 11,
+          "col": 8
+        },
+        "end": {
+          "line": 11,
+          "col": 19
+        }
+      },
+      "specifier": "gone.dart"
+    },
+    {
+      "source": "file:lib/src/greeter.dart",
+      "type": "imports",
+      "target": "unresolved:lib/src/greeter.dart::package:missing_pkg/missing.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 5,
+          "col": 8
+        },
+        "end": {
+          "line": 5,
+          "col": 42
+        }
+      },
+      "specifier": "package:missing_pkg/missing.dart"
+    },
+    {
+      "source": "file:lib/src/greeter_part.dart",
+      "type": "imports",
+      "target": "file:lib/src/greeter.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 9
+        },
+        "end": {
+          "line": 1,
+          "col": 23
+        }
+      },
+      "specifier": "greeter.dart"
+    },
+    {
+      "source": "file:test/greeter_test.dart",
+      "type": "imports",
+      "target": "ext:pub:test",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 2,
+          "col": 8
+        },
+        "end": {
+          "line": 2,
+          "col": 32
+        }
+      },
+      "specifier": "package:test/test.dart"
+    },
+    {
+      "source": "file:test/greeter_test.dart",
+      "type": "imports",
+      "target": "file:lib/src/greeter.dart",
+      "provenance": "EXTRACTED",
+      "span": {
+        "start": {
+          "line": 1,
+          "col": 8
+        },
+        "end": {
+          "line": 1,
+          "col": 44
+        }
+      },
+      "specifier": "package:dart_mini/src/greeter.dart"
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "lib/src/greeter.dart",
+      "score": 80,
+      "why": "Used by 3 files, imports 4 files, impacts 7 files, and has 18 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 3,
+        "fanOut": 4,
+        "impact": 7,
+        "size": 18,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/greeter_part.dart",
+      "score": 45,
+      "why": "Used by 1 file, imports 1 file, impacts 7 files, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 1,
+        "impact": 7,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/dart_mini.dart",
+      "score": 44,
+      "why": "Used by 1 file, imports 2 files, impacts 6 files, and has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "fanOut": 2,
+        "impact": 6,
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/util.dart",
+      "score": 44,
+      "why": "Used by 2 files, impacts 5 files, and has 4 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 2,
+        "impact": 5,
+        "size": 4,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/heavy.dart",
+      "score": 33,
+      "why": "Used by 1 file, impacts 5 files, and has 2 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 5,
+        "size": 2,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/stub.dart",
+      "score": 33,
+      "why": "Used by 1 file, impacts 5 files, and has 2 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanIn": 1,
+        "impact": 5,
+        "size": 2,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "bin/main.dart",
+      "score": 32,
+      "why": "imports 1 file, impacts 6 files, and has 6 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 6,
+        "size": 6,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "test/greeter_test.dart",
+      "score": 28,
+      "why": "imports 1 file, impacts 5 files, and has 7 lines",
+      "code": "hotspot.why",
+      "params": {
+        "fanOut": 1,
+        "impact": 5,
+        "size": 7,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/io_impl.dart",
+      "score": 1,
+      "why": "has 2 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 2,
+        "sizeKind": "lines"
+      }
+    },
+    {
+      "path": "lib/src/web_impl.dart",
+      "score": 1,
+      "why": "has 2 lines",
+      "code": "hotspot.why",
+      "params": {
+        "size": 2,
+        "sizeKind": "lines"
+      }
+    }
+  ],
+  "quality": {
+    "project": {
+      "score": 80,
+      "grade": "B",
+      "breakdown": [
+        {
+          "category": "architecture",
+          "label": "No architecture rule breaks",
+          "code": "quality.architecture",
+          "params": {
+            "high": 0,
+            "medium": 0
+          },
+          "penalty": 0
+        },
+        {
+          "category": "cycles",
+          "label": "1 import cycle",
+          "code": "quality.cycles",
+          "params": {
+            "count": 1
+          },
+          "penalty": 8
+        },
+        {
+          "category": "hotspots",
+          "label": "1 file is a heavy hotspot",
+          "code": "quality.hotspots",
+          "params": {
+            "count": 1,
+            "maxCount": 0
+          },
+          "penalty": 3
+        },
+        {
+          "category": "imports",
+          "label": "13% of imports could not be resolved",
+          "code": "quality.imports",
+          "params": {
+            "externalPercent": 25,
+            "unresolvedPercent": 13
+          },
+          "penalty": 9
+        },
+        {
+          "category": "size",
+          "label": "No unusually large files or functions",
+          "code": "quality.size",
+          "params": {
+            "largeFiles": 0,
+            "largeFunctions": 0
+          },
+          "penalty": 0
+        }
+      ],
+      "tips": [
+        {
+          "text": "Clean up unresolved and heavy third-party imports to gain about 9 points",
+          "code": "quality.tip.imports",
+          "params": {
+            "gain": 9
+          },
+          "gain": 9
+        },
+        {
+          "text": "Break the cycle between greeter.dart and greeter_part.dart to gain about 8 points",
+          "code": "quality.tip.cycle",
+          "params": {
+            "files": [
+              "lib/src/greeter.dart",
+              "lib/src/greeter_part.dart"
+            ],
+            "gain": 8
+          },
+          "gain": 8
+        },
+        {
+          "text": "Resolve the missing imports to gain about 6 points",
+          "code": "quality.tip.unresolved-imports",
+          "params": {
+            "gain": 6
+          },
+          "gain": 6
+        }
+      ]
+    },
+    "folders": [
+      {
+        "path": "lib/src",
+        "score": 77,
+        "grade": "C",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "1 import cycle",
+            "code": "quality.cycles",
+            "params": {
+              "count": 1
+            },
+            "penalty": 8
+          },
+          {
+            "category": "hotspots",
+            "label": "1 file is a heavy hotspot",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 1,
+              "maxCount": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "imports",
+            "label": "18% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 27,
+              "unresolvedPercent": 18
+            },
+            "penalty": 12
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 12 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 12
+            },
+            "gain": 12
+          },
+          {
+            "text": "Resolve the missing imports to gain about 9 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 9
+            },
+            "gain": 9
+          },
+          {
+            "text": "Break the cycle between greeter.dart and greeter_part.dart to gain about 8 points",
+            "code": "quality.tip.cycle",
+            "params": {
+              "files": [
+                "lib/src/greeter.dart",
+                "lib/src/greeter_part.dart"
+              ],
+              "gain": 8
+            },
+            "gain": 8
+          }
+        ]
+      },
+      {
+        "path": "lib",
+        "score": 79,
+        "grade": "C",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "1 import cycle",
+            "code": "quality.cycles",
+            "params": {
+              "count": 1
+            },
+            "penalty": 8
+          },
+          {
+            "category": "hotspots",
+            "label": "1 file is a heavy hotspot",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 1,
+              "maxCount": 0
+            },
+            "penalty": 3
+          },
+          {
+            "category": "imports",
+            "label": "15% of imports could not be resolved",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 23,
+              "unresolvedPercent": 15
+            },
+            "penalty": 10
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 10 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 10
+            },
+            "gain": 10
+          },
+          {
+            "text": "Break the cycle between greeter.dart and greeter_part.dart to gain about 8 points",
+            "code": "quality.tip.cycle",
+            "params": {
+              "files": [
+                "lib/src/greeter.dart",
+                "lib/src/greeter_part.dart"
+              ],
+              "gain": 8
+            },
+            "gain": 8
+          },
+          {
+            "text": "Resolve the missing imports to gain about 7 points",
+            "code": "quality.tip.unresolved-imports",
+            "params": {
+              "gain": 7
+            },
+            "gain": 7
+          }
+        ]
+      },
+      {
+        "path": "test",
+        "score": 95,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "50% of imports come from third-party packages",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 50,
+              "unresolvedPercent": 0
+            },
+            "penalty": 5
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": [
+          {
+            "text": "Clean up unresolved and heavy third-party imports to gain about 5 points",
+            "code": "quality.tip.imports",
+            "params": {
+              "gain": 5
+            },
+            "gain": 5
+          }
+        ]
+      },
+      {
+        "path": "bin",
+        "score": 100,
+        "grade": "A",
+        "breakdown": [
+          {
+            "category": "architecture",
+            "label": "No architecture rule breaks",
+            "code": "quality.architecture",
+            "params": {
+              "high": 0,
+              "medium": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "cycles",
+            "label": "No import cycles",
+            "code": "quality.cycles",
+            "params": {
+              "count": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "hotspots",
+            "label": "No highly connected hotspots",
+            "code": "quality.hotspots",
+            "params": {
+              "count": 0,
+              "maxCount": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "imports",
+            "label": "Imports resolve cleanly",
+            "code": "quality.imports",
+            "params": {
+              "externalPercent": 0,
+              "unresolvedPercent": 0
+            },
+            "penalty": 0
+          },
+          {
+            "category": "size",
+            "label": "No unusually large files or functions",
+            "code": "quality.size",
+            "params": {
+              "largeFiles": 0,
+              "largeFunctions": 0
+            },
+            "penalty": 0
+          }
+        ],
+        "tips": []
+      }
+    ]
+  }
+}

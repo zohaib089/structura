@@ -77,7 +77,7 @@ atlasmith verify receipt.json --key-file pub.pem --require-signature
 | --- | --- |
 | 0 | Everything matched. |
 | 2 | Usage problem: unreadable or invalid receipt, bad key or flag. |
-| 5 | At least one mismatch. |
+| 6 | At least one mismatch. |
 
 A signed receipt with no key given is a mismatch (the signature was not checked) unless you pass
 `--allow-unverified-signature`. `--require-signature` makes an unsigned receipt a mismatch. `--skip-outputs` skips the

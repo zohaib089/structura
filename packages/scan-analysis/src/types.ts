@@ -7,6 +7,12 @@ export {
   type GitInsightScope,
   type GitInsightUnavailableReason,
   type GitInsightPayload,
+  type ChangeScopeStatus,
+  type ChangeScopeBucket,
+  type ChangeScopeImpact,
+  type ChangeScopeChange,
+  type ChangeScopeOutOfPlan,
+  type ChangeScopePayload,
   type AnalyserRunStatus,
   type FindingSection,
   type Severity,
@@ -46,6 +52,8 @@ export interface ScanAnalysisOptions {
   rootDir: string
   graph: unknown
   hasGit: boolean
+  /** Precomputed change-scope check. Included in the report as-is (after schema validation). */
+  changeScope?: import('./report.v1.types.js').ChangeScopePayload
   limits?: Partial<ScanAnalysisLimits>
   now?: () => Date
   runCommand?: RunCommandFn
