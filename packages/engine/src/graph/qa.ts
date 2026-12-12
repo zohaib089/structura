@@ -77,7 +77,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   php: 'PHP',
   kotlin: 'Kotlin',
   swift: 'Swift',
-  dart: 'Dart'
+  dart: 'Dart',
+  ruby: 'Ruby'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'

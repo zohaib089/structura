@@ -1,0 +1,6 @@
+require 'rake'
+require_relative 'lib/ruby_mini'
+
+task :default do
+  RubyMini.greet('world')
+end

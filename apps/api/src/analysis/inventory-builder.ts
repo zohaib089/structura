@@ -103,6 +103,8 @@ function fileKind(path: string, fileName: string, extension: string): InventoryF
 function languageId(path: string, extension: string): string | null {
   const lowerPath = path.toLowerCase()
   if (lowerPath.endsWith('.d.ts')) return 'typescript'
+  const lowerName = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  if (lowerName === 'gemfile' || lowerName === 'rakefile') return 'ruby'
   return languageByExtension[extension] ?? null
 }
 
