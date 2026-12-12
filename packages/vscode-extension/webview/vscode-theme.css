@@ -1,0 +1,212 @@
+/*
+ * VS Code theme for the graph webview (extension only; the standalone web app is unchanged).
+ *
+ * VS Code injects --vscode-* colour variables on <html> and one of vscode-light, vscode-dark,
+ * vscode-high-contrast or vscode-high-contrast-light on <body>. The web app's tokens (styles/variables.css)
+ * are fixed navy/grey, so here we re-declare the tokens it reads on <body>: canvas, text, borders,
+ * surfaces, buttons, badges, severity and edge colours now come from the user's theme. The Nucleus
+ * amber stays as the accent (dark amber on light themes so it keeps 4.5:1 on white). Fallbacks after each
+ * variable are the Dark+ / Light+ values, so the page still renders if a variable is missing.
+ */
+body.vscode-light,
+body.vscode-dark,
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --vt-bg: var(--vscode-editor-background, #1e1e1e);
+  --vt-fg: var(--vscode-editor-foreground, #d4d4d4);
+  --vt-border: var(--vscode-panel-border, var(--vscode-editorWidget-border, color-mix(in srgb, var(--vt-fg) 22%, var(--vt-bg))));
+
+  /* Gray ramp: the editor background blended toward the editor foreground. */
+  --gray-0: var(--vt-bg);
+  --gray-1: color-mix(in srgb, var(--vt-fg) 4%, var(--vt-bg));
+  --gray-2: color-mix(in srgb, var(--vt-fg) 8%, var(--vt-bg));
+  --gray-3: color-mix(in srgb, var(--vt-fg) 12%, var(--vt-bg));
+  --gray-4: var(--vt-border);
+  --gray-5: color-mix(in srgb, var(--vt-fg) 32%, var(--vt-bg));
+  --gray-7: color-mix(in srgb, var(--vt-fg) 72%, var(--vt-bg));
+  --gray-8: color-mix(in srgb, var(--vt-fg) 84%, var(--vt-bg));
+  --gray-10: var(--vt-fg);
+
+  --color-canvas: var(--vt-bg);
+  --color-surface: color-mix(in srgb, var(--vt-fg) 4%, var(--vt-bg));
+  --color-surface-raised: var(--vscode-editorWidget-background, color-mix(in srgb, var(--vt-fg) 8%, var(--vt-bg)));
+  --color-surface-overlay: color-mix(in srgb, var(--color-surface-raised) 92%, transparent);
+  --color-text-primary: var(--vt-fg);
+  --color-text-secondary: color-mix(in srgb, var(--vt-fg) 84%, var(--vt-bg));
+  --color-text-muted: color-mix(in srgb, var(--vt-fg) 72%, var(--vt-bg));
+  --color-border: var(--vt-border);
+  --color-border-strong: color-mix(in srgb, var(--vt-fg) 38%, var(--vt-bg));
+  --color-highlight: var(--vt-bg);
+  /* Navy tints in cards and the toolbar become neutral tints of the editor colours. */
+  --color-brand-navy: color-mix(in srgb, var(--vt-fg) 16%, var(--vt-bg));
+  --color-brand-navy-lift: var(--color-brand-navy);
+
+  /* Links and the focus ring follow the theme. */
+  --accent: var(--vscode-textLink-foreground, #3794ff);
+  --accent-hover: var(--vscode-textLink-activeForeground, var(--accent));
+  --color-accent-primary: var(--accent);
+  --color-accent-secondary: var(--color-text-secondary);
+  --color-text-on-accent: var(--vscode-button-foreground, #ffffff);
+  --focus-ring: 0 0 0 2px var(--vt-bg), 0 0 0 4px var(--vscode-focusBorder, var(--accent));
+
+  /* Buttons follow the theme's primary button. */
+  --button-primary-bg: var(--vscode-button-background, #0e639c);
+  --button-primary-fg: var(--vscode-button-foreground, #ffffff);
+  --button-primary-hover-bg: var(--vscode-button-hoverBackground, var(--button-primary-bg));
+  --button-primary-border: var(--vscode-button-border, transparent);
+
+  /* Severity words keep their colour, taken from the theme's error / warning / info colours. */
+  --sev-critical-fg: var(--vscode-editorError-foreground, #f14c4c);
+  --sev-high-fg: color-mix(in srgb, var(--vscode-editorError-foreground, #f14c4c) 50%, var(--vscode-editorWarning-foreground, #cca700));
+  --sev-medium-fg: var(--vscode-editorWarning-foreground, #cca700);
+  --sev-low-fg: var(--vscode-editorInfo-foreground, #3794ff);
+  --sev-info-fg: var(--color-text-secondary);
+  --sev-critical-bg: color-mix(in srgb, var(--sev-critical-fg) 14%, var(--vt-bg));
+  --sev-high-bg: color-mix(in srgb, var(--sev-high-fg) 14%, var(--vt-bg));
+  --sev-medium-bg: color-mix(in srgb, var(--sev-medium-fg) 14%, var(--vt-bg));
+  --sev-low-bg: color-mix(in srgb, var(--sev-low-fg) 14%, var(--vt-bg));
+  --sev-info-bg: color-mix(in srgb, var(--vt-fg) 8%, var(--vt-bg));
+  --sev-critical-border: color-mix(in srgb, var(--sev-critical-fg) 45%, var(--vt-bg));
+  --sev-high-border: color-mix(in srgb, var(--sev-high-fg) 45%, var(--vt-bg));
+  --sev-medium-border: color-mix(in srgb, var(--sev-medium-fg) 45%, var(--vt-bg));
+  --sev-low-border: color-mix(in srgb, var(--sev-low-fg) 45%, var(--vt-bg));
+  --sev-info-border: var(--color-border);
+  --status-success: var(--vscode-testing-iconPassed, #3fb950);
+  --status-failed: var(--sev-critical-fg);
+  --color-success: var(--status-success);
+  --color-warning: var(--sev-medium-fg);
+  --color-danger: var(--sev-critical-fg);
+  --color-info: var(--sev-low-fg);
+
+  background: var(--vt-bg);
+  color: var(--vt-fg);
+  font-family: var(--vscode-font-family, var(--font-family-sans));
+}
+
+/* Nucleus amber: bright on dark themes, the AA-checked dark amber on light themes. */
+body.vscode-dark,
+body.vscode-high-contrast {
+  --color-brand-amber-ui: #e0a040;
+  --color-on-brand-amber: #1a1203;
+}
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --color-brand-amber-ui: #9a5b00;
+  --color-on-brand-amber: #ffffff;
+  /* Light severity text needs more weight than the editor's pale warning colours give on white. */
+  --sev-medium-fg: color-mix(in srgb, var(--vscode-editorWarning-foreground, #bf8803) 62%, #000);
+  --sev-high-fg: color-mix(in srgb, var(--vscode-editorError-foreground, #e51400) 62%, #8a3a00);
+  --sev-critical-fg: color-mix(in srgb, var(--vscode-editorError-foreground, #e51400) 82%, #000);
+  --sev-low-fg: color-mix(in srgb, var(--vscode-editorInfo-foreground, #1a85ff) 72%, #000);
+}
+
+/* The shell: plain editor background (no navy glow). */
+body.vscode-light .extension-app,
+body.vscode-dark .extension-app,
+body.vscode-high-contrast .extension-app,
+body.vscode-high-contrast-light .extension-app {
+  background: var(--vt-bg);
+}
+
+/* The graph surface re-declares its palette on .graph-surface (higher specificity than body), so the
+   overrides repeat at 0,4,1: canvas, nodes, edges and groups follow the editor colours. */
+:root[data-theme] body.vscode-light .graph-surface,
+:root[data-theme] body.vscode-dark .graph-surface,
+:root[data-theme] body.vscode-high-contrast .graph-surface,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface {
+  --color-brand-navy: color-mix(in srgb, var(--vt-fg) 16%, var(--vt-bg));
+  --color-brand-navy-lift: var(--color-brand-navy);
+  --graph-node-fill: var(--color-surface-raised);
+  --graph-node-border: color-mix(in srgb, var(--vt-fg) 55%, var(--vt-bg));
+  --graph-cluster-fill: color-mix(in srgb, var(--vt-fg) 7%, var(--vt-bg));
+  --graph-frame-fill: color-mix(in srgb, var(--vt-fg) 3%, var(--vt-bg));
+  --graph-external-fill: color-mix(in srgb, var(--vt-fg) 5%, var(--vt-bg));
+  --graph-edge-extracted: color-mix(in srgb, var(--vt-fg) 58%, var(--vt-bg));
+  --graph-edge-inferred: color-mix(in srgb, var(--vt-fg) 66%, var(--vt-bg));
+  --graph-edge-unresolved: color-mix(in srgb, var(--vt-fg) 55%, var(--vt-bg));
+  --graph-edge-declared-missing: var(--color-text-secondary);
+  --graph-edge-violation: var(--color-danger);
+  --graph-edge-undeclared: var(--color-warning);
+  --graph-edge-path: var(--color-brand-amber-ui);
+  --graph-selected-ring: var(--color-brand-amber-ui);
+  --graph-hover-border: var(--color-text-secondary);
+  --graph-dot: color-mix(in srgb, var(--vt-fg) 10%, transparent);
+  --graph-budget-track: var(--color-border);
+  --viewer-control-border: var(--color-border-strong);
+  --viewer-drawer-bg: var(--color-surface);
+  --focus-ring: 0 0 0 2px var(--vt-bg), 0 0 0 4px var(--vscode-focusBorder, var(--color-brand-amber-ui));
+  --color-canvas-vignette: none;
+  --page-background: var(--vt-bg);
+  color: var(--vt-fg);
+}
+:root[data-theme] body.vscode-light .canvas.graph-surface,
+:root[data-theme] body.vscode-dark .canvas.graph-surface,
+:root[data-theme] body.vscode-high-contrast .canvas.graph-surface,
+:root[data-theme] body.vscode-high-contrast-light .canvas.graph-surface {
+  background: var(--vt-bg);
+}
+:root[data-theme] body.vscode-light .canvas.graph-surface .vignette,
+:root[data-theme] body.vscode-dark .canvas.graph-surface .vignette,
+:root[data-theme] body.vscode-high-contrast .canvas.graph-surface .vignette,
+:root[data-theme] body.vscode-high-contrast-light .canvas.graph-surface .vignette {
+  background: none;
+}
+/* Discs and label halos use the editor background, so names stay readable on any theme. */
+:root[data-theme] body.vscode-light .graph-surface .overview-node:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-light .graph-surface .overview-node.is-unresolved:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node.is-unresolved:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node.is-unresolved:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node.is-unresolved:not(.is-nucleus) .kind-mark--disc {
+  background: var(--vt-bg);
+}
+:root[data-theme] body.vscode-light .graph-surface .overview-node:has(.kind-mark--disc) .label,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node:has(.kind-mark--disc) .label,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node:has(.kind-mark--disc) .label,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node:has(.kind-mark--disc) .label,
+:root[data-theme] body.vscode-light .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node .entry-tag {
+  text-shadow: 0 0 3px var(--vt-bg), 0 0 6px var(--vt-bg);
+}
+:root[data-theme] body.vscode-light .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node .entry-tag,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node .entry-tag {
+  color: var(--color-text-secondary);
+}
+:root[data-theme] body.vscode-light .graph-surface .overview-node.is-selected:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-dark .graph-surface .overview-node.is-selected:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast .graph-surface .overview-node.is-selected:not(.is-nucleus) .kind-mark--disc,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface .overview-node.is-selected:not(.is-nucleus) .kind-mark--disc {
+  box-shadow: 0 0 0 3px var(--vt-bg), 0 0 0 5px var(--color-brand-amber-ui);
+}
+
+/* Badges: the theme's badge colours. */
+body.vscode-light .ui-badge--accent,
+body.vscode-dark .ui-badge--accent,
+body.vscode-high-contrast .ui-badge--accent,
+body.vscode-high-contrast-light .ui-badge--accent {
+  background: var(--vscode-badge-background, color-mix(in srgb, var(--accent) 16%, var(--color-surface-raised)));
+  color: var(--vscode-badge-foreground, var(--color-text-primary));
+  border-color: transparent;
+}
+
+/* High contrast: solid borders from the theme's contrast border, no soft shadows. */
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --vt-border: var(--vscode-contrastBorder, var(--vt-fg));
+  --color-border-strong: var(--vscode-contrastBorder, var(--vt-fg));
+  --color-text-muted: var(--vt-fg);
+  --color-text-secondary: var(--vt-fg);
+}
+:root[data-theme] body.vscode-high-contrast .graph-surface,
+:root[data-theme] body.vscode-high-contrast-light .graph-surface {
+  --graph-node-border: var(--vscode-contrastBorder, var(--vt-fg));
+  --graph-edge-extracted: color-mix(in srgb, var(--vt-fg) 85%, var(--vt-bg));
+  --graph-edge-inferred: color-mix(in srgb, var(--vt-fg) 85%, var(--vt-bg));
+  --graph-edge-unresolved: color-mix(in srgb, var(--vt-fg) 75%, var(--vt-bg));
+}

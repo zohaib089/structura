@@ -125,6 +125,8 @@ export interface OverviewNodeModel {
   childCount?: number
   /** Embedded group discs: "Show files" / "Hide files". */
   expandCaption?: string
+  /** Files: imports plus importers (used to keep the best-connected names visible in narrow panes). */
+  links?: number
 }
 
 export type EdgeVisual = 'extracted' | 'inferred' | 'unresolved' | 'mixed'
@@ -920,7 +922,8 @@ export function nodeModel(
     internalEdges: 0,
     dimmed: focusIds !== null && !focusIds.has(id),
     language: node?.kind === 'file' && 'language' in node ? node.language : null,
-    childCount: children.length
+    childCount: children.length,
+    ...(node?.kind === 'file' ? { links: (index.outgoing.get(id)?.length ?? 0) + (index.incoming.get(id)?.length ?? 0) } : {})
   }
 }
 
