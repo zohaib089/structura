@@ -27,9 +27,9 @@ export type {
 } from '../architecture/types.js'
 export { ARCHITECTURE_DRIFT_RULES, ARCHITECTURE_EDGE_KINDS, ARCHITECTURE_POLICIES } from '../architecture/types.js'
 
-export const GRAPH_SCHEMA_VERSION = '1.15.0'
+export const GRAPH_SCHEMA_VERSION = '1.16.0'
 export const GRAPH_SCHEMA_MAJOR = 1
-export const GRAPH_SCHEMA_MINOR = 15
+export const GRAPH_SCHEMA_MINOR = 16
 /** Brand-free schema id: never changes when the product is renamed. */
 export const GRAPH_SCHEMA_ID = 'urn:repo-graph:schema:graph:1'
 
@@ -151,7 +151,7 @@ export const STATE_KINDS = ['binding', 'ref', 'reactive', 'computed', 'prop', 's
 export type StateKind = typeof STATE_KINDS[number]
 
 /** Languages the engine can analyse. Anything else is `null`. */
-export const LANGUAGES = ['c', 'cpp', 'csharp', 'dart', 'go', 'java', 'javascript', 'kotlin', 'php', 'python', 'ruby', 'rust', 'swift', 'typescript', 'vue'] as const
+export const LANGUAGES = ['c', 'cpp', 'csharp', 'dart', 'go', 'java', 'javascript', 'kotlin', 'php', 'python', 'ruby', 'rust', 'scala', 'swift', 'typescript', 'vue'] as const
 
 /** Namespaced extension keys, e.g. `acme:owner`. */
 export const EXTENSION_KEY_PATTERN = '^[a-z][a-z0-9-]*:[A-Za-z0-9._-]+$'
