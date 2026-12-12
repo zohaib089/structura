@@ -1,4 +1,4 @@
-import { sanitizeDocSummary, scanRepository } from '@atlasmith/engine'
+import { ENV_PREFIX, createReceiptSigner, sanitizeDocSummary, scanRepository } from '@atlasmith/engine'
 import { runScanAnalysis } from '@atlasmith/scan-analysis'
 import {
   assertAllowlistedGitHttpsUrl,
@@ -128,7 +128,17 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
           }
 
           await setScanStep(dependencies.query, scanId, 'scanning', signal)
-          const output = await runScan(sourceRoot, { noCache: true, limits: { jobs: 1 }, docSummaries: false })
+          // The receipt (hashes only, no contents) is kept in the database, never written next to the clone.
+          // It is signed only when the operator sets the receipt key; the key is never stored or logged.
+          const receiptKey = process.env[`${ENV_PREFIX}RECEIPT_KEY`]
+          const output = await runScan(sourceRoot, {
+            noCache: true,
+            limits: { jobs: 1 },
+            docSummaries: false,
+            receiptPath: null,
+            computeReceipt: true,
+            receiptSigner: receiptKey && receiptKey.trim() ? createReceiptSigner(receiptKey) : undefined
+          })
           const graph = omitDocSummaries(JSON.parse(output.graphJson) as unknown)
 
           await setScanStep(dependencies.query, scanId, 'analysing', signal)
@@ -156,6 +166,7 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
               step: null,
               graph_json: graph,
               report_json: report,
+              receipt_json: output.receipt ?? null,
               finished_at: now(),
               error_message: null
             },
@@ -226,7 +237,8 @@ async function failScanSafely(
         finished_at: now(),
         error_message: message,
         graph_json: null,
-        report_json: null
+        report_json: null,
+        receipt_json: null
       },
       { onlyIfRunning: true }
     )
@@ -310,6 +322,7 @@ async function updateScan(
     error_message: string | null
     graph_json: unknown
     report_json: unknown
+    receipt_json: unknown
     started_at: Date
     finished_at: Date
     upload_payload: null
@@ -339,6 +352,10 @@ async function updateScan(
   if (patch.report_json !== undefined) {
     fields.push(`report_json = $${index++}`)
     params.push(patch.report_json)
+  }
+  if (patch.receipt_json !== undefined) {
+    fields.push(`receipt_json = $${index++}`)
+    params.push(patch.receipt_json)
   }
   if (patch.started_at !== undefined) {
     fields.push(`started_at = $${index++}`)

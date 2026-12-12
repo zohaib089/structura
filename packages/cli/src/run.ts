@@ -1,7 +1,7 @@
 import { dirname, resolve, join } from 'node:path'
 import { access, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { CLI_BIN, CONFIG_FILE, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RUN_FILE } from '@atlasmith/engine'
+import { CLI_BIN, CONFIG_FILE, ENV_PREFIX, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RECEIPT_FILE, RUN_FILE } from '@atlasmith/engine'
 import { runScanAnalysis } from '@atlasmith/scan-analysis'
 import {
   AccountingError,
@@ -23,9 +23,10 @@ import { exportCommandExitCode, runExport } from './export-commands.js'
 import { graphCommandExitCode, runExplain, runQuery } from './graph-commands.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
+import { loadReceiptKey, receiptCommandExitCode, receiptSignerFrom, receiptTimeFrom, runVerify } from './receipt-command.js'
 import { resolveScanTarget } from './scan-target.js'
 
-export const EXIT = { ok: 0, runtime: 1, usage: 2, accounting: 3, strict: 4, interrupted: 130 } as const
+export const EXIT = { ok: 0, runtime: 1, usage: 2, accounting: 3, strict: 4, mismatch: 5, interrupted: 130 } as const
 
 export class UsageError extends Error {
   readonly exitCode = EXIT.usage
@@ -38,7 +39,7 @@ export class UsageError extends Error {
 export function exitCodeFor(error: unknown): number {
   const exportCode = exportCommandExitCode(error)
   if (exportCode !== undefined) return exportCode
-  const graphCode = graphCommandExitCode(error) ?? mcpCommandExitCode(error) ?? impactCommandExitCode(error)
+  const graphCode = graphCommandExitCode(error) ?? mcpCommandExitCode(error) ?? impactCommandExitCode(error) ?? receiptCommandExitCode(error)
   if (graphCode !== undefined) return graphCode
   if (error instanceof GraphReadError || error instanceof GraphVersionUnsupported) return EXIT.usage
   if (error instanceof UsageError || error instanceof OutputRefusedError) return EXIT.usage
@@ -57,6 +58,8 @@ export interface RunIo {
   stdout: (text: string) => void
   stderr: (text: string) => void
   cwd: string
+  /** Environment for key lookup (default: process.env). */
+  env?: Record<string, string | undefined>
 }
 
 function helpText(): string {
@@ -68,6 +71,7 @@ function helpText(): string {
     `       ${CLI_BIN} explain <graph.json> <id|path> [--json]`,
     `       ${CLI_BIN} export --format <mermaid|structurizr|likec4|obsidian|svg> [--graph <path>] [--out <path>]`,
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
+    `       ${CLI_BIN} verify <receipt> [--path <dir>] [--key-file <path>] [--require-signature] [--skip-outputs] [--json]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
     '',
@@ -75,6 +79,9 @@ function helpText(): string {
     '  --out <path>          Output directory, or a .json file path (default: <root>/' + OUT_DIR + ')',
     '  --meta <path>         Write run metadata to this path',
     '  --no-meta             Do not write ' + RUN_FILE,
+    '  --no-receipt          Do not write ' + RECEIPT_FILE,
+    '  --receipt <path>      Write the scan receipt to this path',
+    '  --receipt-key-file <path>  Sign the receipt with this key (or set ' + ENV_PREFIX + 'RECEIPT_KEY)',
     '  --json                Print run metadata to stdout',
     '  --strict              Exit ' + String(EXIT.strict) + ' when coverage thresholds fail',
     '  --strict-architecture Exit ' + String(EXIT.strict) + ' when declared architecture rules fail',
@@ -133,10 +140,11 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'explain') return await runExplain(rest, io)
     if (command === 'export') return await runExport(rest, io)
     if (command === 'impact') return await runImpact(rest, io)
+    if (command === 'verify') return await runVerify(rest, io)
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, bench, mcp`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, verify, bench, mcp`)
     }
     let parsed
     try {
@@ -148,6 +156,9 @@ export async function run(argv: readonly string[], io: RunIo = {
         out: { type: 'string' },
         meta: { type: 'string' },
         'no-meta': { type: 'boolean', default: false },
+        receipt: { type: 'string' },
+        'no-receipt': { type: 'boolean', default: false },
+        'receipt-key-file': { type: 'string' },
         json: { type: 'boolean', default: false },
         strict: { type: 'boolean', default: false },
         'strict-architecture': { type: 'boolean', default: false },
@@ -180,6 +191,8 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (parsed.values.meta !== undefined && parsed.values['no-meta']) throw new UsageError('--meta and --no-meta cannot be combined')
     if (parsed.values['cache-dir'] && parsed.values['no-cache']) throw new UsageError('--cache-dir and --no-cache cannot be combined')
     if (parsed.values.cache && parsed.values['no-cache']) throw new UsageError('--cache and --no-cache cannot be combined')
+    if (parsed.values.receipt !== undefined && parsed.values['no-receipt']) throw new UsageError('--receipt and --no-receipt cannot be combined')
+    if (parsed.values['no-receipt'] && parsed.values['receipt-key-file'] !== undefined) throw new UsageError('--receipt-key-file needs a receipt; remove --no-receipt')
     if (parsed.positionals.length > 1) throw new UsageError('scan accepts at most one path')
     const limits: LimitOverrides = {}
     const maxFileSizeBytes = integerFlag(parsed.values['max-file-size'], '--max-file-size')
@@ -212,6 +225,9 @@ export async function run(argv: readonly string[], io: RunIo = {
       cacheDir: parsed.values['cache-dir'] ? resolve(io.cwd, parsed.values['cache-dir']) : undefined,
       cachePath: parsed.values.cache ? resolve(io.cwd, parsed.values.cache) : undefined,
       noCache: parsed.values['no-cache'],
+      receiptPath: parsed.values['no-receipt'] ? null : (parsed.values.receipt ? resolve(io.cwd, parsed.values.receipt) : undefined),
+      receiptTime: receiptTimeFrom(io.env ?? process.env),
+      receiptSigner: parsed.values['no-receipt'] ? undefined : receiptSignerFrom(loadReceiptKey(io, parsed.values['receipt-key-file'])),
       docSummaries: parsed.values['doc-summaries'] === true && parsed.values['no-doc-summaries'] !== true,
       verbose: parsed.values.verbose,
       strict: parsed.values.strict,
@@ -243,6 +259,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     } else {
       io.stdout(`${escapeTerminal(summary)}\n`)
       io.stdout(`${escapeTerminal(`wrote ${output.graphPath}`)}\n`)
+      if (output.receiptPath) io.stdout(`${escapeTerminal(`wrote ${output.receiptPath}${output.receipt?.signature ? ' (signed)' : ''}`)}\n`)
     }
     if (output.strictFailures.length > 0) {
       io.stderr(`${escapeTerminal(output.strictFailures.join('\n'))}\n`)

@@ -131,6 +131,76 @@ test('scan worker stores graph json after a mocked successful scan', async () =>
   assert.equal(fileMeta.get('scan-1:README.md'), 'hello world')
 })
 
+test('scan worker asks for a receipt without writing one, stores it, and never stores the signing key', async () => {
+  const { scans, query } = createScanStore([
+    [
+      'scan-r',
+      {
+        id: 'scan-r',
+        workspace_id: 'workspace-1',
+        requested_by: 'user-1',
+        source: 'git',
+        source_url: 'https://github.com/org/repo',
+        source_branch: null,
+        upload_payload: null,
+        status: 'queued',
+        step: null,
+        error_message: null,
+        graph_json: null,
+        created_at: '2026-11-02T00:00:00.000Z',
+        updated_at: '2026-11-02T00:00:00.000Z',
+        started_at: null,
+        finished_at: null
+      }
+    ]
+  ])
+  const key = 'worker-signing-secret-123456'
+  const previous = process.env.ATLASMITH_RECEIPT_KEY
+  process.env.ATLASMITH_RECEIPT_KEY = key
+  let seen: { receiptPath?: string | null; computeReceipt?: boolean; hasSigner: boolean } | undefined
+  try {
+    await runWorkspaceScan('scan-r', {
+      query,
+      now: () => new Date('2026-11-02T00:00:01.000Z'),
+      cloneRepository: async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'mock-clone-'))
+        await writeFile(join(directory, 'README.md'), 'hello')
+        return { directory, cleanup: async () => undefined }
+      },
+      runScan: async (_root, options) => {
+        seen = { receiptPath: options?.receiptPath, computeReceipt: options?.computeReceipt, hasSigner: options?.receiptSigner !== undefined }
+        return {
+          graphJson: '{"schema":"graph.v1"}',
+          graph: {} as never,
+          graphPath: '/tmp/graph.json',
+          run: {} as never,
+          strictFailures: [],
+          summary: 'ok',
+          elapsedMs: 1,
+          root: '/tmp',
+          fileSummaries: {},
+          receipt: { format: 1, receiptHash: 'c'.repeat(64) } as never
+        }
+      },
+      runAnalysis: async () => ({
+        schemaVersion: '1.0.0',
+        generatedAt: '2026-11-02T00:00:01.000Z',
+        analysers: {},
+        history: null,
+        findings: [],
+        improvements: []
+      })
+    })
+  } finally {
+    if (previous === undefined) delete process.env.ATLASMITH_RECEIPT_KEY
+    else process.env.ATLASMITH_RECEIPT_KEY = previous
+  }
+  assert.deepEqual(seen, { receiptPath: null, computeReceipt: true, hasSigner: true })
+  assert.equal(scans.get('scan-r')?.status, 'succeeded')
+  assert.deepEqual(scans.get('scan-r')?.receipt_json, { format: 1, receiptHash: 'c'.repeat(64) })
+  assert.equal(JSON.stringify([...scans.values()]).includes(key), false)
+})
+
 test('scan worker updates step through scan phases', async () => {
   const { scans, query, fileMeta } = createScanStore([
     [

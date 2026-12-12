@@ -301,6 +301,13 @@ const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS workspace_scans_project_id_idx
         ON workspace_scans (project_id);
     `
+  },
+  {
+    version: '013_workspace_scan_receipt',
+    sql: `
+      ALTER TABLE workspace_scans
+        ADD COLUMN IF NOT EXISTS receipt_json JSONB;
+    `
   }
 ]
 

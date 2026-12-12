@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import type { FailReason, SkipReason } from '../graph/types.js'
@@ -50,6 +51,40 @@ export async function readRegularFileSafely(absPath: string, expected: FileIdent
     if (code === 'EACCES' || code === 'EPERM') return failure('permission-denied')
     if (code === 'EBUSY' || code === 'ETXTBSY') return { ok: false, status: 'skipped', reason: 'locked' }
     return failure('read-error')
+  } finally {
+    await handle?.close().catch(() => undefined)
+  }
+}
+
+/**
+ * SHA-256 of a regular file, streamed (no size cap, constant memory) with the same descriptor checks as
+ * {@link readRegularFileSafely}: no symlink follow, regular file only, same device/inode as the walk saw.
+ */
+export async function hashRegularFileSafely(
+  absPath: string,
+  expected: FileIdentity | undefined
+): Promise<{ ok: true; sha256: string; size: number } | { ok: false; reason: string }> {
+  let handle: FileHandle | undefined
+  try {
+    handle = await open(absPath, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    const stats = await handle.stat()
+    if (!stats.isFile()) return { ok: false, reason: 'not-regular-file' }
+    if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino)) return { ok: false, reason: 'changed-during-scan' }
+    const hash = createHash('sha256')
+    const buffer = Buffer.allocUnsafe(64 * 1024)
+    let size = 0
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
+      if (bytesRead === 0) break
+      size += bytesRead
+      hash.update(buffer.subarray(0, bytesRead))
+    }
+    return { ok: true, sha256: hash.digest('hex'), size }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { ok: false, reason: 'vanished' }
+    if (code === 'EACCES' || code === 'EPERM') return { ok: false, reason: 'permission-denied' }
+    return { ok: false, reason: 'read-error' }
   } finally {
     await handle?.close().catch(() => undefined)
   }

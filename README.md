@@ -101,6 +101,16 @@ atlasmith export --format obsidian --graph .atlasmith/graph.json --out ./notes
 
 Formats: `mermaid`, `structurizr`, `likec4`, `obsidian`, `svg`. Default graph path: `./.atlasmith/graph.json`. Obsidian export requires `--out` as a directory; other formats write to stdout unless `--out` is set.
 
+### `verify`
+
+Every scan writes `.atlasmith/receipt.json`: the input file hashes, a Merkle root, the settings hash and the output hashes (no contents, no secrets), optionally signed (HMAC or ed25519). `verify` re-hashes the inputs, re-runs the scan and exits 5 on any mismatch.
+
+```bash
+atlasmith verify .atlasmith/receipt.json [--path dir] [--key-file key] [--require-signature]
+```
+
+See [docs/scan-receipt.md](docs/scan-receipt.md).
+
 ### `impact`
 
 ```sh
