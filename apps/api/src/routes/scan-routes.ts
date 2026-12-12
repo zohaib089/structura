@@ -126,7 +126,7 @@ async function loadAccessibleScan(
   const result = await query(
     `SELECT s.id, s.workspace_id, s.requested_by, s.source, s.source_url, s.source_branch, s.status, s.step,
             s.error_message, s.created_at, s.updated_at, s.started_at, s.finished_at, s.project_id,
-            s.graph_json, s.report_json,
+            s.graph_json, s.report_json, s.receipt_json,
             p.access_restricted AS project_access_restricted,
             EXISTS (
               SELECT 1 FROM project_members pm
@@ -532,6 +532,40 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
       }
 
       return { success: true, report: scan.report_json }
+    }
+  )
+
+  app.get<{ Params: { workspaceId: string; scanId: string } }>(
+    '/api/workspaces/:workspaceId/scans/:scanId/receipt',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const membership = await loadWorkspaceMembership(database, request.params.workspaceId, userId)
+      if (!membership) {
+        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      }
+      const scan = await loadAccessibleScan(
+        database.query,
+        request.params.workspaceId,
+        request.params.scanId,
+        userId,
+        membership.role
+      )
+      if (!scan) {
+        return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      }
+      if (scan.status === 'queued' || scan.status === 'running') {
+        return reply.code(409).send({
+          success: false,
+          message: 'Receipt is not ready yet.',
+          status: scan.status
+        })
+      }
+      if (scan.status === 'failed' || scan.receipt_json == null) {
+        return reply.code(404).send({ success: false, message: 'Receipt is not available for this scan.' })
+      }
+
+      return { success: true, receipt: scan.receipt_json }
     }
   )
 

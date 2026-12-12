@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, unlink } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONFIG_FILE, CACHE_FILE, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RUN_FILE } from '../brand.js'
+import { CONFIG_FILE, CACHE_FILE, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RECEIPT_FILE, RUN_FILE } from '../brand.js'
 import {
   buildModuleMap,
   detectArchitectureDrift,
@@ -45,6 +45,17 @@ import { RUST_ADAPTER_ID, RUST_ADAPTER_VERSION, createRustAdapter } from '../ada
 import { RustResolver } from '../adapters/rust/resolver.js'
 import { C_CPP_ADAPTER_ID, C_CPP_ADAPTER_VERSION, createCCppAdapter } from '../adapters/c-cpp/adapter.js'
 import { CIncludeResolver, parseCompileCommands, type CIncludeDirs } from '../adapters/c-cpp/resolver.js'
+import {
+  buildReceiptBody,
+  finalizeReceipt,
+  hashInputFiles,
+  RECEIPT_FORMAT,
+  serializeReceipt,
+  sha256Hex,
+  type ReceiptOptions,
+  type ReceiptSigner,
+  type ScanReceipt
+} from '../receipt/receipt.js'
 import { CSHARP_ADAPTER_ID, CSHARP_ADAPTER_VERSION, createCSharpAdapter } from '../adapters/csharp/adapter.js'
 import { readCSharpNamespaces } from '../adapters/csharp/extract.js'
 import { CSharpResolver, parseCsprojProjectReferences } from '../adapters/csharp/resolver.js'
@@ -163,6 +174,14 @@ export interface ScanOptions {
   signal?: AbortSignal
   /** When true, write sanitised `docSummary` fields. Off by default (opt-in). */
   docSummaries?: boolean
+  /** Where to write receipt.json. `null` skips it. Omitted writes it next to graph.json (in `outDir`). */
+  receiptPath?: string | null
+  /** Compute `receipt` even when `receiptPath` is `null` (nothing is written). */
+  computeReceipt?: boolean
+  /** Signs the receipt when set. The key lives only inside the signer. */
+  receiptSigner?: ReceiptSigner
+  /** Receipt timestamp (default: now). Pass a fixed date for reproducible receipts. */
+  receiptTime?: Date
 }
 
 export interface ScanOutput {
@@ -171,6 +190,9 @@ export interface ScanOutput {
   graphPath: string
   run: RunMeta
   runPath?: string
+  /** The scan receipt. Computed unless `receiptPath` is `null` and `computeReceipt` is not set. */
+  receipt?: ScanReceipt
+  receiptPath?: string
   /** Repo-relative paths to leading comment summaries computed during the scan (not stored in graph.v1). */
   fileSummaries: Readonly<Record<string, string | null>>
   strictFailures: string[]
@@ -418,7 +440,7 @@ function rememberTarget(builder: GraphBuilder, outcome: ResolveOutcome, importer
   return { id }
 }
 
-async function assertReplaceable(path: string, kind: 'graph' | 'meta'): Promise<void> {
+async function assertReplaceable(path: string, kind: 'graph' | 'meta' | 'receipt'): Promise<void> {
   let stats
   try {
     stats = await lstat(path)
@@ -435,6 +457,18 @@ async function assertReplaceable(path: string, kind: 'graph' | 'meta'): Promise<
     } catch (error) {
       if (error instanceof GraphVersionUnsupported) throw error
       throw new OutputRefusedError('refusing to overwrite a file that is not a graph.json document')
+    }
+    return
+  }
+  if (kind === 'receipt') {
+    let previous: unknown
+    try {
+      previous = JSON.parse(text)
+    } catch {
+      previous = undefined
+    }
+    if (!isRecord(previous) || previous.format !== RECEIPT_FORMAT || typeof previous.receiptHash !== 'string') {
+      throw new OutputRefusedError('refusing to overwrite a file that is not a previous receipt.json')
     }
     return
   }
@@ -689,6 +723,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   if (options.graphPath && outDir === rootAbs && options.metaPath !== null && options.metaPath === undefined) {
     omitPaths.push(join(outDir, RUN_FILE))
   }
+  const receiptAbs = options.receiptPath === null ? undefined : resolve(options.receiptPath ?? join(outDir, RECEIPT_FILE))
+  if (receiptAbs && receiptAbs !== rootAbs && isInsideRoot(rootAbs, receiptAbs) && !isInsideRoot(outDir, receiptAbs)) omitPaths.push(receiptAbs)
   if (cacheDirectory && isInsideRoot(rootAbs, cacheDirectory)) omitPaths.push(cacheDirectory)
   if (manifestPath && isInsideRoot(rootAbs, manifestPath)) omitPaths.push(manifestPath)
   if (options.metaPath) {
@@ -1323,6 +1359,32 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     memory: { heapUsed: memory.heapUsed, rss: memory.rss, external: memory.external }
   }
 
+  let receipt: ScanReceipt | undefined
+  let receiptJson: string | undefined
+  if (receiptAbs !== undefined || options.computeReceipt) {
+    const { jobs: _jobs, ...limitsForReceipt } = limits
+    const receiptOptions: ReceiptOptions = {
+      include: [...(options.include ?? [])].sort(),
+      respectGitignore: options.respectGitignore !== false,
+      useDefaultIgnores: options.useDefaultIgnores !== false,
+      extraIgnorePatterns: [...(options.extraIgnorePatterns ?? [])].sort(),
+      docSummaries: options.docSummaries === true,
+      configPath: options.configPath ? configRelPosix : null,
+      limits: limitsForReceipt
+    }
+    const body = buildReceiptBody({
+      engineVersion: engineVersion(),
+      schemaVersion: graph.schemaVersion,
+      createdAt: options.receiptTime ?? new Date(),
+      options: receiptOptions,
+      architectureConfigHash: architectureConfigHash(configText),
+      inputs: await hashInputFiles(walk.files),
+      outputs: [{ name: basename(graphPath), sha256: sha256Hex(graphJson), bytes: Buffer.byteLength(graphJson), reproducible: true }]
+    })
+    receipt = finalizeReceipt(body, options.receiptSigner)
+    receiptJson = serializeReceipt(receipt)
+  }
+
   const temporaries: string[] = []
   const removeTemps = async (): Promise<void> => {
     await Promise.all(temporaries.map(path => unlink(path).catch(() => undefined)))
@@ -1341,6 +1403,11 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       await assertWritablePathComponents(rootAbs, runPath)
       await assertReplaceable(runPath, 'meta')
       await writeExclusive(runPath, `${JSON.stringify(run, null, 2)}\n`, temporaries)
+    }
+    if (receiptAbs !== undefined && receiptJson !== undefined) {
+      await assertWritablePathComponents(rootAbs, receiptAbs)
+      await assertReplaceable(receiptAbs, 'receipt')
+      await writeExclusive(receiptAbs, receiptJson, temporaries)
     }
     if (incremental && manifestPath) {
       await assertWritablePathComponents(rootAbs, manifestPath)
@@ -1362,6 +1429,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     graphPath,
     run,
     ...(runPath ? { runPath } : {}),
+    ...(receipt ? { receipt } : {}),
+    ...(receiptAbs !== undefined && receiptJson !== undefined ? { receiptPath: receiptAbs } : {}),
     fileSummaries,
     strictFailures: failures,
     summary,

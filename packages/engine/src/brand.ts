@@ -40,6 +40,7 @@ export const LEGACY_SLUG = 'structura'
 /** Default file names inside the output directory. */
 export const GRAPH_FILE = 'graph.json'
 export const RUN_FILE = 'run.json'
+export const RECEIPT_FILE = 'receipt.json'
 
 /** Incremental rescan manifest written next to graph.json by default. */
 export const CACHE_FILE = 'cache.json'

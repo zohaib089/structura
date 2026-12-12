@@ -995,6 +995,61 @@ test('scans with no project stay visible to every workspace member', async () =>
   }
 })
 
+test('receipt route returns 409 while running, the stored receipt when ready, and 404 when absent', async () => {
+  const api = createScanApi()
+  try {
+    const created = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer valid-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo' }
+    })
+    const scanId = created.json().scan.id as string
+    const url = `/api/workspaces/workspace-1/scans/${scanId}/receipt`
+    const headers = { authorization: 'Bearer valid-session' }
+    assert.equal((await api.app.inject({ method: 'GET', url })).statusCode, 401)
+    assert.equal((await api.app.inject({ method: 'GET', url, headers })).statusCode, 409)
+
+    const scan = api.scans.get(scanId)!
+    scan.status = 'succeeded'
+    assert.equal((await api.app.inject({ method: 'GET', url, headers })).statusCode, 404)
+
+    scan.receipt_json = { format: 1, receiptHash: 'a'.repeat(64) }
+    const ready = await api.app.inject({ method: 'GET', url, headers })
+    assert.equal(ready.statusCode, 200)
+    assert.equal(ready.json().receipt.format, 1)
+    assert.equal((await api.app.inject({ method: 'GET', url: `/api/workspaces/workspace-1/scans/missing/receipt`, headers })).statusCode, 404)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('receipt route follows the same project access rules as the graph', async () => {
+  const api = createProjectScopedScanApi()
+  try {
+    const created = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer granted-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo', project_id: 'restricted-1' }
+    })
+    const scanId = created.json().scan.id as string
+    const scan = api.scans.get(scanId)!
+    scan.status = 'succeeded'
+    scan.receipt_json = { format: 1, receiptHash: 'b'.repeat(64) }
+    const url = `/api/workspaces/workspace-1/scans/${scanId}/receipt`
+    const allowed = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer granted-session' } })
+    assert.equal(allowed.statusCode, 200)
+    const owner = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer owner-session' } })
+    assert.equal(owner.statusCode, 200)
+    const denied = await api.app.inject({ method: 'GET', url, headers: { authorization: 'Bearer denied-session' } })
+    assert.equal(denied.statusCode, 404)
+    assert.equal(denied.body.includes('bbbb'), false)
+  } finally {
+    await api.app.close()
+  }
+})
+
 function diffGraphFixture(edges: Array<[string, string]>) {
   const files = ['src/a.ts', 'src/b.ts', 'lib/c.ts']
   const span = { start: { line: 1, col: 1 }, end: { line: 1, col: 5 } }
