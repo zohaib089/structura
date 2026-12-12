@@ -12,6 +12,7 @@ test('detects languages by extension', () => {
   assert.equal(detectLanguage('src/Widget.vue').id, 'vue')
   assert.equal(detectLanguage('src/main.rs').id, 'rust')
   assert.equal(detectLanguage('src/Program.cs').id, 'csharp')
+  assert.equal(detectLanguage('src/index.php').id, 'php')
   assert.equal(detectLanguage('src/Main.kt').id, 'kotlin')
   assert.equal(detectLanguage('build.gradle.kts').id, 'kotlin')
   assert.deepEqual(detectLanguage('package.json'), { id: 'json', category: 'data' })

@@ -61,6 +61,12 @@ export {
   createCSharpAdapter
 } from './csharp/adapter.js'
 export { readCSharpNamespaces } from './csharp/extract.js'
+export {
+  PHP_ADAPTER_ID,
+  PHP_ADAPTER_VERSION,
+  createPhpAdapter
+} from './php/adapter.js'
+export { PhpResolver, parseComposerAutoload, type PhpResolverContext } from './php/resolver.js'
 export { CSharpResolver, parseCsprojProjectReferences, type CSharpResolverContext } from './csharp/resolver.js'
 export { parseJsonc } from './ts-js/jsonc.js'
 export { sanitizeDocSummary } from './doc-summary.js'
