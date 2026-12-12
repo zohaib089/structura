@@ -4,6 +4,7 @@ import { WEB_LOCALES, type WebLocale } from '../../src/services/locale'
 import { scanMessages } from '../../src/services/scan-messages'
 import { scanReportMessages } from '../../src/services/scan-report-messages'
 import { viewerMessages } from '../../src/viewer/messages'
+import { VIEWER_LABEL_KEYS } from '../../src/viewer/viewer-labels-locale-overrides'
 
 /** Flatten strings, arrays and plain objects to dotted/indexed leaf keys. Functions are leaves. */
 function leafKeys(value: unknown, path = ''): string[] {
@@ -305,6 +306,28 @@ const MUST_TRANSLATE_PREFIXES = [
 
 /** Templates that can legitimately stay identical across locales (placeholders only, or shared punctuation). */
 const MAY_MATCH_EN = new Set([
+  // Graph viewer labels that are the same word or symbol in these languages
+  'pt:layoutRadial',
+  'pt:statusRadial',
+  'pt:focusEsc',
+  'it:repositoryTag',
+  'it:focusEsc',
+  'fr:focusOptions',
+  'fr:layoutRadial',
+  'fr:statusRadial',
+  'nl:filters',
+  'nl:tabDetails',
+  'nl:ringOne',
+  'nl:repositoryTag',
+  'nl:focusEsc',
+  'es:inspector',
+  'es:layoutRadial',
+  'es:statusRadial',
+  'es:focusEsc',
+  'ja:focusEsc',
+  'zh-Hans:focusEsc',
+  'hi:focusEsc',
+  'ur:focusEsc',
   'activityExactTimeLabel',
   'riskiestFilesScore',
   'duplicatesPercentValue',
@@ -364,7 +387,10 @@ const MAY_MATCH_EN = new Set([
 
 function isNewScreenKey(key: string): boolean {
   const head = key.split(/[.\[]/, 1)[0] ?? key
-  return MUST_TRANSLATE_PREFIXES.some((prefix) => head.startsWith(prefix))
+  return (
+    MUST_TRANSLATE_PREFIXES.some((prefix) => head.startsWith(prefix)) ||
+    (VIEWER_LABEL_KEYS as readonly string[]).includes(head)
+  )
 }
 
 function sample(key: string, value: unknown, self?: unknown): string {
