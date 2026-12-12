@@ -10,6 +10,8 @@ import OpenProjectPanel from '../components/dashboard/OpenProjectPanel.vue'
 import WorkspaceMembersPanel from '../components/dashboard/WorkspaceMembersPanel.vue'
 import WorkspaceActivityPanel from '../components/dashboard/WorkspaceActivityPanel.vue'
 import ProjectAccessPanel from '../components/dashboard/ProjectAccessPanel.vue'
+import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
+import { compareScansMessages } from '../services/compare-scans-messages'
 import { getCurrentSession } from '../services/auth'
 import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
 import { dashboardMessages } from '../services/dashboard-messages'
@@ -43,6 +45,7 @@ type DashboardSection =
   | 'project-access'
   | 'scans'
   | 'scan-report'
+  | 'scan-compare'
   | 'workspace-scans'
   | 'settings'
   | 'members'
@@ -71,6 +74,7 @@ const sectionTitle = computed(() => ({
   project: messages.value.projects,
   scans: messages.value.scansNav,
   'scan-report': messages.value.scansNav,
+  'scan-compare': compareScansMessages(locale.value).compareTitle,
   'workspace-scans': messages.value.scansNav,
   settings: messages.value.settingsNav,
   members: messages.value.membersNav,
@@ -240,7 +244,7 @@ onMounted(loadDashboard)
       <div v-if="activeSection !== 'projects'" class="page-header">
         <div>
           <!-- Scan report: the breadcrumb and the report title already say where you are. -->
-          <h1 :class="{ 'sr-only': activeSection === 'scan-report' }">{{ sectionTitle }}</h1>
+          <h1 :class="{ 'sr-only': activeSection === 'scan-report' || activeSection === 'scan-compare' }">{{ sectionTitle }}</h1>
         </div>
         <label v-if="workspaces.length > 1" class="workspace-picker">
           <span class="sr-only">{{ messages.selectWorkspace }}</span>
@@ -338,6 +342,15 @@ onMounted(loadDashboard)
               :initial-insight-view="routeScanId ? 'report' : 'graph'"
             />
           </section>
+
+          <ScanComparePanel
+            v-else-if="activeSection === 'scan-compare' && selectedWorkspaceId && routeScanId"
+            :key="routeScanId"
+            :locale="locale"
+            :workspace-id="selectedWorkspaceId"
+            :project-id="routeProjectId || 'default'"
+            :scan-id="routeScanId"
+          />
 
           <DashboardScansHub
             v-else-if="

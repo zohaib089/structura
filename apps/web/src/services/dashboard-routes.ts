@@ -11,6 +11,7 @@ export type DashboardShellSection =
   | 'project-graph'
   | 'scans'
   | 'scan-report'
+  | 'scan-compare'
   | 'scan-graph'
   | 'workspace-scans'
   | 'settings'
@@ -55,6 +56,19 @@ export function scanReportPath(
 ) {
   const base = `${projectPath(locale, workspaceId, projectId)}/scans/${encodeURIComponent(scanId)}`
   return tab ? `${base}/${encodeURIComponent(tab)}` : base
+}
+
+/** Compare a scan with an earlier one. Without `baseScanId` the view picks the previous scan of the project. */
+export function scanComparePath(
+  locale: WebLocale,
+  workspaceId: string,
+  projectId: string,
+  scanId: string,
+  baseScanId?: string
+) {
+  const path = `${scanReportPath(locale, workspaceId, projectId, scanId)}/compare`
+  if (!baseScanId) return path
+  return `${path}?${new URLSearchParams({ base: baseScanId }).toString()}`
 }
 
 export function scanGraphPath(
