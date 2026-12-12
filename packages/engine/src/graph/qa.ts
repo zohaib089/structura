@@ -72,7 +72,8 @@ const LANGUAGE_LABELS: Record<string, string> = {
   vue: 'Vue',
   rust: 'Rust',
   csharp: 'C#',
-  kotlin: 'Kotlin'
+  kotlin: 'Kotlin',
+  swift: 'Swift'
 }
 
 export type GraphQaCitationKind = 'file' | 'folder' | 'symbol'
