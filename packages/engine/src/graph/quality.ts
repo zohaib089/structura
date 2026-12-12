@@ -574,6 +574,13 @@ function collectCycles(graph: Graph, idToPath: Map<string, string>, folder: stri
   return cycles
 }
 
+/** File-level import/reexport cycles (strongly connected components), canonical and sorted. Shared with the graph diff. */
+export function collectFileCycles(graph: Graph): QualityCycle[] {
+  const idToPath = new Map<string, string>()
+  for (const node of graph.nodes) if (node.kind === 'file') idToPath.set(node.id, node.path)
+  return collectCycles(graph, idToPath, null)
+}
+
 export function collectQualityInputs(graph: Graph, folder: string | null = null): QualityInputs {
   const files: FileNode[] = []
   const idToPath = new Map<string, string>()

@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "base": {
+    "schemaVersion": "<schema>",
+    "files": 7,
+    "dependencies": 6,
+    "architecture": true
+  },
+  "head": {
+    "schemaVersion": "<schema>",
+    "files": 8,
+    "dependencies": 8,
+    "architecture": true
+  },
+  "moduleSource": "declared",
+  "edges": {
+    "added": [
+      {
+        "from": "src/core/helper.ts",
+        "to": "src/core/service.ts",
+        "type": "imports",
+        "target": "file"
+      },
+      {
+        "from": "src/core/service.ts",
+        "to": "src/core/helper.ts",
+        "type": "imports",
+        "target": "file"
+      },
+      {
+        "from": "src/core/service.ts",
+        "to": "src/util/log.ts",
+        "type": "imports",
+        "target": "file"
+      },
+      {
+        "from": "src/ui/page.ts",
+        "to": "src/data/store.ts",
+        "type": "imports",
+        "target": "file"
+      }
+    ],
+    "removed": [
+      {
+        "from": "src/core/b.ts",
+        "to": "src/core/a.ts",
+        "type": "imports",
+        "target": "file"
+      },
+      {
+        "from": "src/ui/legacy.ts",
+        "to": "src/data/store.ts",
+        "type": "imports",
+        "target": "file"
+      }
+    ]
+  },
+  "cycles": {
+    "introduced": [
+      [
+        "src/core/helper.ts",
+        "src/core/service.ts"
+      ]
+    ],
+    "resolved": [
+      [
+        "src/core/a.ts",
+        "src/core/b.ts"
+      ]
+    ]
+  },
+  "violations": {
+    "introduced": [
+      {
+        "from": "core",
+        "to": "unassigned",
+        "edgeKind": "imports",
+        "file": "src/core/service.ts",
+        "rule": "allow-list",
+        "line": 4
+      },
+      {
+        "from": "ui",
+        "to": "data",
+        "edgeKind": "imports",
+        "file": "src/ui/page.ts",
+        "rule": "allow-list",
+        "line": 2
+      }
+    ],
+    "fixed": [
+      {
+        "from": "ui",
+        "to": "data",
+        "edgeKind": "imports",
+        "file": "src/ui/legacy.ts",
+        "rule": "allow-list",
+        "line": 1
+      }
+    ]
+  },
+  "modules": [
+    {
+      "module": "(unassigned)",
+      "fanIn": {
+        "base": 0,
+        "head": 1,
+        "delta": 1
+      },
+      "fanOut": {
+        "base": 0,
+        "head": 0,
+        "delta": 0
+      },
+      "instability": {
+        "base": 0,
+        "head": 0,
+        "delta": 0
+      }
+    },
+    {
+      "module": "core",
+      "fanIn": {
+        "base": 1,
+        "head": 1,
+        "delta": 0
+      },
+      "fanOut": {
+        "base": 1,
+        "head": 2,
+        "delta": 1
+      },
+      "instability": {
+        "base": 0.5,
+        "head": 0.6667,
+        "delta": 0.1667
+      }
+    }
+  ],
+  "summary": {
+    "edgesAdded": 4,
+    "edgesRemoved": 2,
+    "cyclesIntroduced": 1,
+    "cyclesResolved": 1,
+    "violationsIntroduced": 2,
+    "violationsFixed": 1,
+    "modulesChanged": 2
+  }
+}

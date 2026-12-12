@@ -21,6 +21,7 @@ import {
 import { runBench } from './bench/command.js'
 import { exportCommandExitCode, runExport } from './export-commands.js'
 import { graphCommandExitCode, runExplain, runQuery } from './graph-commands.js'
+import { runDiff } from './diff-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { resolveScanTarget } from './scan-target.js'
@@ -68,6 +69,7 @@ function helpText(): string {
     `       ${CLI_BIN} explain <graph.json> <id|path> [--json]`,
     `       ${CLI_BIN} export --format <mermaid|structurizr|likec4|obsidian|svg> [--graph <path>] [--out <path>]`,
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
+    `       ${CLI_BIN} diff --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--json] [--max-edges <n>] [--fail-on-new-cycles] [--fail-on-new-violations]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
     '',
@@ -99,6 +101,7 @@ function helpText(): string {
     'Explain prints one node: kind, label, span, provenance, edges by type, and file coverage.',
     'Export converts graph.json into mermaid, Structurizr DSL, LikeC4, Obsidian notes, or SVG.',
     'Impact walks import/reexport paths upstream and downstream of a file or symbol (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
+    'Diff compares two graphs (a graph.json, a directory, or a git ref) and reports dependency, cycle, rule-violation and coupling changes. --head defaults to the current directory; exit ' + String(EXIT.strict) + ' with a --fail-on-new-* flag when it trips.',
     `Default export graph path: <cwd>/${OUT_DIR}/${GRAPH_FILE}. Obsidian requires --out directory.`,
     'MCP runs a read-only Model Context Protocol server over graph.json on stdio (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
     `Exit codes: 0 ok, 1 runtime, 2 usage or unsupported graph, 3 accounting failure, 4 --strict, 130 interrupted.`,
@@ -133,10 +136,11 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'explain') return await runExplain(rest, io)
     if (command === 'export') return await runExport(rest, io)
     if (command === 'impact') return await runImpact(rest, io)
+    if (command === 'diff') return await runDiff(rest, io)
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, bench, mcp`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, diff, bench, mcp`)
     }
     let parsed
     try {
