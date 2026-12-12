@@ -196,6 +196,8 @@ In the hosted app (Compose or `npm --prefix apps/web run dev` with API running),
 
 When a scan succeeds, the hub loads graph insights and a **Project report** view: folder tree, severity badges, category tabs aligned with `report.json` v1, filters, optional architecture graph preview, analyser run status, and client-side export of the filtered view as JSON or Markdown. The CLI `--report` flag produces the same `report.json` shape locally without the dashboard.
 
+**Git-history insight (report.json 1.1.0).** When the scanned directory is a full git clone, `report.json` gains an optional `gitInsight` section computed offline from `git log` (no network): busiest files and folders by commits and lines changed over a window (default 365 days, capped at 5000 commits), the top three owners per file and folder with their share, and the bus factor (fewest authors covering more than 50% of commits) per folder and overall. Authors are merged by email with `.mailmap` applied. Only display names and a 12-character hash of the email are stored; raw author emails are never written to `report.json`. For non-git directories and shallow clones the section is present with `available: false` and a `reason`. Reports from 1.0.0 stay valid.
+
 ### Hosted scan API (file summaries)
 
 `graph.json` (graph.v1) stays source-text-free and is unchanged by this feature. Leading file comments are computed during the hosted scan (`scanRepository` in the API worker), stored in Postgres migration `009_workspace_scan_file_meta`, and served separately:
