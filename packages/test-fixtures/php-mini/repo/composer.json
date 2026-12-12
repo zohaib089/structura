@@ -1,0 +1,6 @@
+{
+  "name": "mini/app",
+  "require": { "monolog/monolog": "^3.0" },
+  "autoload": { "psr-4": { "Mini\\": "src/" }, "files": ["src/helpers.php"] },
+  "autoload-dev": { "psr-4": { "Mini\\Tests\\": "tests/" } }
+}

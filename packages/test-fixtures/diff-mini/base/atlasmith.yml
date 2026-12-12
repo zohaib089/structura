@@ -1,0 +1,15 @@
+architecture:
+  defaultPolicy: allow-undeclared
+  modules:
+    - name: ui
+      paths: ["src/ui/**"]
+      allow: [ui, core]
+      policy: deny-undeclared
+    - name: core
+      paths: ["src/core/**"]
+      allow: [core, data]
+      policy: deny-undeclared
+    - name: data
+      paths: ["src/data/**"]
+      allow: [data]
+      policy: deny-undeclared

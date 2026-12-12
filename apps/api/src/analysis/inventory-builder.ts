@@ -39,6 +39,7 @@ const languageByExtension: Readonly<Record<string, string>> = {
   '.rs': 'rust',
   '.dart': 'dart',
   '.kt': 'kotlin',
+  '.swift': 'swift',
   '.kts': 'kotlin',
   '.ts': 'typescript',
   '.tsx': 'typescript'

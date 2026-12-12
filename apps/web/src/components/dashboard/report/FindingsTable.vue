@@ -3,6 +3,7 @@
  * FindingsTable - flat, full-width findings list. Severity is always icon + word + colour.
  * Owns pagination; the parent owns filtering and decides which empty state applies.
  */
+import { localizeFindingMessage, localizeToolName } from '../../../services/engine-text'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { CircleCheck, SearchX } from '@lucide/vue'
@@ -80,7 +81,7 @@ watch(
               />
             </td>
             <td>
-              <p class="finding__message">{{ finding.message }}</p>
+              <p class="finding__message">{{ localizeFindingMessage(finding, messages) }}</p>
               <p v-if="finding.rule" class="finding__rule" :title="messages.ruleLabel">
                 <code>{{ finding.rule }}</code>
               </p>
@@ -89,7 +90,7 @@ watch(
               <code>{{ finding.file }}<template v-if="finding.line">:{{ finding.line }}</template></code>
             </td>
             <td class="tool" :title="messages.provenanceTooltip(finding.provenance)">
-              {{ finding.tool ?? '—' }}
+              {{ localizeToolName(finding.tool, messages) ?? '—' }}
             </td>
             <td v-if="graphHref" class="actions">
               <RouterLink :to="graphHref(finding.file)" class="link" :title="messages.openGraphTooltip">

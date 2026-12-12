@@ -151,7 +151,7 @@ export const STATE_KINDS = ['binding', 'ref', 'reactive', 'computed', 'prop', 's
 export type StateKind = typeof STATE_KINDS[number]
 
 /** Languages the engine can analyse. Anything else is `null`. */
-export const LANGUAGES = ['csharp', 'dart', 'go', 'java', 'javascript', 'kotlin', 'python', 'rust', 'typescript', 'vue'] as const
+export const LANGUAGES = ['c', 'cpp', 'csharp', 'dart', 'go', 'java', 'javascript', 'kotlin', 'php', 'python', 'rust', 'swift', 'typescript', 'vue'] as const
 
 /** Namespaced extension keys, e.g. `acme:owner`. */
 export const EXTENSION_KEY_PATTERN = '^[a-z][a-z0-9-]*:[A-Za-z0-9._-]+$'

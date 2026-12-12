@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { CLI_BIN, GRAPH_FILE, OUT_DIR, GraphReadError, GraphVersionUnsupported, readGraph } from '@atlasmith/engine'
 import { runMcpStdioServer } from './mcp/server.js'
@@ -8,6 +8,12 @@ import { graphCommandExitCode } from './graph-commands.js'
 
 export function defaultGraphPath(cwd: string): string {
   return join(cwd, OUT_DIR, GRAPH_FILE)
+}
+
+/** A graph in the default output folder (OUT_DIR under the repository root) implies its repository root. */
+export function defaultRoot(graphFile: string): string | undefined {
+  const dir = dirname(graphFile)
+  return basename(dir) === OUT_DIR ? dirname(dir) : undefined
 }
 
 function loadGraph(cwd: string, graphPath: string) {
@@ -34,7 +40,8 @@ export async function runMcp(argv: readonly string[], io: RunIo): Promise<number
       allowPositionals: false,
       strict: true,
       options: {
-        graph: { type: 'string' }
+        graph: { type: 'string' },
+        root: { type: 'string' }
       }
     })
   } catch (error) {
@@ -47,11 +54,14 @@ export async function runMcp(argv: readonly string[], io: RunIo): Promise<number
     throw error
   }
   if (parsed.positionals.length > 0) {
-    throw new UsageError(`usage: ${CLI_BIN} mcp [--graph <path>]`)
+    throw new UsageError(`usage: ${CLI_BIN} mcp [--graph <path>] [--root <dir>]`)
   }
   const graphPath = parsed.values.graph ?? defaultGraphPath(io.cwd)
   const graph = loadGraph(io.cwd, graphPath)
-  await runMcpStdioServer(graph)
+  const root = parsed.values.root !== undefined
+    ? resolve(io.cwd, parsed.values.root)
+    : defaultRoot(resolve(io.cwd, graphPath))
+  await runMcpStdioServer(graph, root ? { root } : {})
   return EXIT.ok
 }
 
