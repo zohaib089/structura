@@ -386,7 +386,7 @@ onBeforeUnmount(() => controller?.abort())
                 <span class="item__main">
                   <span class="item__path">
                     <template v-for="(file, index) in row.files" :key="file">
-                      <span v-if="index" class="compare__arrow" aria-hidden="true"> → </span><bdi>{{ file }}</bdi>
+                      <span v-if="index" class="compare__arrow compare__arrow--sep" aria-hidden="true">→</span><bdi>{{ file }}</bdi>
                     </template>
                   </span>
                   <span class="item__sub">{{ fillCompareText(messages.compareLoopFiles, { n: row.files.length }) }}</span>
@@ -445,7 +445,7 @@ onBeforeUnmount(() => controller?.abort())
                 <span class="status status--new">{{ messages.compareStatusNew }}</span>
                 <span class="item__main">
                   <span class="item__path">
-                    <bdi>{{ row.from }}</bdi><span class="compare__arrow" aria-hidden="true"> → </span><bdi>{{ row.to }}</bdi>
+                    <bdi>{{ row.from }}</bdi><span class="compare__arrow compare__arrow--sep" aria-hidden="true">→</span><bdi>{{ row.to }}</bdi>
                   </span>
                   <span class="item__sub">
                     {{ row.type === 'reexports' ? messages.compareLinkReexports : messages.compareLinkImports }}
@@ -511,7 +511,7 @@ onBeforeUnmount(() => controller?.abort())
                 <span class="status status--removed">{{ messages.compareStatusRemoved }}</span>
                 <span class="item__main">
                   <span class="item__path">
-                    <bdi>{{ row.from }}</bdi><span class="compare__arrow" aria-hidden="true"> → </span><bdi>{{ row.to }}</bdi>
+                    <bdi>{{ row.from }}</bdi><span class="compare__arrow compare__arrow--sep" aria-hidden="true">→</span><bdi>{{ row.to }}</bdi>
                   </span>
                   <span class="item__sub">
                     {{ row.type === 'reexports' ? messages.compareLinkReexports : messages.compareLinkImports }}
@@ -537,7 +537,7 @@ onBeforeUnmount(() => controller?.abort())
                 <span class="item__main">
                   <span class="item__path">
                     <template v-for="(file, index) in row.files" :key="file">
-                      <span v-if="index" class="compare__arrow" aria-hidden="true"> → </span><bdi>{{ file }}</bdi>
+                      <span v-if="index" class="compare__arrow compare__arrow--sep" aria-hidden="true">→</span><bdi>{{ file }}</bdi>
                     </template>
                   </span>
                   <span class="item__sub">{{ fillCompareText(messages.compareLoopFiles, { n: row.files.length }) }}</span>
@@ -607,6 +607,12 @@ onBeforeUnmount(() => controller?.abort())
 .compare__filter-clear:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* Separator arrows keep a gap on both sides; in RTL they become inline-block and
+   would otherwise lose the spaces around them, so the gap comes from margins. */
+.compare__arrow--sep {
+  margin-inline: 0.35em;
 }
 
 /* Arrows point the way the text reads. */
