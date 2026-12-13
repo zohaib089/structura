@@ -522,6 +522,19 @@ function onSpace(event: KeyboardEvent) {
 .overview-node[data-label-flip='end']:has(.kind-mark--disc) > .aside {
   transform: translateY(calc(-50% + var(--label-nudge-y, 0px)));
 }
+/* Centre file stack: below (default), or flipped above / shifted by the declutter pass when neighbours are in the way. */
+.overview-node.is-nucleus[data-label-flip='below']:has(.kind-mark--disc) > .aside--nucleus {
+  inset-block-start: calc(100% + var(--nucleus-clear) + var(--space-1));
+  inset-block-end: auto;
+  transform: translate(calc(-50% + var(--label-nudge-x, 0px)), 0);
+  max-inline-size: calc(11rem * var(--graph-mark-scale, 1));
+}
+.overview-node.is-nucleus[data-label-flip='above']:has(.kind-mark--disc) > .aside--nucleus {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + var(--nucleus-clear) + var(--space-1));
+  transform: translate(calc(-50% + var(--label-nudge-x, 0px)), 0);
+  max-inline-size: calc(11rem * var(--graph-mark-scale, 1));
+}
 /* Extra clearance under the ENTRY POINT stack on phone so ring discs stay clear. */
 @media (max-width: 480px) {
   /* Phones keep the entry stack where it was: ring-1 discs sit right below it. */
