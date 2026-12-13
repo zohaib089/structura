@@ -65,7 +65,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'Analisar de novo',
     compareNoChangesTitle: 'Nenhuma mudança encontrada',
     compareNoChangesBody: 'Os arquivos dependem uns dos outros exatamente do mesmo jeito nas duas análises. Escolha uma análise mais antiga para olhar mais atrás.',
-    compareHeadNotReady: 'Esta análise ainda não terminou e não pode ser comparada. Volte quando ela acabar.'
+    compareHeadNotReady: 'Esta análise ainda não terminou e não pode ser comparada. Volte quando ela acabar.',
+    compareFilterLabel: 'Filtrar ligações pelo caminho do arquivo',
+    compareFilterPlaceholder: 'Digite parte do caminho de um arquivo',
+    compareFilterHint: 'Mostra só as ligações novas e removidas em que o caminho do arquivo, de qualquer lado da ligação, contém o que você digita.',
+    compareFilterCount: '{shown} de {total} correspondem',
+    compareFilterClear: 'Limpar filtro',
+    compareFilterListNone: 'Nenhuma ligação desta lista corresponde a este filtro.',
+    compareFilterNone: 'Nenhuma ligação corresponde a “{query}”. Tente uma parte menor do caminho do arquivo.'
   },
   it: {
     compareTitle: 'Confronta analisi',
@@ -128,7 +135,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'Analizza di nuovo',
     compareNoChangesTitle: 'Nessun cambiamento trovato',
     compareNoChangesBody: 'I file dipendono l’uno dall’altro esattamente allo stesso modo in entrambe le analisi. Scegli un’analisi più vecchia per guardare più indietro.',
-    compareHeadNotReady: 'Questa analisi non è ancora finita, quindi non si può confrontare. Torna quando avrà finito.'
+    compareHeadNotReady: 'Questa analisi non è ancora finita, quindi non si può confrontare. Torna quando avrà finito.',
+    compareFilterLabel: 'Filtra i collegamenti per percorso del file',
+    compareFilterPlaceholder: 'Scrivi una parte del percorso di un file',
+    compareFilterHint: 'Mostra solo i collegamenti nuovi e rimossi in cui il percorso del file, da uno dei due lati del collegamento, contiene ciò che scrivi.',
+    compareFilterCount: '{shown} di {total} corrispondono',
+    compareFilterClear: 'Cancella filtro',
+    compareFilterListNone: 'Nessun collegamento di questo elenco corrisponde a questo filtro.',
+    compareFilterNone: 'Nessun collegamento corrisponde a “{query}”. Prova con una parte più breve del percorso del file.'
   },
   fr: {
     compareTitle: 'Comparer les analyses',
@@ -191,7 +205,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'Analyser de nouveau',
     compareNoChangesTitle: 'Aucun changement trouvé',
     compareNoChangesBody: 'Les fichiers dépendent les uns des autres exactement de la même façon dans les deux analyses. Choisissez une analyse plus ancienne pour remonter plus loin.',
-    compareHeadNotReady: 'Cette analyse n’est pas terminée, elle ne peut donc pas être comparée. Revenez quand elle sera finie.'
+    compareHeadNotReady: 'Cette analyse n’est pas terminée, elle ne peut donc pas être comparée. Revenez quand elle sera finie.',
+    compareFilterLabel: 'Filtrer les liens par chemin de fichier',
+    compareFilterPlaceholder: 'Tapez une partie d’un chemin de fichier',
+    compareFilterHint: 'Affiche seulement les liens nouveaux et supprimés dont le chemin de fichier, d’un côté ou de l’autre du lien, contient ce que vous tapez.',
+    compareFilterCount: '{shown} sur {total} correspondent',
+    compareFilterClear: 'Effacer le filtre',
+    compareFilterListNone: 'Aucun lien de cette liste ne correspond à ce filtre.',
+    compareFilterNone: 'Aucun lien ne correspond à « {query} ». Essayez une partie plus courte du chemin de fichier.'
   },
   nl: {
     compareTitle: 'Scans vergelijken',
@@ -254,7 +275,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'Opnieuw scannen',
     compareNoChangesTitle: 'Geen wijzigingen gevonden',
     compareNoChangesBody: 'De bestanden hangen in beide scans precies hetzelfde van elkaar af. Kies een oudere scan om verder terug te kijken.',
-    compareHeadNotReady: 'Deze scan is nog niet klaar en kan dus nog niet worden vergeleken. Kom terug als hij klaar is.'
+    compareHeadNotReady: 'Deze scan is nog niet klaar en kan dus nog niet worden vergeleken. Kom terug als hij klaar is.',
+    compareFilterLabel: 'Links filteren op bestandspad',
+    compareFilterPlaceholder: 'Typ een deel van een bestandspad',
+    compareFilterHint: 'Toont alleen nieuwe en verwijderde links waarbij het bestandspad, aan een van beide kanten van de link, bevat wat je typt.',
+    compareFilterCount: '{shown} van {total} komen overeen',
+    compareFilterClear: 'Filter wissen',
+    compareFilterListNone: 'Geen links in deze lijst komen overeen met dit filter.',
+    compareFilterNone: 'Geen links komen overeen met ‘{query}’. Probeer een korter deel van het bestandspad.'
   },
   es: {
     compareTitle: 'Comparar análisis',
@@ -317,7 +345,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'Analizar de nuevo',
     compareNoChangesTitle: 'No se encontraron cambios',
     compareNoChangesBody: 'Los archivos dependen unos de otros exactamente igual en ambos análisis. Elige un análisis más antiguo para mirar más atrás.',
-    compareHeadNotReady: 'Este análisis aún no ha terminado, así que no se puede comparar. Vuelve cuando acabe.'
+    compareHeadNotReady: 'Este análisis aún no ha terminado, así que no se puede comparar. Vuelve cuando acabe.',
+    compareFilterLabel: 'Filtrar enlaces por ruta de archivo',
+    compareFilterPlaceholder: 'Escribe parte de la ruta de un archivo',
+    compareFilterHint: 'Muestra solo los enlaces nuevos y eliminados en los que la ruta del archivo, en cualquiera de los dos lados del enlace, contiene lo que escribes.',
+    compareFilterCount: '{shown} de {total} coinciden',
+    compareFilterClear: 'Borrar filtro',
+    compareFilterListNone: 'Ningún enlace de esta lista coincide con este filtro.',
+    compareFilterNone: 'Ningún enlace coincide con «{query}». Prueba con una parte más corta de la ruta del archivo.'
   },
   ja: {
     compareTitle: 'スキャンを比較',
@@ -380,7 +415,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'もう一度スキャン',
     compareNoChangesTitle: '変化は見つかりませんでした',
     compareNoChangesBody: '2つのスキャンで、ファイル同士の依存関係はまったく同じです。もっと前のスキャンを選ぶと、さらにさかのぼって比べられます。',
-    compareHeadNotReady: 'このスキャンはまだ終わっていないため、比較できません。完了してからお越しください。'
+    compareHeadNotReady: 'このスキャンはまだ終わっていないため、比較できません。完了してからお越しください。',
+    compareFilterLabel: 'ファイルパスでリンクを絞り込む',
+    compareFilterPlaceholder: 'ファイルパスの一部を入力',
+    compareFilterHint: 'リンクのどちらかの側のファイルパスに、入力した文字を含む新しいリンクと削除されたリンクだけを表示します。',
+    compareFilterCount: '{total} 件中 {shown} 件が一致',
+    compareFilterClear: '絞り込みを消す',
+    compareFilterListNone: 'この一覧には、この絞り込みに一致するリンクがありません。',
+    compareFilterNone: '「{query}」に一致するリンクはありません。ファイルパスのもっと短い部分を試してください。'
   },
   'zh-Hans': {
     compareTitle: '比较扫描',
@@ -443,7 +485,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: '重新扫描',
     compareNoChangesTitle: '没有发现变化',
     compareNoChangesBody: '两次扫描中，文件相互依赖的方式完全相同。请选择更早的扫描，往前追溯。',
-    compareHeadNotReady: '这次扫描尚未完成，暂时无法比较。请在完成后再来。'
+    compareHeadNotReady: '这次扫描尚未完成，暂时无法比较。请在完成后再来。',
+    compareFilterLabel: '按文件路径筛选链接',
+    compareFilterPlaceholder: '输入文件路径的一部分',
+    compareFilterHint: '只显示链接任意一侧的文件路径包含你输入内容的新增链接和已移除链接。',
+    compareFilterCount: '{total} 条中有 {shown} 条匹配',
+    compareFilterClear: '清除筛选',
+    compareFilterListNone: '此列表中没有链接符合此筛选。',
+    compareFilterNone: '没有链接匹配“{query}”。请尝试输入文件路径中更短的一部分。'
   },
   hi: {
     compareTitle: 'स्कैन की तुलना करें',
@@ -506,7 +555,14 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'दोबारा स्कैन करें',
     compareNoChangesTitle: 'कोई बदलाव नहीं मिला',
     compareNoChangesBody: 'दोनों स्कैन में फ़ाइलें ठीक एक ही तरह से एक-दूसरे पर निर्भर हैं। और पीछे देखने के लिए कोई पुराना स्कैन चुनें।',
-    compareHeadNotReady: 'यह स्कैन अभी पूरा नहीं हुआ, इसलिए इसकी तुलना नहीं हो सकती। पूरा होने पर लौटें।'
+    compareHeadNotReady: 'यह स्कैन अभी पूरा नहीं हुआ, इसलिए इसकी तुलना नहीं हो सकती। पूरा होने पर लौटें।',
+    compareFilterLabel: 'फ़ाइल पथ से लिंक छाँटें',
+    compareFilterPlaceholder: 'फ़ाइल पथ का कुछ हिस्सा लिखें',
+    compareFilterHint: 'सिर्फ़ वे नए और हटाए गए लिंक दिखाता है जिनके किसी भी तरफ़ का फ़ाइल पथ आपके लिखे हिस्से से मेल खाता है।',
+    compareFilterCount: '{total} में से {shown} मेल खाते हैं',
+    compareFilterClear: 'फ़िल्टर हटाएँ',
+    compareFilterListNone: 'इस सूची में कोई लिंक इस फ़िल्टर से मेल नहीं खाता।',
+    compareFilterNone: '“{query}” से कोई लिंक मेल नहीं खाता। फ़ाइल पथ का छोटा हिस्सा आज़माएँ।'
   },
   ur: {
     compareTitle: 'اسکین کا موازنہ کریں',
@@ -569,6 +625,13 @@ export const compareScansLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messa
     compareNoBaseAction: 'دوبارہ اسکین کریں',
     compareNoChangesTitle: 'کوئی تبدیلی نہیں ملی',
     compareNoChangesBody: 'دونوں اسکین میں فائلیں بالکل ایک ہی طرح ایک دوسرے پر منحصر ہیں۔ مزید پیچھے دیکھنے کے لیے کوئی پرانا اسکین چنیں۔',
-    compareHeadNotReady: 'یہ اسکین ابھی مکمل نہیں ہوا، اس لیے اس کا موازنہ نہیں ہو سکتا۔ مکمل ہونے پر واپس آئیں۔'
+    compareHeadNotReady: 'یہ اسکین ابھی مکمل نہیں ہوا، اس لیے اس کا موازنہ نہیں ہو سکتا۔ مکمل ہونے پر واپس آئیں۔',
+    compareFilterLabel: 'فائل کے راستے سے لنکس چھانٹیں',
+    compareFilterPlaceholder: 'فائل کے راستے کا کچھ حصہ لکھیں',
+    compareFilterHint: 'صرف وہ نئے اور ہٹائے گئے لنکس دکھاتا ہے جن کے کسی بھی طرف کا فائل راستہ آپ کے لکھے حصے پر مشتمل ہو۔',
+    compareFilterCount: '{total} میں سے {shown} ملتے ہیں',
+    compareFilterClear: 'فلٹر صاف کریں',
+    compareFilterListNone: 'اس فہرست میں کوئی لنک اس فلٹر سے نہیں ملتا۔',
+    compareFilterNone: '”{query}“ سے کوئی لنک نہیں ملتا۔ فائل کے راستے کا چھوٹا حصہ آزمائیں۔'
   }
 }

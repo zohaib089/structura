@@ -63,7 +63,14 @@ export const compareScansEn = {
   compareNoBaseAction: 'Scan again',
   compareNoChangesTitle: 'No changes found',
   compareNoChangesBody: 'The files depend on each other in exactly the same way in both scans. Choose an older scan to look further back.',
-  compareHeadNotReady: 'This scan has not finished, so it cannot be compared yet. Come back when it is done.'
+  compareHeadNotReady: 'This scan has not finished, so it cannot be compared yet. Come back when it is done.',
+  compareFilterLabel: 'Filter links by file path',
+  compareFilterPlaceholder: 'Type part of a file path',
+  compareFilterHint: 'Shows only new and removed links where the file path, on either side of the link, contains what you type.',
+  compareFilterCount: '{shown} of {total} match',
+  compareFilterClear: 'Clear filter',
+  compareFilterListNone: 'No links in this list match this filter.',
+  compareFilterNone: 'No links match “{query}”. Try a shorter part of the file path.'
 }
 
 export type CompareScansMessages = { [K in keyof typeof compareScansEn]: string }

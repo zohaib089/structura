@@ -175,4 +175,62 @@ describe('ScanComparePanel', () => {
     expect(wrapper.get('[data-testid="compare-sentence"]').text()).toContain('3')
     expect(wrapper.text()).not.toContain('What changed')
   })
+
+  describe('link filter', () => {
+    it('shows every link and the full count when the filter is empty', async () => {
+      const { wrapper } = await mountPanel()
+      const box = wrapper.get('[data-testid="compare-filter"]')
+      expect(box.get('label').attributes('for')).toBe('compare-link-filter')
+      expect(box.get('label').text()).toBe('Filter links by file path')
+      const count = wrapper.get('[data-testid="compare-filter-count"]')
+      expect(count.attributes('aria-live')).toBe('polite')
+      expect(count.text()).toBe('4 of 4 match')
+      expect(wrapper.get('[data-testid="compare-added"]').findAll('li')).toHaveLength(3)
+    })
+
+    it('filters new and removed links by file path and counts the matches', async () => {
+      const { wrapper, router } = await mountPanel()
+      await wrapper.get('[data-testid="compare-filter-input"]').setValue('SRC/CORE')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toBe('3 of 4 match')
+      expect(wrapper.get('[data-testid="compare-added-count"]').text()).toBe('2 of 3 match')
+      expect(wrapper.get('[data-testid="compare-removed-count"]').text()).toBe('1 of 1 match')
+      expect(wrapper.get('[data-testid="compare-added"]').findAll('li')).toHaveLength(2)
+      expect(wrapper.get('[data-testid="compare-added"]').text()).toContain('src/core/helper.ts')
+      expect(router.currentRoute.value.query.q).toBe('SRC/CORE')
+    })
+
+    it('says when one list has no match, and when nothing matches at all', async () => {
+      const { wrapper } = await mountPanel()
+      await wrapper.get('[data-testid="compare-filter-input"]').setValue('helper')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toBe('1 of 4 match')
+      expect(wrapper.get('[data-testid="compare-removed-none"]').text()).toContain('No links in this list match')
+
+      await wrapper.get('[data-testid="compare-filter-input"]').setValue('zzz')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toBe('0 of 4 match')
+      const none = wrapper.get('[data-testid="compare-filter-none"]')
+      expect(none.text()).toContain('No links match')
+      expect(none.get('bdi').text()).toBe('zzz')
+      expect(wrapper.find('[data-testid="compare-removed-none"]').exists()).toBe(false)
+    })
+
+    it('starts from ?q= in the address and clears back to all links', async () => {
+      const { wrapper, router } = await mountPanel('en', '?q=helper')
+      expect(wrapper.get('[data-testid="compare-filter-input"]').element).toHaveProperty('value', 'helper')
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toBe('1 of 4 match')
+      await wrapper.get('[data-testid="compare-filter-clear"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toBe('4 of 4 match')
+      expect(router.currentRoute.value.query.q).toBeUndefined()
+      expect(wrapper.find('[data-testid="compare-filter-clear"]').exists()).toBe(false)
+    })
+
+    it('labels the filter in Urdu', async () => {
+      const { wrapper } = await mountPanel('ur')
+      expect(wrapper.get('[data-testid="compare-filter"] label').text()).not.toBe('Filter links by file path')
+      expect(wrapper.get('[data-testid="compare-filter-count"]').text()).toContain('4')
+    })
+  })
 })

@@ -193,3 +193,27 @@ export function buildCompareView(diff: ScanDiff): CompareView {
     fixedRuleBreaks: limitCompareList(compareRuleRows(diff.violations.fixed), summary.violationsFixed)
   }
 }
+
+/** True when the query is empty, or the source or target path of the link contains it (ignoring case and outer spaces). */
+export function compareLinkMatches(row: Pick<CompareEdgeRow, 'from' | 'to'>, query: string): boolean {
+  const needle = query.trim().toLocaleLowerCase()
+  if (!needle) return true
+  return row.from.toLocaleLowerCase().includes(needle) || row.to.toLocaleLowerCase().includes(needle)
+}
+
+export interface CompareLinkFilter<T> {
+  rows: T[]
+  /** Rows that match the query. */
+  matched: number
+  /** Rows in the list before filtering. */
+  total: number
+}
+
+/** Filter one link list by file path. */
+export function filterCompareLinks<T extends Pick<CompareEdgeRow, 'from' | 'to'>>(
+  list: CompareListView<T>,
+  query: string
+): CompareLinkFilter<T> {
+  const rows = list.rows.filter(row => compareLinkMatches(row, query))
+  return { rows, matched: rows.length, total: list.rows.length }
+}
