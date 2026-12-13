@@ -1,3 +1,4 @@
+import { nodeSourceFs, readHandleText, type SourceFs } from '../fs/source-fs.js'
 import { constants as fsConstants } from 'node:fs'
 import { open, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -162,14 +163,14 @@ export class IncrementalScanCache {
 
   constructor(private readonly header: ScanCacheHeader) {}
 
-  static async load(path: string, expected: ScanCacheHeader): Promise<IncrementalScanCache | undefined> {
+  static async load(path: string, expected: ScanCacheHeader, fs: SourceFs = nodeSourceFs): Promise<IncrementalScanCache | undefined> {
     let text: string
     try {
-      const handle = await open(path, fsConstants.O_RDONLY | O_NOFOLLOW)
+      const handle = await fs.openRead(path)
       try {
         const stats = await handle.stat()
         if (!stats.isFile()) return undefined
-        text = await handle.readFile({ encoding: 'utf8' })
+        text = await readHandleText(handle)
       } finally {
         await handle.close()
       }

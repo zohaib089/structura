@@ -1,11 +1,8 @@
 import { createHash } from 'node:crypto'
-import { constants as fsConstants } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import { nodeSourceFs, O_NOFOLLOW, type SourceFileHandle, type SourceFs } from '../fs/source-fs.js'
 import type { FailReason, SkipReason } from '../graph/types.js'
 
-/** `O_NOFOLLOW` does not exist on Windows (value 0 there): TOCTOU protection is best effort on that platform. */
-export const O_NOFOLLOW = fsConstants.O_NOFOLLOW ?? 0
-const O_NONBLOCK = fsConstants.O_NONBLOCK ?? 0
+export { O_NOFOLLOW }
 
 export interface FileIdentity {
   dev: number
@@ -25,10 +22,10 @@ const failure = (reason: FailReason): SafeReadResult => ({ ok: false, status: 'f
  *  2. `fstat(fd)`: must be a regular file whose (dev, ino) equal the walker's lstat (else `changed-during-scan`).
  *  3. Reads from the descriptor only, never more than `maxBytes` (a file can grow after the stat).
  */
-export async function readRegularFileSafely(absPath: string, expected: FileIdentity | undefined, maxBytes: number): Promise<SafeReadResult> {
-  let handle: FileHandle | undefined
+export async function readRegularFileSafely(absPath: string, expected: FileIdentity | undefined, maxBytes: number, fs: SourceFs = nodeSourceFs): Promise<SafeReadResult> {
+  let handle: SourceFileHandle | undefined
   try {
-    handle = await open(absPath, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    handle = await fs.openRead(absPath)
     const stats = await handle.stat()
     if (!stats.isFile()) return { ok: false, status: 'skipped', reason: 'not-regular-file' }
     if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino)) return failure('changed-during-scan')
@@ -62,11 +59,12 @@ export async function readRegularFileSafely(absPath: string, expected: FileIdent
  */
 export async function hashRegularFileSafely(
   absPath: string,
-  expected: FileIdentity | undefined
+  expected: FileIdentity | undefined,
+  fs: SourceFs = nodeSourceFs
 ): Promise<{ ok: true; sha256: string; size: number } | { ok: false; reason: string }> {
-  let handle: FileHandle | undefined
+  let handle: SourceFileHandle | undefined
   try {
-    handle = await open(absPath, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    handle = await fs.openRead(absPath)
     const stats = await handle.stat()
     if (!stats.isFile()) return { ok: false, reason: 'not-regular-file' }
     if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino)) return { ok: false, reason: 'changed-during-scan' }
@@ -91,7 +89,7 @@ export async function hashRegularFileSafely(
 }
 
 /** Reads a small config/ignore file as text, or `undefined` when absent, a symlink, not regular, oversized or unreadable. */
-export async function readConfigText(absPath: string, maxBytes: number): Promise<string | undefined> {
-  const result = await readRegularFileSafely(absPath, undefined, maxBytes)
+export async function readConfigText(absPath: string, maxBytes: number, fs: SourceFs = nodeSourceFs): Promise<string | undefined> {
+  const result = await readRegularFileSafely(absPath, undefined, maxBytes, fs)
   return result.ok ? result.content.toString('utf8') : undefined
 }

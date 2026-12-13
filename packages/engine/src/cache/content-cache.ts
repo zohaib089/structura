@@ -1,3 +1,4 @@
+import { nodeSourceFs, readHandleText, type SourceFs } from '../fs/source-fs.js'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir, open, rename } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
@@ -140,7 +141,8 @@ export class ContentCache {
   hits = 0
   misses = 0
 
-  constructor(readonly directory: string, private readonly enabled: boolean) {}
+  /** `fs` is only used to read entries; entries are written to disk. */
+  constructor(readonly directory: string, private readonly enabled: boolean, private readonly fs: SourceFs = nodeSourceFs) {}
 
   private pathFor(hash: string): string {
     return join(this.directory, hash.slice(0, 2), `${hash}.json`)
@@ -150,14 +152,14 @@ export class ContentCache {
     if (!this.enabled) return undefined
     let text: string
     try {
-      const handle = await open(this.pathFor(key.contentHash), fsConstants.O_RDONLY | O_NOFOLLOW)
+      const handle = await this.fs.openRead(this.pathFor(key.contentHash))
       try {
         const stats = await handle.stat()
         if (!stats.isFile() || stats.size > LIMITS.maxCacheEntryBytes.default) {
           this.misses += 1
           return undefined
         }
-        text = await handle.readFile({ encoding: 'utf8' })
+        text = await readHandleText(handle)
       } finally {
         await handle.close()
       }
