@@ -192,3 +192,22 @@ function buildZip(
 
   return Buffer.concat([...chunks, centralDirectory, end])
 }
+
+test('extracts a zip that has directory entries and empty files (for example git archive --format=zip)', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'zip-dir-entries-'))
+  const destination = join(root, 'out')
+  const archivePath = join(root, 'sample.zip')
+  writeFileSync(archivePath, buildZip([
+    { path: 'src/', content: '' },
+    { path: 'src/app.ts', content: 'export const app = 1\n', deflate: true },
+    { path: 'src/empty.ts', content: '' }
+  ]))
+
+  const result = await extractArchiveToDirectory(archivePath, destination, {
+    limits: { ...DEFAULT_SOURCE_INGEST_LIMITS, maxFileCount: 10 }
+  })
+  assert.equal(result.fileCount, 2)
+  assert.equal(existsSync(join(destination, 'src/app.ts')), true)
+  assert.equal(existsSync(join(destination, 'src/empty.ts')), true)
+  assert.deepEqual(readdirSync(join(destination, 'src')).sort(), ['app.ts', 'empty.ts'])
+})
