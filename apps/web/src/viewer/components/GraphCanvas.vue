@@ -540,6 +540,13 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .canvas :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: 1 !important; }
 .canvas :deep(.vue-flow__node:not([data-id="__radial-guides__"]):not(:focus-within)) { z-index: 2 !important; }
 .canvas :deep(.vue-flow__edges) { z-index: 0; }
+/* Names draw above circles: a node whose name shows (declutter sets data-label-lift) sits over its neighbours' circles. */
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='1']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 3 !important; }
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='2']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 4 !important; }
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='3']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 5 !important; }
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='4']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 6 !important; }
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='5']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 7 !important; }
+.canvas :deep(.vue-flow__node:has(> .overview-node[data-label-lift='6']):not([data-id="__radial-guides__"]):not(:focus-within):not(:hover)) { z-index: 8 !important; }
 .canvas :deep(.vue-flow__handle) { opacity: 0; }
 .file-list { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .file-list.is-phone {

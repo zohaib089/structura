@@ -594,6 +594,10 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
     n.removeAttribute('data-label-compact')
     n.removeAttribute('data-label-tight')
     n.removeAttribute('data-label-mini')
+    if (n.classList.contains('is-nucleus')) {
+      n.removeAttribute('data-label-flip')
+      n.style.removeProperty('--label-nudge-x')
+    }
   }
   const bounds = canvas.getBoundingClientRect()
   const guide = canvas.querySelector('.ring-guides')?.getBoundingClientRect()
@@ -610,10 +614,6 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
   for (const n of nodes) {
     // G6: desktop labels stay 5px clear of every disc (2px read as touching); phones keep 2px.
     fixed.push({ id: n.dataset.nodeId ?? '', box: discOf(n), pad: isPhoneCanvas(canvas.clientWidth) ? 2 : 5 })
-    if (n.classList.contains('is-nucleus')) {
-      const stack = asideOf(n)
-      if (stack) fixed.push({ id: `${n.dataset.nodeId}::nucleus`, box: stack.getBoundingClientRect(), pad: labelPad })
-    }
   }
   const caption = canvas.parentElement?.querySelectorAll<HTMLElement>('.half-caption, [data-half-caption]')
   caption?.forEach((el, i) => fixed.push({ id: `::caption${i}`, box: el.getBoundingClientRect(), pad: labelPad }))
@@ -634,6 +634,30 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
     for (const o of fixed) if (o.id !== own) c += overlapArea(r, o.box, o.pad)
     for (const o of placed) c += overlapArea(r, o.box, o.pad)
     return c
+  }
+
+  // The centre file's name + tag: place them first, in the clearest spot (below, above, or shifted along),
+  // so neighbour labels and circles are not run over by the stack and key names keep room beside it.
+  for (const n of nodes.filter((x) => x.classList.contains('is-nucleus'))) {
+    const stack = asideOf(n)
+    if (!stack) continue
+    const own = n.dataset.nodeId ?? ''
+    const candidates: { place: Place; nudge: number }[] = [{ place: 'below', nudge: 0 }, { place: 'above', nudge: 0 }]
+    for (const d of [16, 32, 48, 64]) for (const place of ['below', 'above'] as Place[]) for (const s of [-1, 1]) candidates.push({ place, nudge: d * s })
+    let bestN = candidates[0]!
+    let bestCost = Infinity
+    for (const c of candidates) {
+      n.setAttribute('data-label-flip', c.place)
+      n.style.setProperty('--label-nudge-x', `${c.nudge}px`)
+      const r = stack.getBoundingClientRect()
+      let cc = clipPenalty(r)
+      for (const o of fixed) cc += overlapArea(r, o.box, o.id === own ? 2 : o.pad)
+      if (cc < bestCost - 0.5) { bestCost = cc; bestN = c }
+      if (cc <= 0) break
+    }
+    n.setAttribute('data-label-flip', bestN.place)
+    n.style.setProperty('--label-nudge-x', `${bestN.nudge}px`)
+    fixed.push({ id: `${own}::nucleus`, box: stack.getBoundingClientRect(), pad: labelPad })
   }
 
   // Project overview: every ring-1 folder / package name stays. File view in a narrow panel: folder
@@ -790,6 +814,68 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
     placed.length = 0
     for (const n of bestRun.order) reset(n)
     for (const n of bestRun.order) placeOne(n)
+  }
+  // Hidden names show on hover / focus: keep that reveal inside the pane by anchoring toward the centre when the
+  // default side would run off the edge (a faded name used to be cut off at the right edge).
+  for (const n of ordered) {
+    const aside = asideOf(n)
+    if (!aside || !n.hasAttribute('data-label-hidden')) continue
+    const out = (r: Rect) => cost(n, r)
+    n.removeAttribute('data-label-flip')
+    n.style.removeProperty('--label-nudge-x')
+    n.style.removeProperty('--label-nudge-y')
+    if (out(aside.getBoundingClientRect()) <= 0) continue
+    const disc = discOf(n)
+    const toward: Place = (disc.left + disc.right) / 2 >= cx ? 'start' : 'end'
+    let bestP: { place: Place; nudge: number } | null = null
+    let bestOut = out(aside.getBoundingClientRect())
+    const setFlip = (place: Place, nudge: number) => {
+      n.setAttribute('data-label-flip', place)
+      n.style.removeProperty('--label-nudge-x')
+      n.style.removeProperty('--label-nudge-y')
+      if (place === 'above' || place === 'below') n.style.setProperty('--label-nudge-x', `${nudge}px`)
+      else if (nudge !== 0) n.style.setProperty('--label-nudge-y', `${nudge}px`)
+    }
+    search: for (const place of [toward, 'above', 'below'] as Place[]) {
+      for (const nudge of [0, -24, 24, -48, 48]) {
+        setFlip(place, nudge)
+        const o = out(aside.getBoundingClientRect())
+        if (o < bestOut - 0.5) {
+          bestOut = o
+          bestP = { place, nudge }
+          if (o <= 0) break search
+        }
+      }
+    }
+    if (bestP) setFlip(bestP.place, bestP.nudge)
+    else {
+      n.removeAttribute('data-label-flip')
+      n.style.removeProperty('--label-nudge-x')
+      n.style.removeProperty('--label-nudge-y')
+    }
+  }
+  // Labels draw above circles: a shown name lifts its node over every node whose circle it crosses.
+  // Levels are small integers (CSS maps 1–6 to z-index); a node never ends up below one it covers.
+  const shown = nodes.filter((n) => !n.hasAttribute('data-label-hidden') && asideOf(n))
+  const level = new Map<HTMLElement, number>(shown.map((n) => [n, n.classList.contains('is-nucleus') ? 2 : 1]))
+  for (let pass = 0; pass < 5; pass++) {
+    let changed = false
+    for (const n of shown) {
+      const r = asideOf(n)!.getBoundingClientRect()
+      for (const m of nodes) {
+        if (m === n) continue
+        if (overlapArea(r, discOf(m), 0) > 0 && (level.get(m) ?? 0) >= (level.get(n) ?? 1) && (level.get(n) ?? 1) < 6) {
+          level.set(n, (level.get(m) ?? 0) + 1)
+          changed = true
+        }
+      }
+    }
+    if (!changed) break
+  }
+  for (const n of nodes) {
+    const lv = level.get(n)
+    if (lv) n.setAttribute('data-label-lift', String(Math.min(6, lv)))
+    else n.removeAttribute('data-label-lift')
   }
   // A name that still runs past its box would end in a CSS "…" and lose the extension: swap in the
   // middle-truncated form ("ScanGra…w.vue") instead. It is never wider, so placements stay valid.

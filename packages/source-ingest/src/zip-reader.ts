@@ -90,6 +90,10 @@ function entryStream(
     const fileNameLength = localHeader.readUInt16LE(26)
     const extraLength = localHeader.readUInt16LE(28)
     const dataOffset = localHeaderOffset + 30 + fileNameLength + extraLength
+    if (compressedSize === 0) {
+      // Empty entries (directory entries, zero-byte files) have no data range to read.
+      return
+    }
     const source = createReadStream(archivePath, { start: dataOffset, end: dataOffset + compressedSize - 1 })
 
     if (compressionMethod === 0) {
