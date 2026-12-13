@@ -54,7 +54,20 @@ const headScan = computed(() => scans.value.find(scan => scan.id === props.scanI
 const candidates = computed(() => compareCandidates(scans.value, props.scanId))
 const defaultBase = computed(() => defaultBaseScan(scans.value, props.scanId))
 const queryBase = computed(() => (typeof route.query.base === 'string' ? route.query.base : ''))
+/** Scans exist to compare with, but none is earlier than this one and none was chosen: ask the user to pick. */
+const needsChoice = computed(() => !queryBase.value && !defaultBase.value && candidates.value.length > 0)
 const baseId = computed(() => queryBase.value || defaultBase.value?.id || '')
+
+/** 'earlier', 'later' or 'same' relative to the head scan; null when either scan is unknown. */
+function relationToHead(scanId: string): 'earlier' | 'later' | 'same' | null {
+  const head = headScan.value
+  const other = scans.value.find(scan => scan.id === scanId)
+  if (!head || !other) return null
+  const delta = Date.parse(other.createdAt) - Date.parse(head.createdAt)
+  return delta < 0 ? 'earlier' : delta > 0 ? 'later' : 'same'
+}
+const baseRelation = computed(() => (baseId.value ? relationToHead(baseId.value) : null))
+const baseIsLater = computed(() => baseRelation.value === 'later')
 const usingDefault = computed(() => !queryBase.value && Boolean(defaultBase.value))
 const headNotReady = computed(() => Boolean(headScan.value) && headScan.value?.status !== 'succeeded')
 
@@ -118,14 +131,32 @@ function formatDate(value: string) {
 function scanLabel(scan: Scan) {
   return fillCompareText(messages.value.compareScanOption, {
     date: formatDate(scan.createdAt),
-    source: scan.branch?.trim() || scanText.value.scanSourceLabel(scan)
+    source: scan.branch?.trim() || scanText.value.scanSourceLabel(scan),
+    id: shortScanId(scan.id)
   })
 }
 
+/** A picker option: the scan label plus whether it is earlier or later than this scan. */
+function baseOptionLabel(scan: Scan) {
+  const relation = relationToHead(scan.id)
+  const when =
+    relation === 'earlier'
+      ? messages.value.compareScanEarlier
+      : relation === 'later'
+        ? messages.value.compareScanLater
+        : relation === 'same'
+          ? messages.value.compareScanSameTime
+          : null
+  return when ? scanLabel(scan) + ' · ' + when : scanLabel(scan)
+}
+
 const baseOptions = computed(() => {
-  const options = candidates.value.map(scan => ({ value: scan.id, label: scanLabel(scan) }))
+  const options = candidates.value.map(scan => ({ value: scan.id, label: baseOptionLabel(scan), disabled: false }))
+  if (needsChoice.value) {
+    options.unshift({ value: '', label: messages.value.compareBasePlaceholder, disabled: true })
+  }
   if (baseId.value && !options.some(option => option.value === baseId.value)) {
-    options.unshift({ value: baseId.value, label: `#${shortScanId(baseId.value)}` })
+    options.unshift({ value: baseId.value, label: '#' + shortScanId(baseId.value), disabled: false })
   }
   return options
 })
@@ -239,7 +270,7 @@ onBeforeUnmount(() => controller?.abort())
           <span class="compare__label">{{ messages.compareHeadLabel }}</span>
           <span class="compare__head" data-testid="compare-head"><bdi>{{ headLabel }}</bdi></span>
         </div>
-        <div class="compare__field">
+        <div v-if="candidates.length > 0" class="compare__field">
           <label class="compare__label" for="compare-base">{{ messages.compareBaseLabel }}</label>
           <select
             id="compare-base"
@@ -250,20 +281,38 @@ onBeforeUnmount(() => controller?.abort())
             :disabled="candidates.length === 0"
             @change="onBaseChange"
           >
-            <option v-for="option in baseOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <option
+              v-for="option in baseOptions"
+              :key="option.value"
+              :value="option.value"
+              :disabled="option.disabled"
+            >{{ option.label }}</option>
           </select>
           <p v-if="usingDefault" class="compare__note">{{ messages.compareBaseDefaultNote }}</p>
+          <p v-else-if="needsChoice" class="compare__note" data-testid="compare-no-earlier-note">{{ messages.compareNoEarlierNote }}</p>
+          <p v-else-if="baseIsLater" class="compare__note" data-testid="compare-later-note">{{ messages.compareBaseLaterNote }}</p>
         </div>
       </div>
 
       <EmptyState
-        v-if="!baseId"
+        v-if="candidates.length === 0"
         :title="messages.compareNoBaseTitle"
         :description="messages.compareNoBaseBody"
         data-testid="compare-no-base"
       >
         <template #action>
           <RouterLink class="compare__link" :to="scanAgainTo">{{ messages.compareNoBaseAction }}</RouterLink>
+        </template>
+      </EmptyState>
+
+      <EmptyState
+        v-else-if="needsChoice"
+        :title="messages.compareBasePlaceholder"
+        :description="messages.compareNoEarlierNote"
+        data-testid="compare-choose-base"
+      >
+        <template #action>
+          <Button variant="secondary" size="sm" @click="focusSelect">{{ messages.compareChooseAnother }}</Button>
         </template>
       </EmptyState>
 

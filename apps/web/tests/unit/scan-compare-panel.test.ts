@@ -176,6 +176,62 @@ describe('ScanComparePanel', () => {
     expect(wrapper.text()).not.toContain('What changed')
   })
 
+  it('labels the picker "Compare against" and marks each option with its short id and earlier/later', async () => {
+    listScans.mockResolvedValue([...twoScans, scan('later00112233', '2026-12-04T00:00:00Z'), scan('older44556677', '2026-12-01T00:00:00Z')])
+    const { wrapper } = await mountPanel()
+    expect(wrapper.get('label[for="compare-base"]').text()).toBe('Compare against')
+    const options = wrapper.get('[data-testid="compare-base"]').findAll('option').map(option => option.text())
+    expect(options).toHaveLength(3)
+    expect(options.find(text => text.includes('#later001'))).toMatch(/ · later$/)
+    expect(options.find(text => text.includes('#older445'))).toMatch(/ · earlier$/)
+    expect(options.find(text => text.includes('#prev'))).toMatch(/ · earlier$/)
+    expect(wrapper.get('[data-testid="compare-head"]').text()).toContain('#head')
+  })
+
+  it('tells apart two scans made in the same minute by their short ids', async () => {
+    listScans.mockResolvedValue([
+      scan('head', '2026-12-03T10:05:00Z'),
+      scan('aaaa1111-x', '2026-12-03T10:01:10Z'),
+      scan('bbbb2222-y', '2026-12-03T10:01:50Z')
+    ])
+    const { wrapper } = await mountPanel()
+    const options = wrapper.get('[data-testid="compare-base"]').findAll('option').map(option => option.text())
+    expect(options[0]).not.toBe(options[1])
+    expect(options.join(' ')).toContain('#aaaa1111')
+    expect(options.join(' ')).toContain('#bbbb2222')
+  })
+
+  it('says the base is later and uses neutral wording for removed links', async () => {
+    listScans.mockResolvedValue([...twoScans, scan('later', '2026-12-04T00:00:00Z')])
+    const { wrapper } = await mountPanel('en', '?base=later')
+    expect(getScanDiff).toHaveBeenCalledWith('w', 'head', 'later', expect.anything())
+    expect(wrapper.get('[data-testid="compare-later-note"]').text()).toContain('later scan')
+    expect(wrapper.get('[data-testid="compare-removed"]').text()).toContain('the scan you compare against')
+    expect(wrapper.text()).not.toContain('in the earlier scan')
+  })
+
+  it('asks you to choose when only later scans exist, instead of a blank picker or the "first scan" message', async () => {
+    listScans.mockResolvedValue([scan('head', '2026-12-01T00:00:00Z'), scan('later', '2026-12-04T00:00:00Z')])
+    const { wrapper } = await mountPanel()
+    expect(getScanDiff).not.toHaveBeenCalled()
+    const select = wrapper.get('[data-testid="compare-base"]')
+    const options = select.findAll('option')
+    expect(options[0].text()).toBe('Choose a scan to compare against')
+    expect(options[0].attributes('disabled')).toBeDefined()
+    expect(select.element).toHaveProperty('value', '')
+    expect(options[1].text()).toMatch(/ · later$/)
+    expect(wrapper.find('[data-testid="compare-no-base"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="compare-choose-base"]').text()).toContain('no earlier finished scan')
+    expect(wrapper.text()).not.toContain('first finished scan')
+  })
+
+  it('hides the picker and shows the empty state when there is no other finished scan', async () => {
+    listScans.mockResolvedValue([scan('head', '2026-12-03T00:00:00Z')])
+    const { wrapper } = await mountPanel()
+    expect(wrapper.find('[data-testid="compare-base"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="compare-no-base"]').text()).toContain('first finished scan')
+  })
+
   describe('link filter', () => {
     it('shows every link and the full count when the filter is empty', async () => {
       const { wrapper } = await mountPanel()
