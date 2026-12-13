@@ -854,6 +854,61 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
       n.style.removeProperty('--label-nudge-y')
     }
   }
+  // Faded hover-only names yield to solid labels: after every solid label, caption and plate is placed,
+  // a hidden name (shown faintly while it fades, and in full on hover) that would sit on a solid label,
+  // caption, plate or an already kept faded name moves to a clear side, or stays fully hidden at rest
+  // (data-label-quiet) when no side is clear. It still shows in full on hover / focus / selection.
+  {
+    const solids: Rect[] = []
+    for (const n of nodes) {
+      const aside = asideOf(n)
+      if (aside && !n.hasAttribute('data-label-hidden')) solids.push(aside.getBoundingClientRect())
+    }
+    canvas.querySelectorAll<SVGElement | HTMLElement>('.half-caption, .half-caption-plate, [data-half-caption]').forEach((el) => {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) solids.push(r)
+    })
+    const hitsAny = (r: Rect, list: Rect[]) => list.some((b) => overlapArea(r, b, 2) > 0)
+    const keptFaded: Rect[] = []
+    for (const n of ordered) {
+      const aside = asideOf(n)
+      n.removeAttribute('data-label-quiet')
+      if (!aside || !n.hasAttribute('data-label-hidden')) continue
+      const bad = (r: Rect) => clipPenalty(r) > 0 || hitsAny(r, solids) || hitsAny(r, keptFaded)
+      if (bad(aside.getBoundingClientRect())) {
+        const saved = {
+          flip: n.getAttribute('data-label-flip'),
+          nx: n.style.getPropertyValue('--label-nudge-x'),
+          ny: n.style.getPropertyValue('--label-nudge-y')
+        }
+        const setFlip = (place: Place, nudge: number) => {
+          n.setAttribute('data-label-flip', place)
+          n.style.removeProperty('--label-nudge-x')
+          n.style.removeProperty('--label-nudge-y')
+          if (place === 'above' || place === 'below') n.style.setProperty('--label-nudge-x', `${nudge}px`)
+          else if (nudge !== 0) n.style.setProperty('--label-nudge-y', `${nudge}px`)
+        }
+        let found = false
+        search: for (const place of ['start', 'end', 'above', 'below'] as Place[]) {
+          for (const nudge of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
+            setFlip(place, nudge)
+            if (!bad(aside.getBoundingClientRect())) { found = true; break search }
+          }
+        }
+        if (!found) {
+          if (saved.flip) n.setAttribute('data-label-flip', saved.flip)
+          else n.removeAttribute('data-label-flip')
+          n.style.removeProperty('--label-nudge-x')
+          n.style.removeProperty('--label-nudge-y')
+          if (saved.nx) n.style.setProperty('--label-nudge-x', saved.nx)
+          if (saved.ny) n.style.setProperty('--label-nudge-y', saved.ny)
+          n.setAttribute('data-label-quiet', 'true')
+          continue
+        }
+      }
+      keptFaded.push(aside.getBoundingClientRect())
+    }
+  }
   // Labels draw above circles: a shown name lifts its node over every node whose circle it crosses.
   // Levels are small integers (CSS maps 1–6 to z-index); a node never ends up below one it covers.
   const shown = nodes.filter((n) => !n.hasAttribute('data-label-hidden') && asideOf(n))

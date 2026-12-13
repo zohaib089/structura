@@ -595,6 +595,13 @@ function onSpace(event: KeyboardEvent) {
 [data-label-hidden]:hover > .aside,
 [data-label-hidden]:focus-visible > .aside,
 [data-label-hidden].is-selected > .aside { opacity: 1; z-index: 2; }
+/* Faded hover-only name with no clear spot: stays fully hidden at rest (even mid-fade), full on hover / focus / selection. */
+.overview-node[data-label-quiet][data-label-hidden] > .aside { opacity: 0 !important; }
+/* The fade-out itself can stall for seconds on a busy page; take quiet names out of paint at once. */
+.overview-node[data-label-quiet][data-label-hidden]:not(:hover, :focus-visible, .is-selected) > .aside { visibility: hidden; }
+.overview-node[data-label-quiet][data-label-hidden]:hover > .aside,
+.overview-node[data-label-quiet][data-label-hidden]:focus-visible > .aside,
+.overview-node[data-label-quiet][data-label-hidden].is-selected > .aside { opacity: 1 !important; z-index: 2; }
 /* G5: finding-count chips beside disc labels shrink with the label scale and read as stray amber/orange
  * dashes (~6×3px) under the name at every width, not only on phones. Severity is on the disc (ring colour
  * + icon, G12) and counts are in the file panel, so the chips are dropped beside disc labels. */

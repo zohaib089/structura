@@ -551,3 +551,41 @@ test('edges and ring guides paint under the circles; edges stop at the circle ri
   expect(r.covered).toBe(true)
   expect(r.inside).toBe(0)
 })
+
+for (const width of [300, 390]) test(`narrow embedded view (${width}px): faded hover-only names never sit on solid labels, captions or plates`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`${pathToFileURL(builtHtml).href}?embedded=1`)
+  await page.locator('[data-testid="file-input"]').setInputFiles(resolve(root, 'tests/e2e/fixtures/dense-graph.test-only.json'))
+  await expect(page.locator('[data-testid="graph-canvas"]')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const clashes = await page.evaluate(() => {
+    const hit = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5
+    const nodes = [...document.querySelectorAll<HTMLElement>('.overview-node')]
+    const solids: { id: string; r: DOMRect }[] = []
+    for (const n of nodes) {
+      const aside = n.querySelector<HTMLElement>(':scope > .aside')
+      if (aside && !n.hasAttribute('data-label-hidden')) solids.push({ id: n.dataset.nodeId ?? '', r: aside.getBoundingClientRect() })
+    }
+    for (const el of document.querySelectorAll<SVGElement>('.half-caption, .half-caption-plate')) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0) solids.push({ id: 'caption', r })
+    }
+    const out: string[] = []
+    const faded: { id: string; r: DOMRect }[] = []
+    for (const n of nodes) {
+      if (!n.hasAttribute('data-label-hidden')) continue
+      const aside = n.querySelector<HTMLElement>(':scope > .aside')
+      if (!aside) continue
+      // Painted at rest: not fully transparent and not taken out of paint (quiet names).
+      if (Number(getComputedStyle(aside).opacity) <= 0.02 || getComputedStyle(aside).visibility === 'hidden') continue
+      const r = aside.getBoundingClientRect()
+      const id = n.dataset.nodeId ?? ''
+      for (const s of solids) if (hit(r, s.r)) out.push(`${id} on ${s.id}`)
+      for (const f of faded) if (hit(r, f.r)) out.push(`${id} on faded ${f.id}`)
+      faded.push({ id, r })
+    }
+    return out
+  })
+  expect(clashes).toEqual([])
+})
