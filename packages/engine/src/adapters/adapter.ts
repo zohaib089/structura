@@ -38,7 +38,7 @@ export interface AdapterFileInput {
   limits: ExtractLimits
   /** Per-file parse budget. The worker is terminated if cancellation does not return in time. */
   timeoutMs?: number
-  /** RSS ceiling for the parser isolate; exceeding it yields `memory-limit`. */
+  /** Ceiling for the parser isolate's own heap plus external memory (not process RSS); exceeding it yields `memory-limit`. */
   memoryLimitBytes?: number
 }
 
