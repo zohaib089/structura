@@ -18,7 +18,8 @@ import {
   compareCandidates,
   compareSummaryParts,
   compareSummarySentence,
-  defaultBaseScan
+  defaultBaseScan,
+  filterCompareLinks
 } from '../../services/scan-compare'
 import EmptyState from '../ui/EmptyState.vue'
 import ErrorState from '../ui/ErrorState.vue'
@@ -74,6 +75,42 @@ const view = computed(() => (result.value ? buildCompareView(result.value.diff) 
 const sentence = computed(() =>
   result.value ? compareSummarySentence(result.value.diff.summary, messages.value, props.locale) : ''
 )
+/** Filter text for the New links and Removed links lists. Kept in the address as ?q= so a filtered view can be shared. */
+const filterText = computed({
+  get: () => (typeof route.query.q === 'string' ? route.query.q : ''),
+  set: (value: string) => {
+    const query = { ...route.query }
+    if (value) query.q = value
+    else delete query.q
+    void router.replace({ query })
+  }
+})
+const filterActive = computed(() => filterText.value.trim().length > 0)
+const addedFiltered = computed(() => (view.value ? filterCompareLinks(view.value.added, filterText.value) : null))
+const removedFiltered = computed(() => (view.value ? filterCompareLinks(view.value.removed, filterText.value) : null))
+const hasLinkLists = computed(() => Boolean(view.value && (view.value.added.total || view.value.removed.total)))
+const filterMatchedTotal = computed(() => (addedFiltered.value?.matched ?? 0) + (removedFiltered.value?.matched ?? 0))
+const filterLinksTotal = computed(() => (addedFiltered.value?.total ?? 0) + (removedFiltered.value?.total ?? 0))
+const filterCountText = computed(() =>
+  fillCompareText(messages.value.compareFilterCount, { shown: filterMatchedTotal.value, total: filterLinksTotal.value })
+)
+const filterNoneAnywhere = computed(() => filterActive.value && filterMatchedTotal.value === 0)
+const filterNoneParts = computed(() => {
+  const [before, after = ''] = messages.value.compareFilterNone.split('{query}')
+  return { before, after }
+})
+const filterInputRef = ref<HTMLInputElement | null>(null)
+
+function onFilterInput(event: Event) {
+  filterText.value = (event.target as HTMLInputElement).value
+}
+
+async function clearFilter() {
+  filterText.value = ''
+  await nextTick()
+  filterInputRef.value?.focus()
+}
+
 const parts = computed(() => (result.value ? compareSummaryParts(result.value.diff.summary, messages.value) : []))
 
 const errorMessage = computed(() => {
@@ -361,11 +398,50 @@ onBeforeUnmount(() => controller?.abort())
             </p>
           </section>
 
+          <div v-if="hasLinkLists" class="compare__filter" data-testid="compare-filter">
+            <label class="compare__label" for="compare-link-filter">{{ messages.compareFilterLabel }}</label>
+            <div class="compare__filter-row">
+              <input
+                id="compare-link-filter"
+                ref="filterInputRef"
+                class="compare__filter-input"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                dir="auto"
+                :placeholder="messages.compareFilterPlaceholder"
+                :value="filterText"
+                aria-describedby="compare-link-filter-hint"
+                data-testid="compare-filter-input"
+                @input="onFilterInput"
+              >
+              <button
+                v-if="filterText"
+                type="button"
+                class="compare__filter-clear"
+                data-testid="compare-filter-clear"
+                @click="clearFilter"
+              >
+                {{ messages.compareFilterClear }}
+              </button>
+              <p class="compare__filter-count" role="status" aria-live="polite" data-testid="compare-filter-count">
+                {{ filterCountText }}
+              </p>
+            </div>
+            <p id="compare-link-filter-hint" class="compare__hint">{{ messages.compareFilterHint }}</p>
+            <p v-if="filterNoneAnywhere" class="compare__filter-none" data-testid="compare-filter-none">
+              {{ filterNoneParts.before }}<bdi>{{ filterText.trim() }}</bdi>{{ filterNoneParts.after }}
+            </p>
+          </div>
+
           <section v-if="view.added.total" class="compare__section" data-testid="compare-added">
             <h3 class="compare__h3">{{ messages.compareAddedTitle }}</h3>
             <p class="compare__hint">{{ messages.compareAddedHint }}</p>
-            <ul class="compare__list">
-              <li v-for="row in view.added.rows" :key="row.key" class="item">
+            <p v-if="filterActive && addedFiltered" class="compare__note" data-testid="compare-added-count">
+              {{ fillCompareText(messages.compareFilterCount, { shown: addedFiltered.matched, total: addedFiltered.total }) }}
+            </p>
+            <ul v-if="addedFiltered && addedFiltered.rows.length" class="compare__list">
+              <li v-for="row in addedFiltered.rows" :key="row.key" class="item">
                 <span class="status status--new">{{ messages.compareStatusNew }}</span>
                 <span class="item__main">
                   <span class="item__path">
@@ -378,16 +454,60 @@ onBeforeUnmount(() => controller?.abort())
                 </span>
               </li>
             </ul>
-            <p v-if="view.added.truncated" class="compare__note">
+            <p v-else-if="filterActive && !filterNoneAnywhere" class="compare__note" data-testid="compare-added-none">
+              {{ messages.compareFilterListNone }}
+            </p>
+            <p v-if="view.added.truncated && !filterActive" class="compare__note">
               {{ fillCompareText(messages.compareTruncated, { shown: view.added.rows.length, total: view.added.total }) }}
             </p>
           </section>
 
+          <template v-if="!view.added.total">
+          <div v-if="hasLinkLists" class="compare__filter" data-testid="compare-filter">
+              <label class="compare__label" for="compare-link-filter">{{ messages.compareFilterLabel }}</label>
+              <div class="compare__filter-row">
+                <input
+                  id="compare-link-filter"
+                  ref="filterInputRef"
+                  class="compare__filter-input"
+                  type="search"
+                  autocomplete="off"
+                  spellcheck="false"
+                  dir="auto"
+                  :placeholder="messages.compareFilterPlaceholder"
+                  :value="filterText"
+                  aria-describedby="compare-link-filter-hint"
+                  data-testid="compare-filter-input"
+                  @input="onFilterInput"
+                >
+                <button
+                  v-if="filterText"
+                  type="button"
+                  class="compare__filter-clear"
+                  data-testid="compare-filter-clear"
+                  @click="clearFilter"
+                >
+                  {{ messages.compareFilterClear }}
+                </button>
+                <p class="compare__filter-count" role="status" aria-live="polite" data-testid="compare-filter-count">
+                  {{ filterCountText }}
+                </p>
+              </div>
+              <p id="compare-link-filter-hint" class="compare__hint">{{ messages.compareFilterHint }}</p>
+              <p v-if="filterNoneAnywhere" class="compare__filter-none" data-testid="compare-filter-none">
+                {{ filterNoneParts.before }}<bdi>{{ filterText.trim() }}</bdi>{{ filterNoneParts.after }}
+              </p>
+            </div>
+          </template>
+
           <section v-if="view.removed.total" class="compare__section" data-testid="compare-removed">
             <h3 class="compare__h3">{{ messages.compareRemovedTitle }}</h3>
             <p class="compare__hint">{{ messages.compareRemovedHint }}</p>
-            <ul class="compare__list">
-              <li v-for="row in view.removed.rows" :key="row.key" class="item">
+            <p v-if="filterActive && removedFiltered" class="compare__note" data-testid="compare-removed-count">
+              {{ fillCompareText(messages.compareFilterCount, { shown: removedFiltered.matched, total: removedFiltered.total }) }}
+            </p>
+            <ul v-if="removedFiltered && removedFiltered.rows.length" class="compare__list">
+              <li v-for="row in removedFiltered.rows" :key="row.key" class="item">
                 <span class="status status--removed">{{ messages.compareStatusRemoved }}</span>
                 <span class="item__main">
                   <span class="item__path">
@@ -400,7 +520,10 @@ onBeforeUnmount(() => controller?.abort())
                 </span>
               </li>
             </ul>
-            <p v-if="view.removed.truncated" class="compare__note">
+            <p v-else-if="filterActive && !filterNoneAnywhere" class="compare__note" data-testid="compare-removed-none">
+              {{ messages.compareFilterListNone }}
+            </p>
+            <p v-if="view.removed.truncated && !filterActive" class="compare__note">
               {{ fillCompareText(messages.compareTruncated, { shown: view.removed.rows.length, total: view.removed.total }) }}
             </p>
           </section>
@@ -479,7 +602,9 @@ onBeforeUnmount(() => controller?.abort())
 
 .compare__back:focus-visible,
 .compare__link:focus-visible,
-.compare__select:focus-visible {
+.compare__select:focus-visible,
+.compare__filter-input:focus-visible,
+.compare__filter-clear:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -615,6 +740,71 @@ onBeforeUnmount(() => controller?.abort())
   border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-border));
 }
 
+.compare__filter {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.compare__filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.compare__filter-input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  max-inline-size: 28rem;
+  min-block-size: 2rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-14);
+}
+
+.compare__filter-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.compare__filter-clear {
+  min-block-size: 2rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-13);
+  cursor: pointer;
+}
+
+.compare__filter-clear:hover {
+  background: var(--gray-3);
+}
+
+.compare__filter-count {
+  margin: 0;
+  font-size: var(--text-13);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare__filter-none {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--r-md);
+  font-size: var(--text-13);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .compare__section {
   display: grid;
   gap: var(--space-2);
@@ -719,6 +909,11 @@ onBeforeUnmount(() => controller?.abort())
 @media (max-width: 640px) {
   .compare__pickers {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare__filter-input {
+    flex-basis: 100%;
+    max-inline-size: none;
   }
 
   .item {
