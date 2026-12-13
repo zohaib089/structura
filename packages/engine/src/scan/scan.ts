@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, unlink } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CONFIG_FILE, CACHE_FILE, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RECEIPT_FILE, RUN_FILE } from '../brand.js'
@@ -63,7 +64,7 @@ import { PHP_ADAPTER_ID, PHP_ADAPTER_VERSION, createPhpAdapter } from '../adapte
 import { PhpResolver, parseComposerAutoload, type PhpComposerAutoload } from '../adapters/php/resolver.js'
 import { GraphBuilder } from '../graph/builder.js'
 import { GraphVersionUnsupported } from '../graph/errors.js'
-import { serializeGraph } from '../graph/canonical.js'
+import { graphChunks } from '../graph/canonical.js'
 import { attachHotspots } from '../graph/hotspots.js'
 import { attachQuality } from '../graph/quality.js'
 import { attachDuplicates } from '../graph/duplicates.js'
@@ -186,7 +187,12 @@ export interface ScanOptions {
 
 export interface ScanOutput {
   graph: Graph
-  graphJson: string
+  /**
+   * The serialized graph as one string. Built on first read: a very large graph (over V8's string limit, about
+   * 512 MiB) is written to `graphPath` in pieces and cannot be held as one string, so reading this throws and the
+   * file should be read instead.
+   */
+  readonly graphJson: string
   graphPath: string
   run: RunMeta
   runPath?: string
@@ -528,7 +534,27 @@ async function assertWritablePathComponents(rootAbs: string, targetPath: string)
   }
 }
 
-async function writeExclusive(path: string, contents: string, temporaries: string[]): Promise<void> {
+/** The canonical graph text in pieces of about 4 MiB, so one very large graph never needs one huge string. */
+function serializedGraphPieces(graph: Graph): string[] {
+  const pieces: string[] = []
+  let current: string[] = []
+  let size = 0
+  for (const chunk of graphChunks(graph)) {
+    current.push(chunk)
+    size += chunk.length
+    if (size >= GRAPH_PIECE_CHARS) {
+      pieces.push(current.join(''))
+      current = []
+      size = 0
+    }
+  }
+  if (current.length > 0) pieces.push(current.join(''))
+  return pieces
+}
+
+const GRAPH_PIECE_CHARS = 4 * 1024 * 1024
+
+async function writeExclusive(path: string, contents: string | readonly string[], temporaries: string[]): Promise<void> {
   await mkdir(resolve(path, '..'), { recursive: true })
   const temporary = `${path}.${process.pid}.tmp`
   temporaries.push(temporary)
@@ -536,7 +562,8 @@ async function writeExclusive(path: string, contents: string, temporaries: strin
   let handle
   try {
     handle = await open(temporary, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | O_NOFOLLOW, 0o644)
-    await handle.writeFile(contents, 'utf8')
+    if (typeof contents === 'string') await handle.writeFile(contents, 'utf8')
+    else for (const piece of contents) await handle.write(piece, null, 'utf8')
     await handle.sync()
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw new OutputRefusedError(`refusing to write through a symlink at ${path}`)
@@ -1324,7 +1351,14 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     const first = checked.issues.slice(0, 8).map(issue => `${issue.path} ${issue.message}`).join('; ')
     throw new Error(`internal error: produced graph failed validation: ${first}`)
   }
-  const graphJson = serializeGraph(graph)
+  const graphPieces = serializedGraphPieces(graph)
+  const graphHash = createHash('sha256')
+  let graphBytes = 0
+  for (const piece of graphPieces) {
+    graphHash.update(piece)
+    graphBytes += Buffer.byteLength(piece)
+  }
+  const graphSha256 = graphHash.digest('hex')
   const failures = [
     ...(options.strict ? strictFailures(graph.coverage) : []),
     ...(options.strictArchitecture && graph.architecture?.findings && graph.architecture.findings.length > 0
@@ -1379,7 +1413,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       options: receiptOptions,
       architectureConfigHash: architectureConfigHash(configText),
       inputs: await hashInputFiles(walk.files),
-      outputs: [{ name: basename(graphPath), sha256: sha256Hex(graphJson), bytes: Buffer.byteLength(graphJson), reproducible: true }]
+      outputs: [{ name: basename(graphPath), sha256: graphSha256, bytes: graphBytes, reproducible: true }]
     })
     receipt = finalizeReceipt(body, options.receiptSigner)
     receiptJson = serializeReceipt(receipt)
@@ -1397,7 +1431,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   try {
     await assertWritablePathComponents(rootAbs, graphPath)
     await assertReplaceable(graphPath, 'graph')
-    await writeExclusive(graphPath, graphJson, temporaries)
+    await writeExclusive(graphPath, graphPieces, temporaries)
     if (options.metaPath !== null) {
       runPath = options.metaPath ? resolve(options.metaPath) : join(outDir, RUN_FILE)
       await assertWritablePathComponents(rootAbs, runPath)
@@ -1423,9 +1457,22 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     ? `${summaryBase}\ncache: ${run.cache.hits} hits, ${run.cache.misses} misses, ${run.cache.removed} removed`
     : summaryBase
 
+  let graphJsonText: string | undefined
   return {
     graph,
-    graphJson,
+    get graphJson(): string {
+      if (graphJsonText === undefined) {
+        try {
+          graphJsonText = graphPieces.join('')
+        } catch (error) {
+          if (error instanceof RangeError) {
+            throw new Error(`the graph is ${graphBytes} bytes, too large to hold as one string; read ${graphPath} instead`)
+          }
+          throw error
+        }
+      }
+      return graphJsonText
+    },
     graphPath,
     run,
     ...(runPath ? { runPath } : {}),

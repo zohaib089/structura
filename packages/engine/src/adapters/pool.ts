@@ -61,6 +61,8 @@ export class ParsePool {
   private readonly slots: Slot[] = []
   private readonly waiters: Array<(slot: Slot) => void> = []
   private seq = 1
+  /** Workers started so far (recycling and crashes add to it). */
+  workerSpawnCount = 0
   private closed = false
 
   constructor(
@@ -103,6 +105,7 @@ export class ParsePool {
   }
 
   private spawn(): Slot {
+    this.workerSpawnCount += 1
     const launched = workerLaunch()
     const worker = new Worker(launched.url, { execArgv: launched.execArgv })
     worker.unref()

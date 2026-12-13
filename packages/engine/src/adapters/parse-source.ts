@@ -1,4 +1,5 @@
 import type { AdapterParseOutcome, ExtractLimits } from './adapter.js'
+import { isolateMemoryBytes } from './isolate-memory.js'
 import type { GrammarId } from './tree-sitter-runtime.js'
 import type { TreeSitterRuntime } from './tree-sitter-runtime.js'
 import { extractPythonModuleFacts } from './python/extract.js'
@@ -23,15 +24,15 @@ export async function parseSource(
   const tree = parser.parse(content, undefined, {
     progressCallback: () => {
       if (Date.now() - started >= timeoutMs) return true
-      if (process.memoryUsage().rss >= memoryLimitBytes) return true
+      if (isolateMemoryBytes() >= memoryLimitBytes) return true
       return false
     }
   })
   if (!tree) {
-    if (process.memoryUsage().rss >= memoryLimitBytes) return { ok: false, reason: 'memory-limit' }
+    if (isolateMemoryBytes() >= memoryLimitBytes) return { ok: false, reason: 'memory-limit' }
     return { ok: false, reason: 'timeout' }
   }
-  if (process.memoryUsage().rss >= memoryLimitBytes) {
+  if (isolateMemoryBytes() >= memoryLimitBytes) {
     tree.delete()
     return { ok: false, reason: 'memory-limit' }
   }
