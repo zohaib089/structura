@@ -98,3 +98,44 @@ The first full scan after the fix ended with `produced graph failed validation`:
 npm run build
 python3 scripts/scale-test/measure.py --label run -- node packages/cli/dist/bin.js scan /workspace/scale-corpus/vscode --out /workspace/scale-corpus/out/run --no-cache
 ```
+
+## Follow-up: the 4,169 `memory-limit` skips
+
+Same corpus and machine as above (vscode `95eb928f…`, 8 CPUs, 15.6 GiB, Node 24.22.3), same command, one full run each. The "before" run is the "after the quality fix" run above (main at `7bcd85c`/`894368a`).
+
+### Root cause
+
+The skipped files were ordinary files, not oversized ones: median 8.7 KB (the largest 1.0 MB), 4,164 TypeScript and 5 JavaScript, 3,812 of them under `src/vs/workbench`. None came before position 10,653 in path order, and after that point 37% of files were skipped. What they had in common was timing, not content.
+
+The worker's budget check read `process.memoryUsage().rss`. Inside a worker thread that is the RSS of the whole process: the main thread, every other worker and the graph being built. Once the main thread had grown past the 768 MiB default, every file parsed afterwards was reported as `memory-limit`. The pool made it worse: it recycled a worker whenever the reported figure passed the cap, so after that point every file got a freshly started worker with a fresh WASM runtime.
+
+### Fix
+
+- The budget now counts the worker's own isolate (`heapUsed + external`, which includes WASM memory), through `isolateMemoryBytes()` in `adapters/isolate-memory.ts`. Parsing and the pool's recycle check both use it. A worker is still limited by its own memory, and the default and ceiling are unchanged.
+- With every file parsed, `graph.json` grew past V8's string limit (about 512 MiB), and the scan ended with `Invalid string length`. The scan now builds the graph text in 4 MiB pieces, hashes and writes it piece by piece, and `ScanOutput.graphJson` joins the pieces only when read (with a clear error naming `graphPath` if the graph is too large for one string). Output bytes are unchanged, so the graph schema version is unchanged.
+
+### Results (full vscode tree)
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Skipped, `memory-limit` | 4,169 | **0** |
+| Files parsed (+ partial) | 12,738 (+ 50) | 16,903 (+ 54) |
+| Skipped in total | 9,089 | 4,920 |
+| Wall time | 511.2 s | **221.5 s** |
+| CPU time (user + sys) | 708.8 + 42.5 s | 278.9 + 22.0 s |
+| Peak RSS | 3,844 MiB | 4,382 MiB |
+| Nodes / edges | 216,504 / 648,595 | 307,108 / 1,052,025 |
+| `graph.json` size | 381,990,381 bytes | 612,043,407 bytes (584 MiB) |
+
+The time dropped by more than half because workers are no longer restarted for every file. Peak RSS is higher because the graph now holds the 4,169 files that used to be dropped. The "after" run also writes `receipt.json`; the "before" run did not.
+
+### Skips that remain (4,920)
+
+| Reason | Files | Why |
+| --- | --- | --- |
+| `unsupported-language` | 4,911 | JSON, Markdown, images, shell and other types the engine has no parser for |
+| `too-large` | 8 | TypeScript files over the 1 MiB `maxFileSizeBytes` limit |
+| `symlink` | 1 | symbolic links are never followed |
+| `memory-limit` | 0 | |
+
+Nothing is reported as failed (0 `failed`).

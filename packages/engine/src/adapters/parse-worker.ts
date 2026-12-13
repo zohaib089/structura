@@ -1,3 +1,4 @@
+import { isolateMemoryBytes } from './isolate-memory.js'
 import { parentPort } from 'node:worker_threads'
 import { AdapterLoadError, type AdapterParseOutcome, type ExtractLimits } from './adapter.js'
 import { parseSource } from './parse-source.js'
@@ -35,7 +36,7 @@ let files = 0
 parentPort?.on('message', (message: ParseMessage) => {
   void (async () => {
     const reply = (partial: Omit<WorkerReply, 'id' | 'memory' | 'files'>): void => {
-      parentPort?.postMessage({ id: message.id, memory: process.memoryUsage().rss, files, ...partial } satisfies WorkerReply)
+      parentPort?.postMessage({ id: message.id, memory: isolateMemoryBytes(), files, ...partial } satisfies WorkerReply)
     }
     try {
       const outcome = await parseSource(runtime, message.grammar, message.content, message.limits, message.timeoutMs, message.memoryLimitBytes, message.context)
