@@ -15,6 +15,7 @@
   "exclude": [
     "../../packages/test-fixtures",
     "../../test-fixtures",
-    "**/golden-corpus/**"
+    "**/golden-corpus/**",
+    "tests/e2e/fixtures/scan-project"
   ]
 }

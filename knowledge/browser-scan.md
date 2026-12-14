@@ -44,3 +44,14 @@ the scan path, so `@atlasmith/engine/browser-scan` can scan an in-memory tree wi
 - Receipts in the browser (signing needs keys; `receipt-core.ts` is already portable) and a browser cache.
 - A memory budget for browser workers (no per-isolate measure; only the time budget applies).
 - A browser smoke test in a real engine (the CI check uses Node `vm` with web globals only).
+
+## Step three: the web host (apps/web, `/{locale}/scan`)
+
+The page scans a picked folder or a .zip entirely in the browser and opens the graph in the existing viewer. Nothing is uploaded (that is P5).
+
+- Input (`apps/web/src/browser-scan/`): a folder from `showDirectoryPicker` (fallback: `<input webkitdirectory>`) or a .zip read with fflate. File names are filtered before any file is opened or unpacked: `.git`, the engine's default ignore list, and the sensitive-file names (`.env*`, keys, certificates). `tests/unit/browser-scan-paths-filters.test.ts` fails if these lists drift from the engine's. Project rules (`.gitignore`, the Atlasmith ignore file) are applied by the engine while it walks the tree; for a zip, files matched only by those rules are unpacked but never read by the engine.
+- Zip safety: refuses absolute paths, `..`, drive letters and control characters (the whole archive); caps entries (250,000), archive size, files and source bytes; refuses a large entry that claims to shrink by more than 200x; decides everything from the zip index before unpacking, so skipped entries cost nothing.
+- Limits: 50,000 files or 1 GiB of source. Above that the page stops before reading and points to `npx atlasmith scan .`.
+- Worker: `scan.worker.ts` lists the input, builds a `SourceFs` over the picked files (bytes are read when the engine opens a file) and calls `browserScan`. Parsing runs in that same worker. The wasm files are served by Vite (`?url` imports from `web-tree-sitter` and `@vscode/tree-sitter-wasm`) and are still checked against the engine's SHA-256 pins. Cancel terminates the worker.
+- Progress is the number of files the engine has opened out of the files that passed the filters. The engine has no progress callback.
+- Not in the browser scan: receipts, caches, and a memory budget (as in step two).
