@@ -1,7 +1,8 @@
-import { Worker } from 'node:worker_threads'
 import { AdapterLoadError, type AdapterParseOutcome, type ExtractLimits } from './adapter.js'
 import type { GrammarId } from './tree-sitter-runtime.js'
 import type { ExtractContext } from './ts-js/extract.js'
+import { currentPlatform } from '../runtime/platform.js'
+import type { ParseWorkerHandle, ParseWorkerHost } from './worker-host.js'
 
 export interface PoolLimits {
   workerMaxFiles: number
@@ -30,11 +31,11 @@ interface WorkerMessage {
 interface Pending {
   resolve: (value: AdapterParseOutcome) => void
   reject: (error: unknown) => void
-  timer: NodeJS.Timeout
+  timer: ReturnType<typeof setTimeout>
 }
 
 interface Slot {
-  worker: Worker
+  worker: ParseWorkerHandle
   files: number
   inflight: Map<number, Pending>
   dead: boolean
@@ -42,18 +43,15 @@ interface Slot {
 
 const BACKSTOP_GRACE_MS = 2_000
 
-function workerLaunch(): { url: URL; execArgv: string[] } {
-  const source = import.meta.url.endsWith('.ts')
-  const tripwire = new URL(source ? './parse-tripwire.ts' : './parse-tripwire.js', import.meta.url)
-  const execArgv = source ? ['--import', 'tsx', '--import', tripwire.href] : ['--import', tripwire.href]
-  return {
-    url: new URL(source ? './parse-worker.ts' : './parse-worker.js', import.meta.url),
-    execArgv
-  }
+function defaultHost(): ParseWorkerHost {
+  const host = currentPlatform().parseWorkers
+  if (!host) throw new Error('this platform has no parse workers; parse in-process instead')
+  return host
 }
 
 /**
- * A fixed set of parser workers. Each worker parses one file at a time.
+ * A fixed set of parser workers. Each worker parses one file at a time. Workers come from a
+ * {@link ParseWorkerHost}: `worker_threads` on Node (the default there), a Web Worker in a browser.
  * The progress callback inside the worker is the cancellation path; the timer here calls
  * `terminate()` if the worker does not answer (the WASM backstop).
  */
@@ -67,7 +65,8 @@ export class ParsePool {
 
   constructor(
     private readonly size: number,
-    private readonly recycle: PoolLimits
+    private readonly recycle: PoolLimits,
+    private readonly host: ParseWorkerHost = defaultHost()
   ) {}
 
   async parse(input: ParseInput): Promise<AdapterParseOutcome> {
@@ -106,13 +105,11 @@ export class ParsePool {
 
   private spawn(): Slot {
     this.workerSpawnCount += 1
-    const launched = workerLaunch()
-    const worker = new Worker(launched.url, { execArgv: launched.execArgv })
-    worker.unref()
+    const worker = this.host.spawn()
     const slot: Slot = { worker, files: 0, inflight: new Map(), dead: false }
-    worker.on('message', (message: WorkerMessage) => this.onMessage(slot, message))
-    worker.on('error', (error: Error) => this.onCrash(slot, error))
-    worker.on('exit', () => {
+    worker.onMessage(message => this.onMessage(slot, message as WorkerMessage))
+    worker.onError(error => this.onCrash(slot, error))
+    worker.onExit(() => {
       slot.dead = true
     })
     this.slots.push(slot)

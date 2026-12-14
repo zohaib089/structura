@@ -1,4 +1,6 @@
-import { nodeSourceFs, readHandleText, type SourceFs } from '../fs/source-fs.js'
+import { readHandleText, type SourceFs } from '../fs/source-fs.js'
+import { nodeSourceFs, O_NOFOLLOW } from '../fs/node-source-fs.js'
+import { contentHash, insideRootWith, limitsTag } from './keys.js'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir, open, rename } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
@@ -6,7 +8,6 @@ import { homedir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { PRODUCT_SLUG } from '../brand.js'
 import { LIMITS } from '../limits.js'
-import { O_NOFOLLOW } from '../walker/safe-fs.js'
 import type { AdapterParseResult, ExtractedReference, ExtractedSymbol } from '../adapters/adapter.js'
 
 export interface CacheKey {
@@ -38,17 +39,10 @@ export function defaultCacheDir(rootRealpath: string): string {
   return join(base, PRODUCT_SLUG, key)
 }
 
-export function isInsideRoot(root: string, candidate: string): boolean {
-  return candidate === root || candidate.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)
-}
+/** Is `candidate` the root or inside it, with the native path separator. */
+export const isInsideRoot: (root: string, candidate: string) => boolean = insideRootWith(sep)
 
-export function contentHash(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
-
-export function limitsTag(limits: { maxIdentifierLength: number; maxSymbolsPerFile: number; maxEdgesPerFile: number }): string {
-  return `${limits.maxIdentifierLength}:${limits.maxSymbolsPerFile}:${limits.maxEdgesPerFile}`
-}
+export { contentHash, limitsTag }
 
 function exceedsDepth(value: unknown, max: number, depth = 0): boolean {
   if (depth > max) return true

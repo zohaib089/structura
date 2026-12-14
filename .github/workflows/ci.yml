@@ -231,6 +231,32 @@ jobs:
       - name: Verify golden corpus snapshots
         run: npm run corpus:check
 
+  browser-bundle:
+    name: Engine browser-scan bundle (no Node built-ins)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install workspace
+        run: npm ci --ignore-scripts
+
+      - name: Build engine
+        run: npm run build -w packages/engine
+
+      - name: Bundle browser-scan with esbuild and fail on Node built-ins
+        run: node scripts/ci/check-browser-bundle.mjs
+
   import-guard:
     name: Import guard and corpus excludes
     runs-on: ubuntu-latest

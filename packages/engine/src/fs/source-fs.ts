@@ -1,9 +1,4 @@
-import { constants as fsConstants } from 'node:fs'
-import { lstat, open, readdir, readlink, realpath } from 'node:fs/promises'
-
-/** `O_NOFOLLOW` does not exist on Windows (value 0 there): TOCTOU protection is best effort on that platform. */
-export const O_NOFOLLOW = fsConstants.O_NOFOLLOW ?? 0
-const O_NONBLOCK = fsConstants.O_NONBLOCK ?? 0
+import { concatBytes, utf8Decode } from '../runtime/bytes.js'
 
 /** The part of `fs.Stats` the engine reads. */
 export interface SourceStat {
@@ -26,7 +21,7 @@ export interface SourceFileHandle {
 /**
  * Where the engine reads source from: list, stat and read. Errors carry Node-style `code` values
  * (`ENOENT`, `ENOTDIR`, `ELOOP`, `EACCES`, ...) because the safety checks and skip reasons key on them.
- * Node is the default; any other implementation (an in-memory tree, a browser file handle) plugs in here.
+ * The Node implementation is `nodeSourceFs` (node-source-fs.ts); any other implementation (an in-memory tree, a browser file handle) plugs in here.
  */
 export interface SourceFs {
   /** Canonical absolute path with every symlink resolved. */
@@ -43,22 +38,16 @@ export interface SourceFs {
   openRead(path: string): Promise<SourceFileHandle>
 }
 
-export const nodeSourceFs: SourceFs = {
-  realpath: path => realpath(path),
-  lstat: path => lstat(path),
-  readdir: path => readdir(path),
-  readlink: path => readlink(path),
-  openRead: path => open(path, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
-}
-
 /** Reads from the current position to end of file and decodes UTF-8 (what `FileHandle.readFile({ encoding })` did). */
 export async function readHandleText(handle: SourceFileHandle): Promise<string> {
-  const chunks: Buffer[] = []
-  const buffer = Buffer.allocUnsafe(64 * 1024)
+  const chunks: Uint8Array[] = []
+  const buffer = new Uint8Array(64 * 1024)
+  let total = 0
   for (;;) {
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
     if (bytesRead === 0) break
-    chunks.push(Buffer.from(buffer.subarray(0, bytesRead)))
+    chunks.push(buffer.slice(0, bytesRead))
+    total += bytesRead
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return utf8Decode(concatBytes(chunks, total))
 }

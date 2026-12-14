@@ -7,7 +7,7 @@ import { scanRepository } from '../scan/scan.js'
 import { readRegularFileSafely, hashRegularFileSafely } from '../walker/safe-fs.js'
 import { walkRepository } from '../walker/walk.js'
 import { createMemorySourceFs } from './memory-source-fs.js'
-import { nodeSourceFs } from './source-fs.js'
+import { nodeSourceFs } from './node-source-fs.js'
 
 const FILES: Record<string, string> = {
   'package.json': '{"name":"demo","dependencies":{"left-pad":"1.0.0"}}\n',
