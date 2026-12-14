@@ -1,3 +1,4 @@
+import type { SourceFs } from '../fs/source-fs.js'
 import {
   createHash,
   createHmac,
@@ -131,7 +132,8 @@ export function merkleRoot(files: readonly ReceiptInputFile[]): string {
 
 /** Hash every file the scan reads (streamed, bounded concurrency); skipped files are not opened. Sorted by path. */
 export async function hashInputFiles(
-  files: readonly { path: string; absPath: string; size: number; dev?: number; ino?: number; disposition?: 'analyse' | 'skipped' }[]
+  files: readonly { path: string; absPath: string; size: number; dev?: number; ino?: number; disposition?: 'analyse' | 'skipped' }[],
+  fs?: SourceFs
 ): Promise<ReceiptInputFile[]> {
   const out: ReceiptInputFile[] = new Array(files.length)
   let next = 0
@@ -146,7 +148,7 @@ export async function hashInputFiles(
         continue
       }
       const expected = file.dev !== undefined && file.ino !== undefined ? { dev: file.dev, ino: file.ino } : undefined
-      const hashed = await hashRegularFileSafely(file.absPath, expected)
+      const hashed = await hashRegularFileSafely(file.absPath, expected, fs)
       out[index] = hashed.ok
         ? { path: file.path, sha256: hashed.sha256, size: hashed.size }
         : { path: file.path, sha256: 'unreadable', size: file.size }

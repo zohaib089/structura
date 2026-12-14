@@ -1,4 +1,3 @@
-import { lstat, open, readdir, readlink, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { IGNORE_FILE } from '../brand.js'
 import { compareStrings, isRepresentablePath } from '../graph/ids.js'
@@ -7,9 +6,9 @@ import { LIMITS, resolveLimits, type ResolvedLimits } from '../limits.js'
 import ignore, { type Ignore } from 'ignore'
 import { HARD_EXCLUDED_NAMES, IgnoreStack, ruleLabel } from './ignore-rules.js'
 import { detectLanguage, needsShebangProbe, UNKNOWN_LANGUAGE, type LanguageInfo } from './languages.js'
-import { O_NOFOLLOW, readConfigText, readRegularFileSafely, type FileIdentity } from './safe-fs.js'
+import { readConfigText, readRegularFileSafely, type FileIdentity } from './safe-fs.js'
 import { isSensitiveFileName } from './sensitive.js'
-import { constants as fsConstants } from 'node:fs'
+import { nodeSourceFs, type SourceFs } from '../fs/source-fs.js'
 
 const GRAPH_LANGUAGES = new Set<string>(LANGUAGES)
 
@@ -33,6 +32,8 @@ export interface WalkOptions {
    * Skipped before discovery and omitted from coverage entirely (unlike `hard:.git`).
    */
   omitPaths?: readonly string[]
+  /** Where to read from. Default: the local disk. */
+  fs?: SourceFs
   /** Called for diagnostics; never carries file contents. */
   onWarning?: (message: string) => void
 }
@@ -82,10 +83,10 @@ export class ScanRootError extends Error {
 
 const isInside = (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(root.endsWith(sep) ? root : root + sep)
 
-async function probeFirstLine(absPath: string): Promise<string | undefined> {
+async function probeFirstLine(absPath: string, fs: SourceFs): Promise<string | undefined> {
   let handle
   try {
-    handle = await open(absPath, fsConstants.O_RDONLY | O_NOFOLLOW | (fsConstants.O_NONBLOCK ?? 0))
+    handle = await fs.openRead(absPath)
     const stats = await handle.stat()
     if (!stats.isFile()) return undefined
     const buffer = Buffer.alloc(160)
@@ -123,6 +124,7 @@ function includeMayReach(patterns: readonly string[], dir: string): boolean {
  * sees: `discovered = files.length + unnodedSkips.length + sum(ignored)`.
  */
 export async function walkRepository(root: string, options: WalkOptions = {}): Promise<WalkResult> {
+  const fs = options.fs ?? nodeSourceFs
   const limits = resolveLimits(options.limits ?? {})
   const respectGitignore = options.respectGitignore ?? true
   const respectToolIgnore = options.respectToolIgnore ?? true
@@ -130,8 +132,8 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
 
   let rootAbs: string
   try {
-    rootAbs = await realpath(root)
-    if (!(await lstat(rootAbs)).isDirectory()) throw new ScanRootError(`Scan root is not a directory: ${root}`)
+    rootAbs = await fs.realpath(root)
+    if (!(await fs.lstat(rootAbs)).isDirectory()) throw new ScanRootError(`Scan root is not a directory: ${root}`)
   } catch (error) {
     if (error instanceof ScanRootError) throw error
     throw new ScanRootError(`Cannot read scan root "${root}": ${(error as NodeJS.ErrnoException).code ?? 'error'}`)
@@ -174,7 +176,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
 
     // The directory must still be a real directory inside the root (not swapped for a symlink after readdir).
     if (!isRoot) {
-      const real = await realpath(dirAbs).catch(() => undefined)
+      const real = await fs.realpath(dirAbs).catch(() => undefined)
       if (real === undefined || !isInside(rootAbs, real) || real !== dirAbs) {
         unnodedSkips.push({ reason: real !== undefined && !isInside(rootAbs, real) ? 'symlink-outside-root' : 'symlink', language: null })
         continue
@@ -183,17 +185,17 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
 
     let scoped = current.stack
     if (respectGitignore) {
-      const text = await readConfigText(join(dirAbs, '.gitignore'), limits.maxConfigFileBytes)
+      const text = await readConfigText(join(dirAbs, '.gitignore'), limits.maxConfigFileBytes, fs)
       if (text !== undefined) scoped = scoped.with(current.idRel, '.gitignore', text)
     }
     if (respectToolIgnore) {
-      const text = await readConfigText(join(dirAbs, IGNORE_FILE), limits.maxConfigFileBytes)
+      const text = await readConfigText(join(dirAbs, IGNORE_FILE), limits.maxConfigFileBytes, fs)
       if (text !== undefined) scoped = scoped.with(current.idRel, IGNORE_FILE, text)
     }
 
     let names: string[]
     try {
-      names = (await readdir(dirAbs)).sort(compareStrings)
+      names = (await fs.readdir(dirAbs)).sort(compareStrings)
     } catch (error) {
       if (isRoot) throw new ScanRootError(`Cannot read scan root "${root}": ${(error as NodeJS.ErrnoException).code ?? 'error'}`)
       unnodedSkips.push({ reason: 'not-regular-file', language: null })
@@ -221,7 +223,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
 
       let stats
       try {
-        stats = await lstat(abs)
+        stats = await fs.lstat(abs)
       } catch {
         unnodedSkips.push({ reason: 'not-regular-file', language: null })
         continue
@@ -256,7 +258,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
       if (stats.isSymbolicLink()) {
         let reason: SkipReason = 'symlink'
         try {
-          const target = await readlink(abs)
+          const target = await fs.readlink(abs)
           const resolved = isAbsolute(target) ? resolve(target) : resolve(dirAbs, target)
           if (!isInside(rootAbs, resolved)) reason = 'symlink-outside-root'
         } catch {
@@ -284,7 +286,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
         files.push(...claim(idRel, abs, stats, UNKNOWN_LANGUAGE, null, 'skipped', 'sensitive-file'))
         continue
       }
-      const probe = needsShebangProbe(idRel) && stats.size <= limits.maxFileSizeBytes ? await probeFirstLine(abs) : undefined
+      const probe = needsShebangProbe(idRel) && stats.size <= limits.maxFileSizeBytes ? await probeFirstLine(abs, fs) : undefined
       const detected = detectLanguage(idRel, probe)
       const language = GRAPH_LANGUAGES.has(detected.id) ? detected.id : null
       if (language === null || !ANALYSED_LANGUAGES.includes(language)) {
@@ -337,10 +339,11 @@ export interface WalkedRead {
  */
 export async function readWalkedFile(
   file: { absPath: string; dev?: number; ino?: number },
-  maxBytes: number = LIMITS.maxFileSizeBytes.default
+  maxBytes: number = LIMITS.maxFileSizeBytes.default,
+  fs: SourceFs = nodeSourceFs
 ): Promise<WalkedRead | { ok: false; reason: SkipReason | FailReason }> {
   const expected: FileIdentity | undefined = file.dev !== undefined && file.ino !== undefined ? { dev: file.dev, ino: file.ino } : undefined
-  const result = await readRegularFileSafely(file.absPath, expected, maxBytes)
+  const result = await readRegularFileSafely(file.absPath, expected, maxBytes, fs)
   if (!result.ok) return { ok: false, reason: result.reason }
   return { ok: true, content: result.content, binary: result.content.includes(0) }
 }

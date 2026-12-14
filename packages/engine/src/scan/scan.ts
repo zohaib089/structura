@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { constants as fsConstants } from 'node:fs'
-import { lstat, mkdir, open, readFile, realpath, rename, unlink } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+import { nodeSourceFs, type SourceFs } from '../fs/source-fs.js'
 import { createHash } from 'node:crypto'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -175,6 +176,11 @@ export interface ScanOptions {
   signal?: AbortSignal
   /** When true, write sanitised `docSummary` fields. Off by default (opt-in). */
   docSummaries?: boolean
+  /**
+   * Where source is read from (walk, file reads, config files, caches). Default: the local disk.
+   * Outputs (graph.json, run.json, receipt.json) are always written to disk. With a non-disk source, pass `noCache`.
+   */
+  fs?: SourceFs
   /** Where to write receipt.json. `null` skips it. Omitted writes it next to graph.json (in `outDir`). */
   receiptPath?: string | null
   /** Compute `receipt` even when `receiptPath` is `null` (nothing is written). */
@@ -583,12 +589,12 @@ async function writeExclusive(path: string, contents: string | readonly string[]
   }
 }
 
-async function preloadConfigs(walk: WalkResult, texts: Map<string, string>, maxBytes: number): Promise<void> {
+async function preloadConfigs(walk: WalkResult, texts: Map<string, string>, maxBytes: number, fs: SourceFs): Promise<void> {
   for (const file of walk.files) {
     const name = baseName(file.path)
     if (name !== 'package.json' && name !== 'tsconfig.json' && name !== 'jsconfig.json') continue
     if (texts.has(file.path)) continue
-    const text = await readConfigText(file.absPath, maxBytes)
+    const text = await readConfigText(file.absPath, maxBytes, fs)
     if (text !== undefined) texts.set(file.path, text)
   }
 }
@@ -621,9 +627,10 @@ async function analyseFile(
   cache: ContentCache,
   fingerprint: string,
   tag: string,
-  incremental?: IncrementalScanCache
+  incremental: IncrementalScanCache | undefined,
+  fs: SourceFs
 ): Promise<AnalyseOutcome> {
-  const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+  const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
   if (!read.ok) {
     return {
       redactions: 0,
@@ -714,14 +721,15 @@ async function analyseFile(
 export async function scanRepository(root: string, options: ScanOptions = {}): Promise<ScanOutput> {
   const started = Date.now()
   if (options.signal?.aborted) throw new InterruptedError()
+  const fs = options.fs ?? nodeSourceFs
   const rootInput = isAbsolute(root) ? root : resolve(root)
   let rootAbs: string
   try {
-    rootAbs = await realpath(rootInput)
+    rootAbs = await fs.realpath(rootInput)
   } catch {
     throw new ScanRootError(`Cannot read scan root "${rootInput}": no such file or directory`)
   }
-  const repoText = await readConfigText(join(rootAbs, CONFIG_FILE), resolveLimits().maxConfigFileBytes)
+  const repoText = await readConfigText(join(rootAbs, CONFIG_FILE), resolveLimits().maxConfigFileBytes, fs)
   const limits = resolveLimits(options.limits ?? {}, repoText ? parseRepoLimits(repoText) : {})
 
   const configRel = options.configPath ?? CONFIG_FILE
@@ -729,7 +737,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   if (!isInsideRoot(rootAbs, configAbs) && configAbs !== rootAbs) {
     throw new OutputRefusedError('architecture config path must be inside the scan root')
   }
-  const configText = await readConfigText(configAbs, limits.maxConfigFileBytes)
+  const configText = await readConfigText(configAbs, limits.maxConfigFileBytes, fs)
   if (options.configPath && configText === undefined) {
     throw new OutputRefusedError(`architecture config not found or unreadable: ${configRel}`)
   }
@@ -768,7 +776,8 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       respectToolIgnore: false,
       useDefaultIgnores: options.useDefaultIgnores,
       extraIgnorePatterns: options.extraIgnorePatterns,
-      omitPaths
+      omitPaths,
+      fs
     })
   } catch (error) {
     if (error instanceof MaxFilesExceeded || error instanceof ScanRootError) throw error
@@ -806,7 +815,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     if (language === 'php') return { adapter: phpAdapter, id: PHP_ADAPTER_ID, version: PHP_ADAPTER_VERSION }
     return { adapter: tsAdapter, id: TS_JS_ADAPTER_ID, version: TS_JS_ADAPTER_VERSION }
   }
-  const cache = new ContentCache(cacheDirectory ?? defaultCacheDir(rootAbs), cacheDirectory !== undefined)
+  const cache = new ContentCache(cacheDirectory ?? defaultCacheDir(rootAbs), cacheDirectory !== undefined, fs)
   const fingerprint = grammarFingerprint()
   const tag = limitsTag(limits)
   const incrementalHeader = scanCacheHeader(
@@ -818,7 +827,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   )
   let incremental: IncrementalScanCache | undefined
   if (manifestPath) {
-    incremental = await IncrementalScanCache.load(manifestPath, incrementalHeader) ?? new IncrementalScanCache(incrementalHeader)
+    incremental = await IncrementalScanCache.load(manifestPath, incrementalHeader, fs) ?? new IncrementalScanCache(incrementalHeader)
   }
   const texts = new Map<string, string>()
   const sources: Array<{ path: string; content: string; language: string | null }> = []
@@ -853,7 +862,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
         continue
       }
       const picked = adapterFor(file.language)
-      const outcome = await analyseFile(file, limits, picked.adapter, picked.id, picked.version, cache, fingerprint, tag, incremental)
+      const outcome = await analyseFile(file, limits, picked.adapter, picked.id, picked.version, cache, fingerprint, tag, incremental, fs)
       redactions += outcome.redactions
       records.push(outcome.record)
       fileSummaries[file.path] = outcome.fileSummary
@@ -870,7 +879,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     incremental.dropRemoved(new Set(walk.files.map(file => file.path)))
   }
 
-  await preloadConfigs(walk, texts, limits.maxConfigFileBytes)
+  await preloadConfigs(walk, texts, limits.maxConfigFileBytes, fs)
   const entries = findEntryCandidates(
     new Set(walk.files.map(file => file.path)),
     path => texts.get(path),
@@ -936,7 +945,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       // read on demand. Missing extended configs are skipped silently.
       const file = filesByPath.get(path)
       if (!file) return undefined
-      const text = await readConfigText(file.absPath, limits.maxConfigFileBytes)
+      const text = await readConfigText(file.absPath, limits.maxConfigFileBytes, fs)
       if (text !== undefined) texts.set(path, text)
       return text
     }
@@ -948,7 +957,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const goModules = new Map<string, string>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'go.mod') continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     const modulePath = parseGoModulePath(decodeSource(read.content).text)
     if (modulePath) goModules.set(parentPath(file.path) ?? ROOT_PATH, modulePath)
@@ -998,7 +1007,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const dartPackages = new Map<string, DartPackage>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'pubspec.yaml') continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     dartPackages.set(parentPath(file.path) ?? ROOT_PATH, parseDartPubspec(decodeSource(read.content).text))
   }
@@ -1024,7 +1033,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const scalaDependencies = new Set<string>()
   for (const file of walk.files) {
     if (!baseName(file.path).endsWith('.sbt')) continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     for (const dep of parseSbtDependencies(decodeSource(read.content).text)) scalaDependencies.add(dep)
   }
@@ -1039,7 +1048,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const rockspecDependencies = new Set<string>()
   for (const file of walk.files) {
     if (!baseName(file.path).endsWith('.rockspec')) continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     for (const dep of parseRockspecDependencies(decodeSource(read.content).text)) {
       rockspecDependencies.add(dep)
@@ -1060,7 +1069,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
     const name = baseName(file.path)
     const isGemfile = name === 'Gemfile' || name === 'gems.rb'
     if (!isGemfile && !name.endsWith('.gemspec')) continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     const text = decodeSource(read.content).text
     if (isGemfile) {
@@ -1079,7 +1088,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const swiftManifests = new Map<string, SwiftManifestTarget[]>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'Package.swift') continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     swiftManifests.set(parentPath(file.path) ?? ROOT_PATH, parseSwiftPackageManifest(decodeSource(read.content).text))
   }
@@ -1096,7 +1105,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const csharpProjects = new Map<string, string[]>()
   for (const file of walk.files) {
     if (!file.path.endsWith('.csproj')) continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     csharpProjects.set(file.path, parseCsprojProjectReferences(decodeSource(read.content).text))
   }
@@ -1106,7 +1115,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   let cHasDatabase = false
   for (const file of walk.files) {
     if (baseName(file.path) !== 'compile_commands.json') continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     const parsedDb = parseCompileCommands(decodeSource(read.content).text, parentPath(file.path) ?? ROOT_PATH, rootAbs)
     for (const [path, dirs] of parsedDb.perFile) {
@@ -1129,7 +1138,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
   const phpComposers = new Map<string, PhpComposerAutoload>()
   for (const file of walk.files) {
     if (baseName(file.path) !== 'composer.json') continue
-    const read = await readWalkedFile(file, limits.maxFileSizeBytes)
+    const read = await readWalkedFile(file, limits.maxFileSizeBytes, fs)
     if (!read.ok || read.binary) continue
     phpComposers.set(parentPath(file.path) ?? ROOT_PATH, parseComposerAutoload(decodeSource(read.content).text))
   }
@@ -1412,7 +1421,7 @@ export async function scanRepository(root: string, options: ScanOptions = {}): P
       createdAt: options.receiptTime ?? new Date(),
       options: receiptOptions,
       architectureConfigHash: architectureConfigHash(configText),
-      inputs: await hashInputFiles(walk.files),
+      inputs: await hashInputFiles(walk.files, fs),
       outputs: [{ name: basename(graphPath), sha256: graphSha256, bytes: graphBytes, reproducible: true }]
     })
     receipt = finalizeReceipt(body, options.receiptSigner)
