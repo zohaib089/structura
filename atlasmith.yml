@@ -62,12 +62,15 @@ architecture:
       paths: ["packages/skills/**"]
       policy: deny-undeclared
 
-    # Web app (dashboard, landing, static viewer). It reads brand constants and the
+    # Web app (dashboard, landing, static viewer, browser scan). It reads brand constants and the
     # scan-analysis report schema, and never imports the API's code. It talks to
     # the API over HTTP. Its sample viewer graph and unit tests read apps/web/fixtures.
+    # Browser scanning uses the engine's browser-scan entry (@atlasmith/engine/browser-scan), and its
+    # tests compare lists with the engine's own. The allow list names whole modules only, so it says
+    # "engine"; the web app should import only the browser-scan entry, never the Node entry.
     - name: web
       paths: ["apps/web/**"]
-      allow: [web, brand, scan-analysis, fixtures]
+      allow: [web, brand, scan-analysis, fixtures, engine]
       deny: [api]
 
     # Frozen SaaS API. It may use the engine and the offline packages, never the

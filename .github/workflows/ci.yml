@@ -68,11 +68,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: package-lock.json
 
+      # The web app scans in the browser with @atlasmith/engine/browser-scan, which is a workspace package built to dist/.
       - name: Install
-        working-directory: apps/web
         run: npm ci --ignore-scripts
+
+      - name: Build engine
+        run: npm run build -w packages/engine
 
       - name: Typecheck
         working-directory: apps/web

@@ -43,6 +43,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         component: () => import('../views/ViewerRouteView.vue')
       },
       {
+        path: '/scan',
+        name: 'local-scan',
+        component: () => import('../views/LocalScanView.vue')
+      },
+      {
         path: '/dashboard',
         redirect: to =>
           localizedDashboardRedirect('/w/pending', to.query, to.hash ?? '')
@@ -62,6 +67,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         path: `${localePath}/viewer`,
         name: 'localized-viewer',
         component: () => import('../views/ViewerRouteView.vue')
+      },
+      {
+        path: `${localePath}/scan`,
+        name: 'localized-local-scan',
+        component: () => import('../views/LocalScanView.vue')
       },
       {
         path: `${localePath}/dashboard`,

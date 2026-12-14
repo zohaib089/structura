@@ -8,6 +8,11 @@ const base = process.env.VITE_BASE ?? '/'
 export default defineConfig({
   base,
   plugins: [vue()],
+  optimizeDeps: {
+    // The scan worker is not reachable from index.html. Listing it lets Vite prebundle the engine's dependencies
+    // at start-up instead of finding them mid-scan, which would reload the page and drop a running scan.
+    entries: ['index.html', 'src/browser-scan/scan.worker.ts']
+  },
   server: {
     host: '0.0.0.0',
     fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] },

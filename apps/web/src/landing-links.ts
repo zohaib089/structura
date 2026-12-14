@@ -13,6 +13,8 @@ import { BRAND } from '../../../packages/brand/src/brand'
 export const LANDING_LINKS = {
   /** Locale-relative path, resolved with localizedPath(). */
   viewerPath: '/viewer',
+  /** Locale-relative path of the browser scan page (/:locale/scan). */
+  localScanPath: '/scan',
   /** Locale-relative paths into the hosted app. */
   scanPath: '/w/pending/new',
   projectsPath: '/w/pending',
