@@ -3,6 +3,7 @@ import { BRAND } from '../../../../../packages/brand/src/brand'
 import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useLandingCopy } from '../../composables/useLandingCopy'
 import { navigationMessages } from '../../services/navigation-messages'
+import { localScanMessages } from '../../services/local-scan-messages'
 import { useRoute } from 'vue-router'
 import { computed } from 'vue'
 import { isSupportedWebLocale } from '../../services/locale'
@@ -13,6 +14,10 @@ import GithubMark from './GithubMark.vue'
 import LandingCta from './LandingCta.vue'
 
 const copy = useLandingCopy()
+const localScanLabel = computed(() => {
+  const raw = route.params.locale
+  return localScanMessages(typeof raw === 'string' && isSupportedWebLocale(raw) ? raw : links.locale.value).localScanNavLink
+})
 
 const links = useLandingLinks()
 const route = useRoute()
@@ -41,6 +46,7 @@ const navMessages = computed(() => {
         <GithubMark />
         <span>{{ copy.nav.github }}</span>
       </a>
+      <LandingCta class="landing-nav__scan" data-testid="nav-local-scan" :to="links.localScan.value" variant="ghost" size="sm">{{ localScanLabel }}</LandingCta>
       <LandingCta class="landing-nav__viewer" :to="links.viewer.value" variant="ghost" size="sm">{{ copy.cta.viewer }}</LandingCta>
       <LandingCta v-if="links.app.value" :to="links.app.value.to" variant="neutral" size="sm">{{ links.app.value.label }}</LandingCta>
     </div>
@@ -116,6 +122,13 @@ const navMessages = computed(() => {
 
 @media (max-width: 1100px) {
   .landing-nav__links {
+    display: none;
+  }
+}
+/* The nav has no spare room for one more button below 1440px (French and Portuguese overflow at 1280px),
+   so the browser-scan link shows in the nav only on wide screens. The hero has the same link at every width. */
+@media (max-width: 1439px) {
+  .landing-nav__scan {
     display: none;
   }
 }

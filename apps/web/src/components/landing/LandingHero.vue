@@ -3,6 +3,7 @@ import { ArrowRight, CircleDot } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useLandingCopy } from '../../composables/useLandingCopy'
+import { localScanMessages } from '../../services/local-scan-messages'
 import { fillCopy } from '../../services/landing-page-copy'
 import { SAMPLE_NODES, type SampleNode } from '../../services/landing-sample-graph'
 import GithubMark from './GithubMark.vue'
@@ -12,6 +13,7 @@ import RadialSampleGraph from './RadialSampleGraph.vue'
 const copy = useLandingCopy()
 
 const links = useLandingLinks()
+const localScanLabel = computed(() => localScanMessages(links.locale.value).localScanNavLink)
 const inspected = ref<SampleNode | null>(null)
 
 const inspectTitle = computed(() => {
@@ -49,6 +51,7 @@ const inspectBody = computed(() =>
         <LandingCta :to="links.viewer.value" variant="amber" size="lg">
           {{ copy.cta.viewer }} <ArrowRight class="cta-arrow" aria-hidden="true" />
         </LandingCta>
+        <LandingCta :to="links.localScan.value" variant="ghost" size="lg" data-testid="hero-local-scan">{{ localScanLabel }}</LandingCta>
         <LandingCta to="#self-host" variant="ghost" size="lg">{{ copy.cta.selfHost }}</LandingCta>
         <LandingCta :to="links.repo" variant="ghost" size="lg"><GithubMark />{{ copy.cta.github }}</LandingCta>
       </div>

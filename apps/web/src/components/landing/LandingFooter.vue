@@ -4,12 +4,14 @@ import { BRAND } from '../../../../../packages/brand/src/brand'
 import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useLandingCopy } from '../../composables/useLandingCopy'
 import { navigationMessages } from '../../services/navigation-messages'
+import { localScanMessages } from '../../services/local-scan-messages'
 import BrandMark from '../brand/BrandMark.vue'
 import GithubMark from './GithubMark.vue'
 
 const copy = useLandingCopy()
 
 const links = useLandingLinks()
+const localScanLabel = computed(() => localScanMessages(links.locale.value).localScanNavLink)
 const year = new Date().getFullYear()
 const tagline = computed(() => navigationMessages(links.locale.value).brandTagline)
 </script>
@@ -31,6 +33,7 @@ const tagline = computed(() => navigationMessages(links.locale.value).brandTagli
             <ul aria-labelledby="landing-footer-product">
               <li><a href="#how">{{ copy.nav.how }}</a></li>
               <li><RouterLink :to="links.viewer.value">{{ copy.cta.viewer }}</RouterLink></li>
+              <li><RouterLink :to="links.localScan.value" data-testid="footer-local-scan">{{ localScanLabel }}</RouterLink></li>
               <li><a href="#self-host">{{ copy.footer.selfHost }}</a></li>
             </ul>
           </div>

@@ -1,10 +1,11 @@
 import type { WebLocale } from './locale'
-import type { localScanEn } from './local-scan-messages'
+import type { localScanEn } from './local-scan-en'
 
 type Messages = { [K in keyof typeof localScanEn]: string }
 
 export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages> = {
   pt: {
+    localScanNavLink: 'Analisar no navegador',
     localScanTitle: 'Analisar um projeto neste computador',
     localScanIntro: 'Escolha uma pasta ou um arquivo .zip. O {name} lê tudo aqui, no seu navegador. Nada é enviado.',
     localScanPickFolder: 'Escolher uma pasta',
@@ -36,6 +37,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: 'Grafo de {project}'
   },
   it: {
+    localScanNavLink: 'Analizza nel browser',
     localScanTitle: 'Analizza un progetto su questo computer',
     localScanIntro: 'Scegli una cartella o un file .zip. {name} lo legge qui, nel tuo browser. Non viene caricato nulla.',
     localScanPickFolder: 'Scegli una cartella',
@@ -67,6 +69,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: 'Grafo di {project}'
   },
   fr: {
+    localScanNavLink: 'Analyser dans le navigateur',
     localScanTitle: 'Analyser un projet sur cet ordinateur',
     localScanIntro: 'Choisissez un dossier ou un fichier .zip. {name} le lit ici, dans votre navigateur. Rien n’est envoyé.',
     localScanPickFolder: 'Choisir un dossier',
@@ -98,6 +101,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: 'Graphe de {project}'
   },
   nl: {
+    localScanNavLink: 'Scannen in de browser',
     localScanTitle: 'Een project op deze computer scannen',
     localScanIntro: 'Kies een map of een .zip-bestand. {name} leest het hier, in je browser. Er wordt niets geüpload.',
     localScanPickFolder: 'Een map kiezen',
@@ -129,6 +133,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: 'Graaf van {project}'
   },
   es: {
+    localScanNavLink: 'Analizar en el navegador',
     localScanTitle: 'Analizar un proyecto en este equipo',
     localScanIntro: 'Elige una carpeta o un archivo .zip. {name} lo lee aquí, en tu navegador. No se sube nada.',
     localScanPickFolder: 'Elegir una carpeta',
@@ -160,6 +165,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: 'Grafo de {project}'
   },
   ja: {
+    localScanNavLink: 'ブラウザーでスキャン',
     localScanTitle: 'このパソコン上のプロジェクトをスキャンする',
     localScanIntro: 'フォルダーまたは .zip ファイルを選んでください。{name} はブラウザー内で読み取ります。何もアップロードされません。',
     localScanPickFolder: 'フォルダーを選ぶ',
@@ -191,6 +197,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: '{project} のグラフ'
   },
   'zh-Hans': {
+    localScanNavLink: '在浏览器中扫描',
     localScanTitle: '扫描这台电脑上的项目',
     localScanIntro: '选择一个文件夹或 .zip 文件。{name} 在你的浏览器里读取它，不会上传任何内容。',
     localScanPickFolder: '选择文件夹',
@@ -222,6 +229,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: '{project} 的图'
   },
   hi: {
+    localScanNavLink: 'ब्राउज़र में स्कैन करें',
     localScanTitle: 'इस कंप्यूटर पर किसी प्रोजेक्ट को स्कैन करें',
     localScanIntro: 'एक फ़ोल्डर या .zip फ़ाइल चुनें। {name} उसे यहीं, आपके ब्राउज़र में पढ़ता है। कुछ भी अपलोड नहीं होता।',
     localScanPickFolder: 'फ़ोल्डर चुनें',
@@ -253,6 +261,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanViewerRegion: '{project} का ग्राफ़'
   },
   ur: {
+    localScanNavLink: 'براؤزر میں اسکین کریں',
     localScanTitle: 'اس کمپیوٹر پر کسی پراجیکٹ کو اسکین کریں',
     localScanIntro: 'ایک فولڈر یا zip فائل چنیں۔ {name} اسے یہیں، آپ کے براؤزر میں پڑھتا ہے۔ کچھ بھی اپ لوڈ نہیں ہوتا۔',
     localScanPickFolder: 'فولڈر چنیں',

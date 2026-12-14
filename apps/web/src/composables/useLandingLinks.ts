@@ -36,6 +36,7 @@ export function useLandingLinks() {
     app,
     home: computed(() => localizedPath(locale.value, '/')),
     viewer: computed(() => localizedPath(locale.value, LANDING_LINKS.viewerPath)),
+    localScan: computed(() => localizedPath(locale.value, LANDING_LINKS.localScanPath)),
     docs: LANDING_LINKS.docsUrl,
     selfHostDocs: LANDING_LINKS.selfHostDocsUrl,
     repo: LANDING_LINKS.repoUrl
