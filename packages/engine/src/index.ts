@@ -1,3 +1,4 @@
+import './runtime/node-platform.js'
 export * from './architecture/index.js'
 export * from './brand.js'
 export * from './limits.js'

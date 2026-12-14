@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
-import { nodeSourceFs, O_NOFOLLOW, type SourceFileHandle, type SourceFs } from '../fs/source-fs.js'
+import type { SourceFileHandle, SourceFs } from '../fs/source-fs.js'
+import { concatBytes, utf8Decode } from '../runtime/bytes.js'
+import { createSha256 } from '../runtime/hash.js'
+import { currentPlatform } from '../runtime/platform.js'
 import type { FailReason, SkipReason } from '../graph/types.js'
-
-export { O_NOFOLLOW }
 
 export interface FileIdentity {
   dev: number
@@ -10,7 +10,7 @@ export interface FileIdentity {
 }
 
 export type SafeReadResult =
-  | { ok: true; content: Buffer }
+  | { ok: true; content: Uint8Array }
   | { ok: false; status: 'skipped'; reason: SkipReason }
   | { ok: false; status: 'failed'; reason: FailReason }
 
@@ -22,7 +22,7 @@ const failure = (reason: FailReason): SafeReadResult => ({ ok: false, status: 'f
  *  2. `fstat(fd)`: must be a regular file whose (dev, ino) equal the walker's lstat (else `changed-during-scan`).
  *  3. Reads from the descriptor only, never more than `maxBytes` (a file can grow after the stat).
  */
-export async function readRegularFileSafely(absPath: string, expected: FileIdentity | undefined, maxBytes: number, fs: SourceFs = nodeSourceFs): Promise<SafeReadResult> {
+export async function readRegularFileSafely(absPath: string, expected: FileIdentity | undefined, maxBytes: number, fs: SourceFs = currentPlatform().fs): Promise<SafeReadResult> {
   let handle: SourceFileHandle | undefined
   try {
     handle = await fs.openRead(absPath)
@@ -30,17 +30,17 @@ export async function readRegularFileSafely(absPath: string, expected: FileIdent
     if (!stats.isFile()) return { ok: false, status: 'skipped', reason: 'not-regular-file' }
     if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino)) return failure('changed-during-scan')
     if (stats.size > maxBytes) return { ok: false, status: 'skipped', reason: 'too-large' }
-    const chunks: Buffer[] = []
+    const chunks: Uint8Array[] = []
     let total = 0
     for (;;) {
-      const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, maxBytes + 1 - total))
+      const buffer = new Uint8Array(Math.min(64 * 1024, maxBytes + 1 - total))
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
       if (bytesRead === 0) break
       total += bytesRead
       if (total > maxBytes) return { ok: false, status: 'skipped', reason: 'too-large' }
       chunks.push(buffer.subarray(0, bytesRead))
     }
-    return { ok: true, content: Buffer.concat(chunks, total) }
+    return { ok: true, content: concatBytes(chunks, total) }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ELOOP' || code === 'EMLINK') return failure('changed-during-scan')
@@ -60,7 +60,7 @@ export async function readRegularFileSafely(absPath: string, expected: FileIdent
 export async function hashRegularFileSafely(
   absPath: string,
   expected: FileIdentity | undefined,
-  fs: SourceFs = nodeSourceFs
+  fs: SourceFs = currentPlatform().fs
 ): Promise<{ ok: true; sha256: string; size: number } | { ok: false; reason: string }> {
   let handle: SourceFileHandle | undefined
   try {
@@ -68,8 +68,8 @@ export async function hashRegularFileSafely(
     const stats = await handle.stat()
     if (!stats.isFile()) return { ok: false, reason: 'not-regular-file' }
     if (expected && (stats.dev !== expected.dev || stats.ino !== expected.ino)) return { ok: false, reason: 'changed-during-scan' }
-    const hash = createHash('sha256')
-    const buffer = Buffer.allocUnsafe(64 * 1024)
+    const hash = createSha256()
+    const buffer = new Uint8Array(64 * 1024)
     let size = 0
     for (;;) {
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
@@ -89,7 +89,7 @@ export async function hashRegularFileSafely(
 }
 
 /** Reads a small config/ignore file as text, or `undefined` when absent, a symlink, not regular, oversized or unreadable. */
-export async function readConfigText(absPath: string, maxBytes: number, fs: SourceFs = nodeSourceFs): Promise<string | undefined> {
+export async function readConfigText(absPath: string, maxBytes: number, fs: SourceFs = currentPlatform().fs): Promise<string | undefined> {
   const result = await readRegularFileSafely(absPath, undefined, maxBytes, fs)
-  return result.ok ? result.content.toString('utf8') : undefined
+  return result.ok ? utf8Decode(result.content) : undefined
 }

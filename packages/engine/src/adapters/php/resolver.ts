@@ -1,4 +1,4 @@
-import { posix } from 'node:path'
+import { posix } from '../../runtime/posix-path.js'
 import type { ModuleResolver, ResolveOutcome } from '../adapter.js'
 
 export interface PhpPsr4Mapping {

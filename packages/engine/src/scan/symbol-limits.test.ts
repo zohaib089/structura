@@ -3,7 +3,7 @@ import test from 'node:test'
 import type { AdapterParseResult } from '../adapters/adapter.js'
 import { GraphBuilder } from '../graph/builder.js'
 import { fileId, symbolId } from '../graph/ids.js'
-import { addSymbols } from './scan.js'
+import { addSymbols } from './scan-core.js'
 
 test('a symbol id longer than 8192 UTF-16 units is omitted and addSymbols reports limit-exceeded', () => {
   const filePath = `p/${'a'.repeat(4088)}.ts`

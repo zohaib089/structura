@@ -1,21 +1,16 @@
-import { nodeSourceFs, readHandleText, type SourceFs } from '../fs/source-fs.js'
+import { readHandleText, type SourceFs } from '../fs/source-fs.js'
+import { nodeSourceFs, O_NOFOLLOW } from '../fs/node-source-fs.js'
 import { constants as fsConstants } from 'node:fs'
 import { open, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AdapterParseResult } from '../adapters/adapter.js'
 import { LIMITS } from '../limits.js'
-import { O_NOFOLLOW } from '../walker/safe-fs.js'
-import { contentHash, limitsTag, type CacheKey } from './content-cache.js'
+import type { CacheKey } from './content-cache.js'
+import { scanCacheHeader, type ScanCacheHeader } from './keys.js'
+
+export { scanCacheHeader, type ScanCacheHeader }
 
 export const SCAN_CACHE_FORMAT = 2
-
-export interface ScanCacheHeader {
-  engineVersion: string
-  schemaHash: string
-  limitsTag: string
-  grammarFingerprint: string
-  architectureConfigHash: string
-}
 
 interface StoredFileEntry {
   path: string
@@ -133,22 +128,6 @@ function validateDocument(parsed: unknown, expected: ScanCacheHeader): StoredFil
     files.push(item)
   }
   return files
-}
-
-export function scanCacheHeader(
-  engineVersion: string,
-  schemaHash: string,
-  limits: { maxIdentifierLength: number; maxSymbolsPerFile: number; maxEdgesPerFile: number },
-  grammarFingerprint: string,
-  architectureConfigHash: string
-): ScanCacheHeader {
-  return {
-    engineVersion,
-    schemaHash,
-    limitsTag: limitsTag(limits),
-    grammarFingerprint,
-    architectureConfigHash
-  }
 }
 
 /**

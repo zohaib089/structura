@@ -12,7 +12,7 @@
  * group are suppressed. Group ids are a short sha256 of the normalised block.
  */
 import { graphEmitsMessageCodes, messageFields, type MessageCodeId, type MessageParams } from './message-codes.js'
-import { createHash } from 'node:crypto'
+import { sha256Hex } from '../runtime/hash.js'
 import { compareStrings } from './ids.js'
 import type {
   DuplicateGroup,
@@ -211,7 +211,7 @@ function rawLineCount(content: string): number {
 }
 
 function blockId(norms: string[]): string {
-  return createHash('sha256').update(norms.join('\n'), 'utf8').digest('hex').slice(0, DUPLICATE_ID_LENGTH)
+  return sha256Hex(norms.join('\n')).slice(0, DUPLICATE_ID_LENGTH)
 }
 
 function charCount(norms: string[]): number {
@@ -344,7 +344,7 @@ function diagonalKey(left: WindowHit, right: WindowHit): string {
 }
 
 function blockKey(norms: string[]): string {
-  return createHash('sha256').update(norms.join('\n'), 'utf8').digest('hex')
+  return sha256Hex(norms.join('\n'))
 }
 
 function occurrenceAt(file: FileSequence, startIndex: number, length: number): DuplicateOccurrence {

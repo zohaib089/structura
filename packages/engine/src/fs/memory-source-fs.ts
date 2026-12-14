@@ -1,7 +1,8 @@
+import { utf8ByteLength, utf8Encode } from '../runtime/bytes.js'
 import type { SourceFileHandle, SourceFs, SourceStat } from './source-fs.js'
 
 type Entry =
-  | { kind: 'file'; data: Buffer; ino: number }
+  | { kind: 'file'; data: Uint8Array; ino: number }
   | { kind: 'dir'; ino: number }
   | { kind: 'symlink'; target: string; ino: number }
 
@@ -33,7 +34,7 @@ function normalize(path: string): string {
 
 /**
  * A read-only in-memory tree that behaves like a small POSIX filesystem: directories, files and symlinks, with
- * stable `dev` and `ino` values. Used to scan without touching disk (tests, and later a browser).
+ * stable `dev` and `ino` values. Used to scan without touching disk (tests, the browser).
  */
 export function createMemorySourceFs(input: MemorySourceFsInput): SourceFs {
   const entries = new Map<string, Entry>()
@@ -47,7 +48,7 @@ export function createMemorySourceFs(input: MemorySourceFsInput): SourceFs {
   for (const [raw, data] of Object.entries(input.files)) {
     const path = normalize(raw)
     ensureDir(parentOf(path))
-    entries.set(path, { kind: 'file', data: Buffer.from(typeof data === 'string' ? data : data), ino: nextIno++ })
+    entries.set(path, { kind: 'file', data: typeof data === 'string' ? utf8Encode(data) : new Uint8Array(data), ino: nextIno++ })
   }
   for (const [raw, target] of Object.entries(input.symlinks ?? {})) {
     const path = normalize(raw)
@@ -60,7 +61,7 @@ export function createMemorySourceFs(input: MemorySourceFsInput): SourceFs {
     isDirectory: () => entry.kind === 'dir',
     isSymbolicLink: () => entry.kind === 'symlink',
     // Like POSIX: a symlink's size is the byte length of its target.
-    size: entry.kind === 'file' ? entry.data.length : entry.kind === 'symlink' ? Buffer.byteLength(entry.target) : 0,
+    size: entry.kind === 'file' ? entry.data.length : entry.kind === 'symlink' ? utf8ByteLength(entry.target) : 0,
     dev: 1,
     ino: entry.ino
   })

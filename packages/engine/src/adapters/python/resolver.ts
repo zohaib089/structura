@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { posix } from 'node:path'
+import { PYTHON_STDLIB_MODULES } from '../../data/python-stdlib.js'
+import { posix } from '../../runtime/posix-path.js'
 import type { ModuleResolver, ResolveOutcome } from '../adapter.js'
 import type { InferredReason } from '../../graph/types.js'
 
@@ -10,7 +9,7 @@ export interface PythonResolverContext {
 }
 
 const stdlibModules = new Set(
-  (JSON.parse(readFileSync(fileURLToPath(new URL('../../../data/python-stdlib.json', import.meta.url)), 'utf8')) as { modules: string[] }).modules
+  PYTHON_STDLIB_MODULES
 )
 
 const TYPE_ONLY_STDLIB = new Set(['_typeshed'])

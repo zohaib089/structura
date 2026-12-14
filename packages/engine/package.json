@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./browser-scan": {
+      "types": "./dist/browser-scan.d.ts",
+      "default": "./dist/browser-scan.js"
+    },
     "./graph-reader": {
       "types": "./dist/graph/browser.d.ts",
       "default": "./dist/graph/browser.js"
@@ -27,7 +31,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --experimental-test-isolation=process --import tsx --test \"src/**/*.test.ts\" \"data/**/*.test.ts\"",
+    "test": "node --experimental-test-isolation=process --import tsx --import ./src/runtime/node-platform.ts --test \"src/**/*.test.ts\" \"data/**/*.test.ts\"",
     "schema": "tsx scripts/write-json-schema.ts"
   },
   "license": "ISC",

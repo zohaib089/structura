@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { posix } from 'node:path'
+import { NODE_BUILTIN_MODULES } from '../../data/node-builtins.js'
+import { posix } from '../../runtime/posix-path.js'
 import type { ModuleResolver, ResolveOutcome } from '../adapter.js'
 import type { InferredReason, UnresolvedReason } from '../../graph/types.js'
 import { LIMITS } from '../../limits.js'
@@ -27,7 +26,7 @@ const BUILD_DIR = /^(?:\.\/)?(?:dist|build|lib|out)\/(.*)$/
 const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i
 const CONDITIONS = ['source', 'import', 'default', 'require', 'node', 'types'] as const
 const builtins = new Set(
-  (JSON.parse(readFileSync(fileURLToPath(new URL('../../../data/node-builtins.json', import.meta.url)), 'utf8')) as { modules: string[] }).modules
+  NODE_BUILTIN_MODULES
 )
 
 interface TsConfigInfo {

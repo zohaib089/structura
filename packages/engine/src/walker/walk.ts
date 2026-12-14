@@ -1,4 +1,3 @@
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { IGNORE_FILE } from '../brand.js'
 import { compareStrings, isRepresentablePath } from '../graph/ids.js'
 import { LANGUAGES, type FailReason, type SkipReason } from '../graph/types.js'
@@ -8,7 +7,10 @@ import { HARD_EXCLUDED_NAMES, IgnoreStack, ruleLabel } from './ignore-rules.js'
 import { detectLanguage, needsShebangProbe, UNKNOWN_LANGUAGE, type LanguageInfo } from './languages.js'
 import { readConfigText, readRegularFileSafely, type FileIdentity } from './safe-fs.js'
 import { isSensitiveFileName } from './sensitive.js'
-import { nodeSourceFs, type SourceFs } from '../fs/source-fs.js'
+import type { SourceFs } from '../fs/source-fs.js'
+import { latin1Decode } from '../runtime/bytes.js'
+import { currentPlatform } from '../runtime/platform.js'
+import type { PathOps } from '../runtime/posix-path.js'
 
 const GRAPH_LANGUAGES = new Set<string>(LANGUAGES)
 
@@ -32,8 +34,10 @@ export interface WalkOptions {
    * Skipped before discovery and omitted from coverage entirely (unlike `hard:.git`).
    */
   omitPaths?: readonly string[]
-  /** Where to read from. Default: the local disk. */
+  /** Where to read from. Default: the platform's source (on Node, the local disk). */
   fs?: SourceFs
+  /** Path semantics of `fs`. Default: the platform's (native `node:path` on Node). */
+  path?: PathOps
   /** Called for diagnostics; never carries file contents. */
   onWarning?: (message: string) => void
 }
@@ -81,7 +85,7 @@ export class ScanRootError extends Error {
   readonly code = 'SCAN_ROOT_INVALID'
 }
 
-const isInside = (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(root.endsWith(sep) ? root : root + sep)
+const insideWith = (sep: string) => (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(root.endsWith(sep) ? root : root + sep)
 
 async function probeFirstLine(absPath: string, fs: SourceFs): Promise<string | undefined> {
   let handle
@@ -89,9 +93,9 @@ async function probeFirstLine(absPath: string, fs: SourceFs): Promise<string | u
     handle = await fs.openRead(absPath)
     const stats = await handle.stat()
     if (!stats.isFile()) return undefined
-    const buffer = Buffer.alloc(160)
+    const buffer = new Uint8Array(160)
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-    const text = buffer.subarray(0, bytesRead).toString('latin1')
+    const text = latin1Decode(buffer.subarray(0, bytesRead))
     const newline = text.indexOf('\n')
     return (newline === -1 ? text : text.slice(0, newline)).replace(/\r$/, '')
   } catch {
@@ -124,7 +128,9 @@ function includeMayReach(patterns: readonly string[], dir: string): boolean {
  * sees: `discovered = files.length + unnodedSkips.length + sum(ignored)`.
  */
 export async function walkRepository(root: string, options: WalkOptions = {}): Promise<WalkResult> {
-  const fs = options.fs ?? nodeSourceFs
+  const fs = options.fs ?? currentPlatform().fs
+  const { isAbsolute, join, resolve, sep } = options.path ?? currentPlatform().path
+  const isInside = insideWith(sep)
   const limits = resolveLimits(options.limits ?? {})
   const respectGitignore = options.respectGitignore ?? true
   const respectToolIgnore = options.respectToolIgnore ?? true
@@ -328,7 +334,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
 
 export interface WalkedRead {
   ok: true
-  content: Buffer
+  content: Uint8Array
   /** True when the bytes contain a NUL. Callers skip these as `binary` and do not decode or parse them. */
   binary: boolean
 }
@@ -340,7 +346,7 @@ export interface WalkedRead {
 export async function readWalkedFile(
   file: { absPath: string; dev?: number; ino?: number },
   maxBytes: number = LIMITS.maxFileSizeBytes.default,
-  fs: SourceFs = nodeSourceFs
+  fs: SourceFs = currentPlatform().fs
 ): Promise<WalkedRead | { ok: false; reason: SkipReason | FailReason }> {
   const expected: FileIdentity | undefined = file.dev !== undefined && file.ino !== undefined ? { dev: file.dev, ino: file.ino } : undefined
   const result = await readRegularFileSafely(file.absPath, expected, maxBytes, fs)
