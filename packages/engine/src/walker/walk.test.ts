@@ -221,3 +221,48 @@ test('unrepresentable names are skipped without a node and are not percent-encod
     cleanup()
   }
 })
+
+test('secret files and installed-library folders get no node, and secrets are never lstat-ed or opened', async () => {
+  const { root, cleanup } = makeTree({
+    'src/a.ts': 'export const a = 1\n',
+    '.env': 'SECRET=1\n',
+    'config/.env.production': 'SECRET=2\n',
+    'keys/id_rsa': 'PRIVATE\n',
+    'lib/python3.12/site-packages/flask/app.py': 'x = 1\n',
+    'vendor/github.com/x/y.go': 'package y\n',
+    'lua/vendor/init.lua': 'return {}\n',
+    'ios/Pods/Lib/Lib.swift': 'let a = 1\n',
+    'pkg.egg-info/PKG-INFO': 'Name: pkg\n'
+  })
+  try {
+    const touched: string[] = []
+    const { nodeSourceFs } = await import('../fs/node-source-fs.js')
+    const fs = {
+      ...nodeSourceFs,
+      lstat: (path: string) => { touched.push('lstat ' + path); return nodeSourceFs.lstat(path) },
+      openRead: (path: string) => { touched.push('open ' + path); return nodeSourceFs.openRead(path) },
+      readdir: (path: string) => { touched.push('readdir ' + path); return nodeSourceFs.readdir(path) },
+      readlink: (path: string) => { touched.push('readlink ' + path); return nodeSourceFs.readlink(path) }
+    }
+    const result = await walkRepository(root, { fs })
+    const paths = result.files.map(file => file.path)
+    assert.deepEqual(paths, ['lua/vendor/init.lua', 'src/a.ts'])
+    assert.equal(result.ignored.get('default:sensitive-file'), 3)
+    assert.equal(result.ignored.get('default:site-packages'), 1)
+    assert.equal(result.ignored.get('default:/vendor'), 1)
+    assert.equal(result.ignored.get('default:Pods'), 1)
+    assert.equal(result.ignored.get('default:*.egg-info'), 1)
+    for (const secret of ['.env', 'id_rsa']) {
+      assert.equal(result.ignoredPaths.some(path => path.includes(secret)), false, secret)
+      assert.equal(touched.some(entry => entry.includes(secret)), false, secret + ' touched: ' + touched.join(', '))
+    }
+    // Installed-library folders are never entered.
+    for (const lib of ['site-packages', 'vendor', 'Pods', 'egg-info']) {
+      assert.equal(touched.some(entry => entry.startsWith('readdir ') && entry.endsWith('/' + lib) && !entry.endsWith('/lua/vendor')), false, lib)
+      assert.equal(touched.some(entry => entry.startsWith('open ') && entry.includes('/' + lib + '/') && !entry.includes('/lua/vendor/')), false, lib)
+    }
+    accounted(result)
+  } finally {
+    cleanup()
+  }
+})

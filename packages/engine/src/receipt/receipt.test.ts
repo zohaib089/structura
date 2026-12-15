@@ -61,13 +61,14 @@ test('a scan writes a receipt that is deterministic and holds paths and hashes, 
     assert.equal(first.receipt.createdAt, FIXED_TIME.toISOString())
     assert.equal(first.receipt.format, 1)
     assert.equal(first.receipt.schemaVersion, first.output.graph.schemaVersion)
-    assert.deepEqual(first.receipt.inputs.files.map(file => file.path), ['.env', 'README.md', 'logo.png', 'src/main.ts', 'src/util.ts'])
-    // Sensitive and unsupported files are listed but never opened or hashed.
-    assert.equal(first.receipt.inputs.files[0]?.sha256, 'not-read')
-    assert.equal(first.receipt.inputs.files[2]?.sha256, 'not-read')
+    // Secret files (.env) are not listed at all: neither their path nor their size.
+    assert.deepEqual(first.receipt.inputs.files.map(file => file.path), ['README.md', 'logo.png', 'src/main.ts', 'src/util.ts'])
+    assert.equal(text.includes('.env'), false)
+    // Unsupported files are listed but never opened or hashed.
+    assert.equal(first.receipt.inputs.files[1]?.sha256, 'not-read')
     assert.equal(text.includes(sha256Hex('SECRET_PASSWORD=hunter2\n')), false)
     assert.equal(text.includes('hunter2'), false)
-    assert.equal(first.receipt.inputs.files[4]?.sha256, sha256Hex(readFileSync(join(root, 'src/util.ts'))))
+    assert.equal(first.receipt.inputs.files[3]?.sha256, sha256Hex(readFileSync(join(root, 'src/util.ts'))))
     assert.equal(first.receipt.outputs[0]?.name, 'graph.json')
     assert.equal(first.receipt.outputs[0]?.sha256, sha256Hex(first.output.graphJson))
     assert.equal(first.receipt.receiptHash, computeReceiptHash(first.receipt))

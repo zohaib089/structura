@@ -62,7 +62,7 @@ Readable, path-based, stable, no hashes (diff-friendly, debuggable). Node id is 
 ### Q-6 `--include` vs ignores
 Three layers, reported honestly:
 1. **Hard excludes, never overridable**: the output dir, the cache dir, `.git`, and anything that resolves outside the scan root. Counted in coverage as `ignored: hard:<name>`.
-2. **Default ignores** (`node_modules`, build output dirs, virtualenvs, `__pycache__`, and the repo's own `.gitignore` patterns, parsed in-process): overridable by an explicit `--include <glob>`.
+2. **Default ignores** (`node_modules`, build output dirs, virtualenvs, `__pycache__`, and the repo's own `.gitignore` patterns, parsed in-process): overridable by an explicit `--include <glob>`. Since 2026-12-15 this list also covers installed-library folders (`site-packages/`, top-level `/vendor/`, `Pods/` and others; see the graph-json-v1 changelog), and secret files are dropped without a node, counted as `default:sensitive-file`.
 3. Global git config and `core.excludesFile` are never read (also answers Q-14).
 - Coverage reports every ignore rule that matched anything as `{rule, count}` with `rule` like `default:node_modules`, `gitignore:/dist`, `hard:.git`. Ignored files are counted, not given nodes. Non-ignored files always get a file node, including unsupported languages, so coverage is loud.
 

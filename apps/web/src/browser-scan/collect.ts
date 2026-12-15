@@ -80,7 +80,8 @@ export async function collectFromDirectoryHandle(root: DirectoryLike, limits: Li
       }
       const path = prefix ? `${prefix}/${entry.name}` : entry.name
       if (entry.kind === 'directory') {
-        if (isIgnoredDirectoryName(entry.name)) {
+        // A top-level `vendor/` holds vendored dependencies (engine pattern `/vendor/`).
+        if (isIgnoredDirectoryName(entry.name) || path === 'vendor') {
           skipped.ignored += 1
           skipped.total += 1
           continue
