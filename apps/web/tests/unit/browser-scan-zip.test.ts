@@ -115,16 +115,65 @@ describe('readZip', () => {
     expect(failure(() => readZip(zip({ 'node_modules/a.js': text('x'), '.env': text('x') }))).code).toBe('empty')
   })
 
-  it('never unpacks more than the size the index declared, so the size limits hold even if the index lies', () => {
+  it('stops when an entry unpacks to more than the size the index declared, so a lying index cannot hide a bomb', () => {
     const bytes = zip({ 'a.ts': text('x'.repeat(200)) })
-    // The central directory is at the end: claim a smaller uncompressed size (offset 24 in the central header).
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    let index = bytes.length - 22
-    while (index > 0 && view.getUint32(index, true) !== 0x06054b50) index -= 1
-    const central = view.getUint32(index + 16, true)
-    view.setUint32(central + 24, 50, true)
+    lieAboutSize(bytes, 0, 50)
+    const error = failure(() => readZip(bytes))
+    expect(error.code).toBe('zip-bomb')
+  })
+
+  it('reads a normally compressed zip of a big repo, including a large, very repetitive file', () => {
+    // Like vscode's 1.3 MB bitmap, which shrinks about 370:1 and used to be refused as a zip bomb.
+    const bitmap = new Uint8Array(1307136)
+    for (let i = 0; i < bitmap.length; i += 1) bitmap[i] = i % 4096 < 4000 ? 255 : (i * 7) % 251
+    const entries: Zippable = { 'repo-main/resources/big.bmp': bitmap }
+    for (let i = 0; i < 300; i += 1) entries['repo-main/src/f' + i + '.ts'] = text(('export const value' + i + ' = ' + i + '\n').repeat(40))
+    const bytes = zip(entries)
     const result = readZip(bytes)
-    expect(result.files[0]?.size).toBe(50)
-    expect((result.files[0]?.source as Uint8Array).length).toBe(50)
+    expect(result.files).toHaveLength(301)
+    expect((result.files.find(file => file.path === 'resources/big.bmp')?.source as Uint8Array).length).toBe(bitmap.length)
+  })
+
+  it('still refuses a single huge zero-filled entry', () => {
+    const bomb = zip({ 'ok.ts': text('1'), 'big.bin': new Uint8Array(20 * 1024 * 1024) })
+    expect(failure(() => readZip(bomb)).code).toBe('zip-bomb')
+  })
+
+  it('refuses a 42.zip-style bomb at the level where the zeros are, and reads the outer zip of small nested zips', () => {
+    const leaf = zip({ '0.bin': new Uint8Array(4 * 1024 * 1024) })
+    expect(failure(() => readZip(leaf)).code).toBe('zip-bomb')
+    let outer: Uint8Array = leaf
+    for (let level = 0; level < 3; level += 1) {
+      const next: Zippable = {}
+      for (let i = 0; i < 8; i += 1) next[i + '.zip'] = outer
+      outer = zip(next)
+    }
+    // Nested zips are never unpacked again, so the outer zip only holds 8 small zip files.
+    const result = readZip(outer)
+    expect(result.files).toHaveLength(8)
+  })
+
+  it('stops while streaming when the unpacked files together pass the size limit, even if the index understates them', () => {
+    const bytes = zip({ 'a.ts': text('a'.repeat(3000)), 'b.ts': text('b'.repeat(3000)) })
+    // Declare 10 bytes each in the index so the size check before unpacking passes, with a 4,000 byte limit.
+    lieAboutSize(bytes, 0, 10)
+    lieAboutSize(bytes, 1, 10)
+    const error = failure(() => readZip(bytes, { ...limits, maxSourceBytes: 4000 }))
+    expect(error.code).toBe('zip-bomb')
   })
 })
+
+/** Rewrites the uncompressed size of the n-th central directory header. */
+function lieAboutSize(bytes: Uint8Array, n: number, size: number): void {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let index = bytes.length - 22
+  while (index > 0 && view.getUint32(index, true) !== 0x06054b50) index -= 1
+  let central = view.getUint32(index + 16, true)
+  for (let i = 0; i < n; i += 1) {
+    const nameLen = view.getUint16(central + 28, true)
+    const extraLen = view.getUint16(central + 30, true)
+    const commentLen = view.getUint16(central + 32, true)
+    central += 46 + nameLen + extraLen + commentLen
+  }
+  view.setUint32(central + 24, size, true)
+}

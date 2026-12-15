@@ -28,6 +28,7 @@ export const localScanEn = {
   localScanErrZipUnsupported: 'This zip uses a compression method we cannot read. Make a new zip with standard compression.',
   localScanErrFailed: 'Something went wrong while scanning. {detail}',
   localScanErrGraph: 'The scan finished, but the result could not be shown.',
+  localScanErrGraphTooLarge: 'The scan finished, but the graph is too big to show in the browser. For a project this big, use the {name} CLI.',
   localScanHome: '{name}, home',
   localScanViewerRegion: 'Graph of {project}'
 }

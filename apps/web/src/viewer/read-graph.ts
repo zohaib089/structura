@@ -170,8 +170,9 @@ function readDocument(value: unknown, schemaVersion: string, paths: string[]): G
   edges.forEach((edge, index) => {
     if (!nodesById.has(edge.source)) push(paths, pointer(['edges', index, 'source']))
     if (!nodesById.has(edge.target)) push(paths, pointer(['edges', index, 'target']))
-    // A function that calls itself (recursion) is a real 1.1 calls self-edge; any other self-edge is invalid.
-    if (edge.source === edge.target && edge.type !== 'calls') push(paths, pointer(['edges', index, 'target']))
+    // A function that calls itself (recursion) is a real 1.1 calls self-edge, and a file can import itself
+    // (for example django/conf/__init__.py importing django.conf). Any other self-edge is invalid.
+    if (edge.source === edge.target && edge.type !== 'calls' && edge.type !== 'imports') push(paths, pointer(['edges', index, 'target']))
     const key = edgeKey(edge)
     if (edgeKeys.has(key)) push(paths, pointer(['edges', index]))
     else edgeKeys.set(key, index)

@@ -33,6 +33,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'Este zip usa um método de compactação que não conseguimos ler. Crie um novo zip com a compactação padrão.',
     localScanErrFailed: 'Algo deu errado durante a análise. {detail}',
     localScanErrGraph: 'A análise terminou, mas não foi possível mostrar o resultado.',
+    localScanErrGraphTooLarge: 'A análise terminou, mas o grafo é grande demais para mostrar no navegador. Para projetos desse tamanho, use a CLI do {name}.',
     localScanHome: '{name}, página inicial',
     localScanViewerRegion: 'Grafo de {project}'
   },
@@ -65,6 +66,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'Questo zip usa un metodo di compressione che non sappiamo leggere. Crea un nuovo zip con la compressione standard.',
     localScanErrFailed: 'Qualcosa è andato storto durante l’analisi. {detail}',
     localScanErrGraph: 'L’analisi è finita, ma non è stato possibile mostrare il risultato.',
+    localScanErrGraphTooLarge: 'L’analisi è finita, ma il grafo è troppo grande per essere mostrato nel browser. Per progetti di queste dimensioni usa la CLI di {name}.',
     localScanHome: '{name}, pagina iniziale',
     localScanViewerRegion: 'Grafo di {project}'
   },
@@ -97,6 +99,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'Ce zip utilise une méthode de compression que nous ne savons pas lire. Créez un nouveau zip avec la compression standard.',
     localScanErrFailed: 'Un problème est survenu pendant l’analyse. {detail}',
     localScanErrGraph: 'L’analyse est terminée, mais le résultat n’a pas pu être affiché.',
+    localScanErrGraphTooLarge: 'L’analyse est terminée, mais le graphe est trop volumineux pour être affiché dans le navigateur. Pour un projet de cette taille, utilisez la CLI de {name}.',
     localScanHome: '{name}, accueil',
     localScanViewerRegion: 'Graphe de {project}'
   },
@@ -129,6 +132,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'Deze zip gebruikt een compressiemethode die we niet kunnen lezen. Maak een nieuwe zip met standaardcompressie.',
     localScanErrFailed: 'Er ging iets mis tijdens het scannen. {detail}',
     localScanErrGraph: 'De scan is klaar, maar het resultaat kon niet worden getoond.',
+    localScanErrGraphTooLarge: 'De scan is klaar, maar de graaf is te groot om in de browser te tonen. Gebruik voor zo’n groot project de {name}-CLI.',
     localScanHome: '{name}, startpagina',
     localScanViewerRegion: 'Graaf van {project}'
   },
@@ -161,6 +165,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'Este zip usa un método de compresión que no sabemos leer. Crea un zip nuevo con la compresión estándar.',
     localScanErrFailed: 'Algo salió mal durante el análisis. {detail}',
     localScanErrGraph: 'El análisis terminó, pero no se pudo mostrar el resultado.',
+    localScanErrGraphTooLarge: 'El análisis terminó, pero el grafo es demasiado grande para mostrarlo en el navegador. Para un proyecto de este tamaño, usa la CLI de {name}.',
     localScanHome: '{name}, inicio',
     localScanViewerRegion: 'Grafo de {project}'
   },
@@ -193,6 +198,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'この zip は読み取れない圧縮方式を使っています。標準の圧縮で zip を作り直してください。',
     localScanErrFailed: 'スキャン中に問題が起きました。{detail}',
     localScanErrGraph: 'スキャンは完了しましたが、結果を表示できませんでした。',
+    localScanErrGraphTooLarge: 'スキャンは完了しましたが、グラフが大きすぎてブラウザでは表示できません。これほど大きなプロジェクトには {name} CLI を使ってください。',
     localScanHome: '{name} のホーム',
     localScanViewerRegion: '{project} のグラフ'
   },
@@ -225,6 +231,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: '这个 zip 使用了我们无法读取的压缩方式。请用标准压缩重新生成 zip。',
     localScanErrFailed: '扫描时出了问题。{detail}',
     localScanErrGraph: '扫描已完成，但无法显示结果。',
+    localScanErrGraphTooLarge: '扫描已完成，但图太大，无法在浏览器中显示。这么大的项目请使用 {name} CLI。',
     localScanHome: '{name}，主页',
     localScanViewerRegion: '{project} 的图'
   },
@@ -257,6 +264,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'इस zip में ऐसा कंप्रेशन तरीका है जिसे हम नहीं पढ़ सकते। सामान्य कंप्रेशन के साथ नया zip बनाएँ।',
     localScanErrFailed: 'स्कैन के दौरान कुछ गड़बड़ हो गई। {detail}',
     localScanErrGraph: 'स्कैन पूरा हो गया, लेकिन नतीजा दिखाया नहीं जा सका।',
+    localScanErrGraphTooLarge: 'स्कैन पूरा हो गया, लेकिन ग्राफ़ ब्राउज़र में दिखाने के लिए बहुत बड़ा है। इतने बड़े प्रोजेक्ट के लिए {name} CLI इस्तेमाल करें।',
     localScanHome: '{name}, होम',
     localScanViewerRegion: '{project} का ग्राफ़'
   },
@@ -289,6 +297,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanErrZipUnsupported: 'اس zip میں ایسا کمپریشن طریقہ ہے جسے ہم نہیں پڑھ سکتے۔ عام کمپریشن کے ساتھ نئی zip بنائیں۔',
     localScanErrFailed: 'اسکین کے دوران کچھ گڑبڑ ہو گئی۔ {detail}',
     localScanErrGraph: 'اسکین مکمل ہو گیا، لیکن نتیجہ دکھایا نہیں جا سکا۔',
+    localScanErrGraphTooLarge: 'اسکین مکمل ہو گیا، لیکن گراف براؤزر میں دکھانے کے لیے بہت بڑا ہے۔ اتنے بڑے پراجیکٹ کے لیے {name} CLI استعمال کریں۔',
     localScanHome: '{name}، ہوم',
     localScanViewerRegion: '{project} کا گراف'
   }

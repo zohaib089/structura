@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { BRAND } from '../../../../packages/brand/src/brand'
 import { inputErrorText } from '../browser-scan/error-text'
 import { formatBytes, isolate } from '../browser-scan/format'
-import { BROWSER_SCAN_LIMITS } from '../browser-scan/limits'
+import { browserScanLimits } from '../browser-scan/limits'
 import type { ScanPhase, ScanStats } from '../browser-scan/protocol'
 import { startScan } from '../browser-scan/scan-client'
 import BrandMark from '../components/brand/BrandMark.vue'
@@ -50,10 +50,11 @@ const folderInput = ref<HTMLInputElement | null>(null)
 const zipInput = ref<HTMLInputElement | null>(null)
 let cancelScan: (() => void) | null = null
 
+const scanLimits = browserScanLimits()
 const limitsText = computed(() =>
   fillLocalScanText(messages.value.localScanLimits, {
-    files: numbers.value.format(BROWSER_SCAN_LIMITS.maxFiles),
-    size: formatBytes(BROWSER_SCAN_LIMITS.maxSourceBytes, locale.value),
+    files: numbers.value.format(scanLimits.maxFiles),
+    size: formatBytes(scanLimits.maxSourceBytes, locale.value),
     name: BRAND.name
   })
 )
@@ -101,14 +102,21 @@ async function run(request: Parameters<typeof startScan>[0]) {
     status.value = 'error'
     return
   }
+  if (reply.type === 'graph-too-large') {
+    errorText.value = fillLocalScanText(messages.value.localScanErrGraphTooLarge, { name: BRAND.name })
+    status.value = 'error'
+    return
+  }
   if (reply.type === 'failed') {
     errorText.value = fillLocalScanText(messages.value.localScanErrFailed, { detail: reply.message })
     status.value = 'error'
     return
   }
-  const parsed = await parseGraphFile(new Blob([reply.graphJson], { type: 'application/json' })).promise
+  const parsed = await parseGraphFile(new Blob([reply.graphBytes as BlobPart], { type: 'application/json' })).promise
   if (!parsed.ok) {
-    errorText.value = messages.value.localScanErrGraph
+    errorText.value = parsed.error.code === 'too-large'
+      ? fillLocalScanText(messages.value.localScanErrGraphTooLarge, { name: BRAND.name })
+      : messages.value.localScanErrGraph
     status.value = 'error'
     return
   }
