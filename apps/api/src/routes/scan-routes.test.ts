@@ -1141,3 +1141,41 @@ test('diff route rejects bad input and scans that are not comparable', async () 
     await api.app.close()
   }
 })
+
+test('cancelling a scan that a worker started meanwhile answers 409 and leaves the worker job alone', async () => {
+  const api = createScanApi()
+  try {
+    const created = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer valid-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo' }
+    })
+    const scanId = created.json().scan.id as string
+    const scans = api.scans as Map<string, Record<string, unknown>>
+    // Simulate the race: the scan is still reported as queued when loaded, but a worker starts it before the update.
+    const original = scans.get(scanId)!
+    let reads = 0
+    const proxy = new Proxy(original, {
+      get(target, key) {
+        if (key === 'status') {
+          reads += 1
+          if (reads === 1) return 'queued'
+          target.status = 'running'
+        }
+        return Reflect.get(target, key)
+      }
+    })
+    scans.set(scanId, proxy as Record<string, unknown>)
+    const cancelled = await api.app.inject({
+      method: 'POST',
+      url: `/api/workspaces/workspace-1/scans/${scanId}/cancel`,
+      headers: { authorization: 'Bearer valid-session' }
+    })
+    scans.set(scanId, original)
+    assert.equal(cancelled.statusCode, 409, cancelled.body)
+    assert.equal(original.status, 'running')
+  } finally {
+    await api.app.close()
+  }
+})

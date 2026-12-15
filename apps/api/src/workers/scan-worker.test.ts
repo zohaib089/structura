@@ -52,7 +52,7 @@ function createScanStore(entries: Array<[string, Record<string, unknown>]>) {
     if (text.startsWith('SELECT id, workspace_id')) {
       return { rows: scans.get(String(params[0])) ? [scans.get(String(params[0]))!] : [] }
     }
-    if (text.startsWith('UPDATE workspace_scans')) {
+    if (text.startsWith('UPDATE workspace_scans') || (text.includes('UPDATE workspace_scans') && text.startsWith('WITH held'))) {
       const onlyIfRunning = text.includes(' AND status =')
       const scanId = String(params[Number(text.match(/WHERE id = \$(\d+)/)?.[1]) - 1])
       const scan = scans.get(scanId)

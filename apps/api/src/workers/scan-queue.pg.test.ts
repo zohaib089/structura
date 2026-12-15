@@ -5,7 +5,9 @@ import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceQuery } from '../db/types.js'
 import {
   claimScanJob,
-  closeScanJob,
+  closeClaimedScanJob,
+  closePendingScanJob,
+  failExhaustedClaim,
   enqueueScanJob,
   failExhaustedScanJobs,
   finishScanJob,
@@ -160,7 +162,7 @@ suite('a job that used all its attempts is failed instead of retried; cancelled 
 
     await queuedScan(h, 'c')
     await h.pool.query(`UPDATE workspace_scans SET status = 'cancelled' WHERE id = 'c'`)
-    await closeScanJob(h.query, 'c')
+    await closePendingScanJob(h.query, 'c')
     assert.equal(await claimScanJob(h.query, 'w'), null)
   } finally {
     await h.close()
@@ -200,5 +202,138 @@ suite('jobs survive a restart: they live in the table, and a new connection clai
     h.pool = new pg.Pool({ connectionString: target.toString(), max: 1 })
   } finally {
     await h.close().catch(() => undefined)
+  }
+})
+
+const state = async (h: Harness, id: string) => (await h.pool.query(
+  `SELECT s.status, s.error_message, s.upload_payload, j.state AS job_state, j.attempts, j.lease_owner,
+          (j.lease_expires_at > NOW()) AS lease_live
+   FROM workspace_scans s JOIN workspace_scan_jobs j ON j.scan_id = s.id WHERE s.id = $1`, [id]
+)).rows[0]
+const expire = (h: Harness, id: string) => h.pool.query(`UPDATE workspace_scan_jobs SET lease_expires_at = NOW() - INTERVAL '1 second' WHERE scan_id = $1`, [id])
+
+suite('review finding 1: an exhausted job is never re-leased, and is failed terminally even when a drain runs first', async () => {
+  const h = await harness()
+  try {
+    await h.pool.query(
+      `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, upload_payload, status) VALUES ('ex', 'w1', 'u1', 'upload', 'cGF5bG9hZA==', 'queued')`
+    )
+    await enqueueScanJob(h.query, 'ex')
+    for (let index = 0; index < 3; index += 1) {
+      const claim = await claimScanJob(h.query, 'w')
+      assert.equal(claim?.attempts, index + 1)
+      if (index === 0) await h.pool.query(`UPDATE workspace_scans SET status = 'running' WHERE id = 'ex'`)
+      await expire(h, 'ex')
+    }
+    let before = await state(h, 'ex')
+    assert.equal(before.job_state, 'claimed')
+    assert.equal(before.attempts, 3)
+
+    // A drain (for example from enqueueWorkspaceScan) before maintenance: the exhausted job is not handed out.
+    assert.equal(await claimScanJob(h.query, 'drain-from-enqueue'), null)
+    before = await state(h, 'ex')
+    assert.equal(before.attempts, 3)
+    assert.equal(before.lease_live, false, 'no fresh lease')
+
+    assert.deepEqual(await failExhaustedScanJobs(h.query, new Date()), ['ex'])
+    const after = await state(h, 'ex')
+    assert.equal(after.status, 'failed')
+    assert.equal(after.job_state, 'done')
+    assert.equal(after.upload_payload, null, 'the archive is dropped with the terminal state')
+    assert.match(after.error_message, /repeated interrupted attempts/)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('review finding 1: failExhaustedClaim fails the scan and closes the job under the claim token only', async () => {
+  const h = await harness()
+  try {
+    await queuedScan(h, 'fz')
+    const first = await claimScanJob(h.query, 'a')
+    await expire(h, 'fz')
+    const second = await claimScanJob(h.query, 'b')
+    assert.equal(await failExhaustedClaim(h.query, first!, new Date()), false, 'a stale token changes nothing')
+    assert.equal((await state(h, 'fz')).job_state, 'claimed')
+    assert.equal(await failExhaustedClaim(h.query, second!, new Date()), true)
+    const after = await state(h, 'fz')
+    assert.equal(after.status, 'failed')
+    assert.equal(after.job_state, 'done')
+  } finally {
+    await h.close()
+  }
+})
+
+suite('review finding 2: a stale worker cannot close the job of the new holder', async () => {
+  const h = await harness()
+  try {
+    await queuedScan(h, 'st')
+    const a = await claimScanJob(h.query, 'A') // scan still queued; A stalls before setting running
+    await expire(h, 'st')
+    const b = await claimScanJob(h.query, 'B')
+    assert.equal(a?.scanStatus, 'queued')
+    assert.equal(b?.scanStatus, 'queued')
+    await h.pool.query(`UPDATE workspace_scans SET status = 'running' WHERE id = 'st'`)
+    // A resumes, sees running with reclaim=false, and closes its own claim only.
+    assert.equal(await closeClaimedScanJob(h.query, a!), false)
+    const held = await state(h, 'st')
+    assert.equal(held.job_state, 'claimed')
+    assert.equal(held.lease_owner, b!.leaseOwner)
+    const bWrite = await h.pool.query(
+      `UPDATE workspace_scans SET status = 'succeeded' WHERE id = 'st' AND status = 'running' AND EXISTS (SELECT 1 FROM workspace_scan_jobs j WHERE j.scan_id = workspace_scans.id AND j.lease_owner = $1 AND j.state = 'claimed')`,
+      [b!.leaseOwner]
+    )
+    assert.equal(bWrite.rowCount, 1, "B's fenced success write still applies")
+    assert.equal(await finishScanJob(h.query, b!), true)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('review finding 3: cancelling a queued scan closes only an unclaimed job', async () => {
+  const h = await harness()
+  try {
+    await queuedScan(h, 'cq')
+    const claimed = await claimScanJob(h.query, 'worker')
+    await h.pool.query(`UPDATE workspace_scans SET status = 'running' WHERE id = 'cq'`)
+    // The cancel handler's conditional update finds the scan no longer queued, so the job is left to its worker.
+    const cancelled = await h.pool.query(`UPDATE workspace_scans SET status = 'cancelled' WHERE id = 'cq' AND status = 'queued' RETURNING id`)
+    assert.equal(cancelled.rowCount, 0)
+    await closePendingScanJob(h.query, 'cq')
+    assert.equal((await state(h, 'cq')).lease_owner, claimed!.leaseOwner)
+
+    await queuedScan(h, 'cp')
+    await h.pool.query(`UPDATE workspace_scans SET status = 'cancelled' WHERE id = 'cp' AND status = 'queued'`)
+    await closePendingScanJob(h.query, 'cp')
+    assert.equal((await state(h, 'cp')).job_state, 'done')
+  } finally {
+    await h.close()
+  }
+})
+
+suite('review finding 4: fenced writes lock the job row, so a re-claim skips the job until they finish', async () => {
+  const h = await harness()
+  const writer = await h.pool.connect()
+  try {
+    await queuedScan(h, 'lk')
+    const claim = await claimScanJob(h.query, 'holder')
+    await expire(h, 'lk')
+    await writer.query('BEGIN')
+    // The fenced update's CTE locks the job row FOR SHARE until the statement's transaction ends.
+    await writer.query(
+      `WITH held AS MATERIALIZED (
+         SELECT scan_id FROM workspace_scan_jobs WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed' FOR SHARE
+       )
+       UPDATE workspace_scans SET step = 'saving' WHERE id = $1 AND EXISTS (SELECT 1 FROM held)`,
+      ['lk', claim!.leaseOwner]
+    )
+    // A claim uses SKIP LOCKED, so it skips the locked job instead of taking it over.
+    assert.equal(await claimScanJob(h.query, 'other'), null, 'the re-claim cannot take a job whose fenced write holds it')
+    await writer.query('COMMIT')
+    const after = await claimScanJob(h.query, 'other')
+    assert.equal(after?.scanId, 'lk')
+  } finally {
+    writer.release()
+    await h.close()
   }
 })

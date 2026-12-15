@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { GraphReadError, readGraph, serializeGraph, GRAPH_SCHEMA_VERSION } from '@atlasmith/engine'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { serializeScan } from '../workers/scan-contracts.js'
+import { omitDocSummaries } from '../workers/scan-worker.js'
 import { hasProjectAccess } from '../services/project-access.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
@@ -175,7 +176,8 @@ export function registerBrowserScanRoutes(
       const id = randomUUID()
       const finishedAt = new Date()
       // Store the canonical serialization, so the stored graph is exactly what the engine would write.
-      const stored = JSON.parse(serializeGraph(graph)) as unknown
+      // Same privacy rule as hosted scans: docSummary (source-comment text) is never stored.
+      const stored = omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown)
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
         return query(

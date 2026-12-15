@@ -165,3 +165,18 @@ test('a project the user cannot access is refused', async () => {
     await api.app.close()
   }
 })
+
+test('browser uploads never store docSummary, like hosted scans', async () => {
+  const api = createApi()
+  try {
+    const graph = JSON.parse(GRAPH) as { nodes: Array<Record<string, unknown>> }
+    const target = graph.nodes.find(node => node.kind === 'file') ?? graph.nodes[0]!
+    target.docSummary = 'Internal note: contact ops@example.test'
+    const response = await api.app.inject({ method: 'POST', url: URL_, headers: auth(), payload: JSON.stringify(graph) })
+    assert.equal(response.statusCode, 201, response.body)
+    const stored = [...api.scans.values()][0]!.graph_json as { nodes: Array<Record<string, unknown>> }
+    assert.equal(stored.nodes.some(node => 'docSummary' in node), false)
+  } finally {
+    await api.app.close()
+  }
+})

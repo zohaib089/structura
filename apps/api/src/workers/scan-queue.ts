@@ -61,7 +61,7 @@ export async function claimScanJob(
        JOIN workspace_scans s ON s.id = j.scan_id
        WHERE s.status IN ('queued', 'running')
          AND ((j.state = 'pending' AND j.available_at <= NOW())
-           OR (j.state = 'claimed' AND j.lease_expires_at <= NOW()))
+           OR (j.state = 'claimed' AND j.lease_expires_at <= NOW() AND j.attempts < j.max_attempts))
        ORDER BY j.available_at, j.created_at, j.scan_id
        FOR UPDATE OF j SKIP LOCKED
        LIMIT 1
@@ -120,14 +120,56 @@ export async function finishScanJob(query: WorkspaceQuery, claim: ScanJobClaim):
   return result.rows.length > 0
 }
 
-/** Ends the job of a scan that was cancelled or otherwise left queued/running without the worker. */
-export async function closeScanJob(query: WorkspaceQuery, scanId: string): Promise<void> {
+/**
+ * Ends this claim's job when the scan is not runnable for it (cancelled, finished, or running under another
+ * claim). Fenced by the lease token: if another worker took the job over, its claim is left alone.
+ */
+export async function closeClaimedScanJob(query: WorkspaceQuery, claim: ScanJobClaim): Promise<boolean> {
+  const result = await query(
+    `UPDATE workspace_scan_jobs
+     SET state = 'done', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
+     WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed'
+     RETURNING scan_id`,
+    [claim.scanId, claim.leaseOwner]
+  )
+  return result.rows.length > 0
+}
+
+/**
+ * Ends the job of a scan the user cancelled while it was still queued. Only a job no worker holds is closed:
+ * a claimed job belongs to its worker, which sees the cancelled status and finishes its own claim.
+ */
+export async function closePendingScanJob(query: WorkspaceQuery, scanId: string): Promise<void> {
   await query(
     `UPDATE workspace_scan_jobs
      SET state = 'done', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
-     WHERE scan_id = $1 AND state <> 'done'`,
+     WHERE scan_id = $1 AND state = 'pending'`,
     [scanId]
   )
+}
+
+/**
+ * Fails the scan of this claim and ends the job, in one statement fenced by the lease token. Used when the
+ * claim is past `max_attempts`. Returns false if this claim no longer holds the job.
+ */
+export async function failExhaustedClaim(query: WorkspaceQuery, claim: ScanJobClaim, now: Date): Promise<boolean> {
+  const result = await query(
+    `WITH closed AS (
+       UPDATE workspace_scan_jobs
+       SET state = 'done', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
+       WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed'
+       RETURNING scan_id
+     )
+     UPDATE workspace_scans s
+     SET status = 'failed', step = NULL, finished_at = $3, updated_at = NOW(),
+         error_message = 'Scan failed after repeated interrupted attempts.',
+         graph_json = NULL, report_json = NULL, receipt_json = NULL, upload_payload = NULL
+     FROM closed c
+     WHERE s.id = c.scan_id AND s.status IN ('queued', 'running')
+     RETURNING s.id`,
+    [claim.scanId, claim.leaseOwner, now]
+  )
+  return result.rows.length > 0
 }
 
 /**

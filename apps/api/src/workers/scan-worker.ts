@@ -20,7 +20,9 @@ import { replaceScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceQuery } from '../db/types.js'
 import {
   claimScanJob,
-  closeScanJob,
+  closeClaimedScanJob,
+  closePendingScanJob,
+  failExhaustedClaim,
   DEFAULT_SCAN_QUEUE_OPTIONS,
   enqueueScanJob,
   failExhaustedScanJobs,
@@ -69,13 +71,6 @@ export function enqueueWorkspaceScan(scanId: string, dependencies: ScanWorkerDep
   })
 }
 
-/** Ends the queued job of a cancelled scan. A job already claimed is stopped through the scan status instead. */
-export function removeQueuedWorkspaceScan(scanId: string, dependencies: ScanWorkerDependencies): void {
-  void closeScanJob(dependencies.query, scanId).catch(error => {
-    logScanWorkerError(`could not close the queue job of scan ${scanId}`, error)
-  })
-}
-
 export function abortRunningWorkspaceScan(scanId: string): boolean {
   const controller = runningAbortControllers.get(scanId)
   if (!controller) return false
@@ -106,8 +101,8 @@ async function runClaimedScan(claim: ScanJobClaim, dependencies: ScanWorkerDepen
   const options = queueOptions(dependencies)
   const now = dependencies.now ?? (() => new Date())
   if (claim.attempts > claim.maxAttempts) {
-    await failExhaustedScanJobs(dependencies.query, now())
-    await closeScanJob(dependencies.query, claim.scanId)
+    // Defensive: the claim query never hands out an exhausted job. Fail it terminally under this claim's token.
+    await failExhaustedClaim(dependencies.query, claim, now())
     return
   }
   let lost = false
@@ -169,7 +164,9 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
   // A re-claim after an expired lease finds the scan `running`: the earlier attempt crashed or stalled.
   const runnable = scan?.status === 'queued' || (run.reclaim === true && scan?.status === 'running')
   if (!scan || !runnable) {
-    await closeScanJob(dependencies.query, scanId).catch(() => undefined)
+    // Only this claim's job is closed. A stale worker that finds the scan running under a newer claim leaves it.
+    const claim = currentClaim.getStore()
+    if (claim && claim.scanId === scanId) await closeClaimedScanJob(dependencies.query, claim).catch(() => undefined)
     return
   }
 
@@ -250,9 +247,7 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
             path,
             summary: sanitizeDocSummary(summary) ?? null
           }))
-          if (await holdsClaim(dependencies.query, scanId)) {
-            await replaceScanFileMeta(dependencies.query, scanId, fileMetaEntries)
-          }
+          await replaceScanFileMetaFenced(dependencies.query, scanId, fileMetaEntries)
           await updateScan(
             dependencies.query,
             scanId,
@@ -408,15 +403,36 @@ async function loadScan(query: WorkspaceQuery, scanId: string): Promise<(Workspa
   return row as unknown as WorkspaceScanRecord & { upload_payload?: string | null }
 }
 
-/** True when this run still holds the job's lease (always true for runs outside the queue). */
-async function holdsClaim(query: WorkspaceQuery, scanId: string): Promise<boolean> {
+/**
+ * Replaces file meta only while this run holds the job. One statement: the job row is locked FOR SHARE first, so a
+ * concurrent re-claim (which updates that row) waits until the delete and insert are done. Runs outside the queue
+ * use the plain replace.
+ */
+async function replaceScanFileMetaFenced(
+  query: WorkspaceQuery,
+  scanId: string,
+  entries: ReadonlyArray<{ path: string; summary: string | null }>
+): Promise<void> {
   const claim = currentClaim.getStore()
-  if (!claim || claim.scanId !== scanId) return true
-  const result = await query(
-    `SELECT 1 FROM workspace_scan_jobs WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed'`,
-    [scanId, claim.leaseOwner]
+  if (!claim || claim.scanId !== scanId) {
+    await replaceScanFileMeta(query, scanId, entries)
+    return
+  }
+  await query(
+    `WITH held AS MATERIALIZED (
+       SELECT scan_id FROM workspace_scan_jobs
+       WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed'
+       FOR SHARE
+     ), cleared AS (
+       DELETE FROM workspace_scan_file_meta
+       WHERE scan_id = $1 AND EXISTS (SELECT 1 FROM held)
+     )
+     INSERT INTO workspace_scan_file_meta (scan_id, path, summary)
+     SELECT $1, path, summary
+     FROM UNNEST($3::text[], $4::text[]) AS rows(path, summary)
+     WHERE EXISTS (SELECT 1 FROM held)`,
+    [scanId, claim.leaseOwner, entries.map(entry => entry.path), entries.map(entry => entry.summary)]
   )
-  return result.rows.length > 0
 }
 
 async function updateScan(
@@ -477,6 +493,7 @@ async function updateScan(
   }
 
   params.push(scanId)
+  const scanIdParam = index
   let where = `WHERE id = $${index}`
   if (options?.onlyIfRunning) {
     index++
@@ -487,7 +504,15 @@ async function updateScan(
   if (claim && claim.scanId === scanId) {
     index++
     params.push(claim.leaseOwner)
-    where += ` AND EXISTS (SELECT 1 FROM workspace_scan_jobs j WHERE j.scan_id = workspace_scans.id AND j.lease_owner = $${index} AND j.state = 'claimed')`
+    // FOR SHARE locks the job row for this statement, so a concurrent re-claim waits until the update is done.
+    where = `WITH held AS MATERIALIZED (
+      SELECT scan_id FROM workspace_scan_jobs
+      WHERE scan_id = $${scanIdParam} AND lease_owner = $${index} AND state = 'claimed'
+      FOR SHARE
+    )
+    UPDATE workspace_scans SET ${fields.join(', ')} ${where} AND EXISTS (SELECT 1 FROM held)`
+    await query(where, params)
+    return
   }
 
   await query(`UPDATE workspace_scans SET ${fields.join(', ')} ${where}`, params)

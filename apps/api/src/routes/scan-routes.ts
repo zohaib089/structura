@@ -10,10 +10,9 @@ import { serializeScan } from '../workers/scan-contracts.js'
 import {
   abortRunningWorkspaceScan,
   encodeUploadPayload,
-  enqueueWorkspaceScan,
-  removeQueuedWorkspaceScan
+  enqueueWorkspaceScan
 } from '../workers/scan-worker.js'
-import { enqueueScanJob } from '../workers/scan-queue.js'
+import { closePendingScanJob, enqueueScanJob } from '../workers/scan-queue.js'
 import { canAccessProjectScan, hasProjectAccess } from '../services/project-access.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
@@ -329,14 +328,22 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
 
       const finishedAt = new Date()
       if (status === 'queued') {
-        removeQueuedWorkspaceScan(request.params.scanId, worker)
-        const updated = await database.query(
-          `UPDATE workspace_scans
-           SET status = 'cancelled', step = NULL, finished_at = $1, updated_at = NOW()
-           WHERE workspace_id = $2 AND id = $3 AND status = 'queued'
-           RETURNING ${SCAN_COLUMNS}`,
-          [finishedAt, request.params.workspaceId, request.params.scanId]
-        )
+        // One transaction: the scan is cancelled only while still queued, and its job is closed only if that
+        // update changed a row. A worker that claimed the scan meanwhile keeps its job.
+        const updated = await database.transaction(async query => {
+          const result = await query(
+            `UPDATE workspace_scans
+             SET status = 'cancelled', step = NULL, finished_at = $1, updated_at = NOW(), upload_payload = NULL
+             WHERE workspace_id = $2 AND id = $3 AND status = 'queued'
+             RETURNING ${SCAN_COLUMNS}`,
+            [finishedAt, request.params.workspaceId, request.params.scanId]
+          )
+          if (result.rows.length > 0) await closePendingScanJob(query, request.params.scanId)
+          return result
+        })
+        if (updated.rows.length === 0) {
+          return reply.code(409).send({ success: false, message: 'Scan has already started or finished.' })
+        }
         return { success: true, scan: serializeScan(updated.rows[0] as never) }
       }
 
