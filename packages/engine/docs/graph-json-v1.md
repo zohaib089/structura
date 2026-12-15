@@ -232,7 +232,7 @@ discovered = parsed + partial + failed + skipped + ignored
 
 `accounting.discovered` equals `files.discovered` and `accounting.accounted`. Breaking the invariant is a silent drop: the engine throws and the CLI exits 3. The exit code is not overridable.
 
-`byLanguage` rows are sorted by language with `null` (reported as other languages) first. `skipped`, `failed`, `ignored` and `unresolved` are sorted by their key. `skipped` counts every skipped file, including entries that have no node (`unrepresentable-path`, `id-collision`, `max-depth`). Its counts sum to `files.skipped`. `failed` counts sum to `files.failed`. `ignored` counts sum to `files.ignored`. Rules look like `default:node_modules`, `gitignore:/dist`, `hard:.git`.
+`byLanguage` rows are sorted by language with `null` (reported as other languages) first. `skipped`, `failed`, `ignored` and `unresolved` are sorted by their key. `skipped` counts every skipped file, including entries that have no node (`unrepresentable-path`, `id-collision`, `max-depth`). Its counts sum to `files.skipped`. `failed` counts sum to `files.failed`. `ignored` counts sum to `files.ignored`. Rules look like `default:node_modules`, `gitignore:/dist`, `hard:.git`. Secret files are counted as `default:sensitive-file` (one per file) and have no node.
 
 The configured `--out` directory (and in-root `--cache-dir` / `--meta` paths) are omitted before discovery and do not appear in coverage. Only `.git` is a name-based hard exclude (`hard:.git`). Another directory named like the product output folder elsewhere in the tree is scanned normally.
 
@@ -362,6 +362,8 @@ Optional. A scan may attach `duplicates` when at least one group is found:
 Detection is deterministic and offline; see `docs/duplicate-detection.md`. Property order: `duplicates` sits after `quality` and before `extensions`. The field is omitted when no groups are found.
 
 ## Changelog
+
+- **2026-12-15, schemaVersion 1.17.0 (unchanged)**: secret files (`.env*`, private keys, certificates, credentials) no longer get a `skipped: sensitive-file` node or any edge. They are decided on the name alone, before `lstat`, and counted only as the aggregate ignore rule `default:sensitive-file` in `coverage.ignored`; their paths appear nowhere in `graph.json` or the receipt. The default ignore list also gains installed-library and dependency folders: `site-packages/`, `dist-packages/`, `__pypackages__/`, `.eggs/`, `*.egg-info/`, `bower_components/`, `jspm_packages/`, `.pnpm-store/`, `.yarn/`, `/vendor/` (top level only), `Pods/`, `Carthage/`, `.bundle/`, `.gradle/`, `.m2/`, `.cargo/`, `elm-stuff/`, `.dart_tool/`, `.pub-cache/`, `.stack-work/`, `_build/`. No field, enum or shape changed, so `schemaVersion` stays 1.17.0; `sensitive-file` stays in the skip-reason enum so older documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.
 
 - **2026-11-23, schemaVersion 1.4.0**: optional `duplicates` (summary counts and top-20 groups with deterministic ids, line ranges, and a plain-English description). Additive; 1.0.0–1.3.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.3.0.graph.json` are unchanged; `schema-fixtures/v1.4.0.graph.json` covers the new minor.
 - **2026-11-23, schemaVersion 1.5.0**: `language` enum adds `go`. Additive; 1.0.0–1.4.0 documents still read. Frozen `schema-fixtures/v1.0.0.graph.json` through `v1.4.0.graph.json` are unchanged.

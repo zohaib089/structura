@@ -24,7 +24,8 @@ It never holds file contents, secrets, absolute paths or the signing key.
   graph plus the hash of the architecture config. `config.options` lets `verify` replay the scan. `jobs` is left out
   because worker count never changes the output.
 - `inputs.files` lists every file the walker found, sorted by path (code-unit order). Files the scan reads get the
-  SHA-256 of their bytes. Files the scan never opens (sensitive names such as `.env`, and unsupported file types) are
+  SHA-256 of their bytes. Secret files (sensitive names such as `.env`, keys, certificates) are not listed at all: neither path nor size.
+  Files the scan never opens for other reasons (unsupported file types) are
   listed by path and size with the hash `not-read`; they are never opened for hashing, so a receipt cannot be used to
   guess a secret file's contents. A file that fails to hash gets `unreadable`.
 - `inputs.merkleRoot` is a Merkle root over those files. A leaf is `sha256(0x00 || path || 0x00 || sha256)`, a parent is

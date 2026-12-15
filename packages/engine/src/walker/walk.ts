@@ -4,6 +4,9 @@ import { LANGUAGES, type FailReason, type SkipReason } from '../graph/types.js'
 import { LIMITS, resolveLimits, type ResolvedLimits } from '../limits.js'
 import ignore, { type Ignore } from 'ignore'
 import { HARD_EXCLUDED_NAMES, IgnoreStack, ruleLabel } from './ignore-rules.js'
+
+/** Coverage rule label for secret files that are dropped without a node or a path. */
+export const SENSITIVE_RULE = 'default:sensitive-file'
 import { detectLanguage, needsShebangProbe, UNKNOWN_LANGUAGE, type LanguageInfo } from './languages.js'
 import { readConfigText, readRegularFileSafely, type FileIdentity } from './safe-fs.js'
 import { isSensitiveFileName } from './sensitive.js'
@@ -227,6 +230,13 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
         continue
       }
 
+      // 1b. Secret files, decided on the name alone before any lstat: no node, no edge, and the path is not kept
+      // (not in ignoredPaths). Counted only as the aggregate rule `default:sensitive-file`. Never overridable.
+      if (isSensitiveFileName(name)) {
+        ignored.set(SENSITIVE_RULE, (ignored.get(SENSITIVE_RULE) ?? 0) + 1)
+        continue
+      }
+
       let stats
       try {
         stats = await fs.lstat(abs)
@@ -286,10 +296,6 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
       // 5. Files.
       if (!stats.isFile()) {
         files.push(...claim(idRel, abs, stats, UNKNOWN_LANGUAGE, null, 'skipped', 'not-regular-file'))
-        continue
-      }
-      if (isSensitiveFileName(name)) {
-        files.push(...claim(idRel, abs, stats, UNKNOWN_LANGUAGE, null, 'skipped', 'sensitive-file'))
         continue
       }
       const probe = needsShebangProbe(idRel) && stats.size <= limits.maxFileSizeBytes ? await probeFirstLine(abs, fs) : undefined

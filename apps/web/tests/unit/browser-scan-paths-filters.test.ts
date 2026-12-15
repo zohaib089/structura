@@ -3,6 +3,7 @@ import { DEFAULT_IGNORE_PATTERNS, HARD_EXCLUDED_NAMES as ENGINE_HARD_EXCLUDES } 
 import { isSensitiveFileName as engineIsSensitive } from '../../../../packages/engine/src/walker/sensitive'
 import {
   DEFAULT_IGNORED_DIRECTORIES,
+  DEFAULT_IGNORED_DIRECTORY_SUFFIXES,
   DEFAULT_IGNORED_FILE_NAMES,
   DEFAULT_IGNORED_SUFFIXES,
   HARD_EXCLUDED_NAMES,
@@ -77,6 +78,8 @@ describe('the lists match the engine', () => {
     const fromEngine = new Set(DEFAULT_IGNORE_PATTERNS)
     const ours = new Set([
       ...DEFAULT_IGNORED_DIRECTORIES.map(name => name + '/'),
+      '/vendor/',
+      ...DEFAULT_IGNORED_DIRECTORY_SUFFIXES.map(suffix => '*' + suffix + '/'),
       ...DEFAULT_IGNORED_FILE_NAMES,
       ...DEFAULT_IGNORED_SUFFIXES.map(suffix => '*' + suffix)
     ])
@@ -91,5 +94,15 @@ describe('the lists match the engine', () => {
   it('agrees with the engine on sensitive names', () => {
     const names = ['.env', '.env.production', '.envrc', 'env', 'a.pem', 'a.PEM', 'x.key', 'monkey', 'keyboard.ts', 'id_rsa', 'id_rsa.pub', 'id_ed25519', 'credentials', 'credentials.json', 'secrets.json', 'service-account.json', '.npmrc', '.netrc', 'cert.p12', 'a.pfx', 'a.keystore', 'a.jks', 'a.ppk', 'a.kdbx', 'readme.md', 'main.ts', 'package.json']
     for (const name of names) expect(isSensitiveFileName(name), name).toBe(engineIsSensitive(name))
+  })
+
+  it('never enters installed-library folders, and drops secret files', () => {
+    for (const path of ['lib/python3.12/site-packages/flask/app.py', 'dist-packages/a.py', '__pypackages__/3.12/lib/a.py', '.eggs/a.egg/a.py', 'src/pkg.egg-info/PKG-INFO', 'bower_components/jquery/jquery.js', 'jspm_packages/a.js', '.pnpm-store/v3/files/a', '.yarn/cache/a.zip', 'vendor/github.com/x/y.go', 'ios/Pods/Lib/a.swift', 'Carthage/Build/a', '.bundle/config', '.gradle/caches/a', '.m2/repository/a', '.cargo/registry/a', 'elm-stuff/a', '.dart_tool/package_config.json', '.pub-cache/a', '.stack-work/a', '_build/dev/lib/a/ebin/a.beam']) {
+      expect(skipReason(path), path).toBe('default-ignore')
+    }
+    expect(isIgnoredDirectoryName('my-pkg.egg-info')).toBe(true)
+    expect(isIgnoredDirectoryName('.egg-info')).toBe(false)
+    for (const path of ['site-packages.ts', 'src/vendor.ts', 'src/deps/a.ex', 'env/a.py']) expect(skipReason(path), path).toBe(null)
+    for (const path of ['.env', 'config/.env.production', 'keys/id_rsa', 'certs/server.pem']) expect(skipReason(path), path).toBe('sensitive-file')
   })
 })
