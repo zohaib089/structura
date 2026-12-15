@@ -19,6 +19,9 @@ export interface ScanStats {
 
 export type ScanReply =
   | { type: 'progress'; phase: ScanPhase; read: number; total: number }
-  | { type: 'done'; graphJson: string; stats: ScanStats }
+  /** The graph as UTF-8 JSON bytes, moved (not copied) from the worker. Never one giant string. */
+  | { type: 'done'; graphBytes: Uint8Array; stats: ScanStats }
+  /** The graph is too big to hand back, even as bytes. */
+  | { type: 'graph-too-large' }
   | { type: 'input-error'; code: ScanInputErrorCode; count?: number; limit?: number; bytes?: number; path?: string }
   | { type: 'failed'; message: string }

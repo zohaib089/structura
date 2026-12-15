@@ -44,7 +44,7 @@ test.describe('scan in the browser', () => {
 
     await page.goto('/en/scan')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Scan a project on this computer')
-    await expect(page.getByTestId('scan-limits')).toContainText('50,000 files or 1 GB')
+    await expect(page.getByTestId('scan-limits')).toContainText('5,000 files or 32 MB')
     await page.getByTestId('folder-input').setInputFiles(fixture)
 
     await expect(page.getByTestId('scan-done-title')).toContainText('scan-project', { timeout: 60_000 })
@@ -100,14 +100,14 @@ test.describe('scan in the browser', () => {
     await expect(page.locator('[data-testid="graph-canvas"]')).toHaveCount(0)
   })
 
-  test('stops above 50,000 files and points to the CLI', async ({ page }) => {
+  test('stops above 5,000 files and points to the CLI', async ({ page }) => {
     const many: Zippable = {}
-    for (let index = 0; index < 50_001; index += 1) many['f' + index + '.ts'] = new Uint8Array([49])
+    for (let index = 0; index < 5_001; index += 1) many['f' + index + '.ts'] = new Uint8Array([49])
     await page.goto('/en/scan')
     await page.getByTestId('zip-input').setInputFiles({ name: 'many.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(many, { level: 0 })) })
     const error = page.getByTestId('scan-error')
-    await expect(error).toContainText('50,001 files', { timeout: 60_000 })
-    await expect(error).toContainText('up to 50,000')
+    await expect(error).toContainText('5,001 files', { timeout: 60_000 })
+    await expect(error).toContainText('up to 5,000')
     await expect(error).toContainText('npx atlasmith scan .')
   })
 

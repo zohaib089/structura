@@ -523,3 +523,18 @@ describe('readGraph', () => {
     expect(readGraph(JSON.stringify(raw)).ok).toBe(false)
   })
 })
+
+describe('self-edges', () => {
+  const fileA = { id: 'file:pkg/__init__.py', kind: 'file', path: 'pkg/__init__.py', label: '__init__.py', language: 'python', lineCount: 20, parse: { status: 'parsed' } }
+  const contains = { source: 'dir:.', type: 'contains', target: 'file:pkg/__init__.py', provenance: 'EXTRACTED' }
+  it('accepts a file that imports itself', () => {
+    const result = readGraph(document([root, fileA], [contains, {
+      source: 'file:pkg/__init__.py', type: 'imports', target: 'file:pkg/__init__.py', provenance: 'EXTRACTED', specifier: 'pkg',
+      span: { start: { line: 2, col: 1 }, end: { line: 2, col: 10 } }
+    }]))
+    expect(result.ok).toBe(true)
+  })
+  it('still rejects other self-edges, such as a folder containing itself', () => {
+    expect(readGraph(document([root], [{ source: 'dir:.', type: 'contains', target: 'dir:.', provenance: 'EXTRACTED' }])).ok).toBe(false)
+  })
+})

@@ -5,28 +5,31 @@ import pythonWasmUrl from '@vscode/tree-sitter-wasm/wasm/tree-sitter-python.wasm
 import tsxWasmUrl from '@vscode/tree-sitter-wasm/wasm/tree-sitter-tsx.wasm?url'
 import typescriptWasmUrl from '@vscode/tree-sitter-wasm/wasm/tree-sitter-typescript.wasm?url'
 import { collectFromDirectoryHandle, collectFromFileList } from './collect'
+import { graphToJsonBytes, isGraphTooLargeError } from './graph-bytes'
 import { ScanInputError } from './errors'
 import type { ScanInput } from './input'
+import { browserScanLimits } from './limits'
 import type { ScanReply, ScanRequest } from './protocol'
 import { createFileSourceFs } from './source-fs'
 import { readZip, zipProjectName } from './zip'
 
 interface WorkerScope {
-  postMessage(message: unknown): void
+  postMessage(message: unknown, transfer?: Transferable[]): void
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void
   location: { href: string }
 }
 
 const scope = globalThis as unknown as WorkerScope
-const send = (reply: ScanReply): void => scope.postMessage(reply)
+const send = (reply: ScanReply, transfer?: Transferable[]): void => scope.postMessage(reply, transfer)
 
 const abs = (url: string): string => new URL(url, scope.location.href).href
 
 async function listInput(request: ScanRequest): Promise<ScanInput> {
-  if (request.kind === 'files') return collectFromFileList(request.files)
-  if (request.kind === 'directory') return collectFromDirectoryHandle(request.handle as unknown as Parameters<typeof collectFromDirectoryHandle>[0])
+  const limits = browserScanLimits()
+  if (request.kind === 'files') return collectFromFileList(request.files, limits)
+  if (request.kind === 'directory') return collectFromDirectoryHandle(request.handle as unknown as Parameters<typeof collectFromDirectoryHandle>[0], limits)
   const bytes = new Uint8Array(await request.file.arrayBuffer())
-  const zip = readZip(bytes)
+  const zip = readZip(bytes, limits)
   return { ...zip, name: zip.rootFolder ?? zipProjectName(request.file.name) }
 }
 
@@ -52,10 +55,12 @@ async function run(request: ScanRequest): Promise<void> {
   })
   const output = await browserScan(fs.root, { fs, grammars })
   send({ type: 'progress', phase: 'building', read: total, total })
-  const graphJson = output.graphJson
+  // Serialise the graph object to bytes in pieces. output.graphJson would join it into one string, which fails
+  // past about 512 MiB.
+  const graphBytes = graphToJsonBytes(output.graph)
   send({
     type: 'done',
-    graphJson,
+    graphBytes,
     stats: {
       name: input.name,
       // Files the engine actually opened. The rest were skipped before reading (ignored, sensitive) or by the engine's own rules.
@@ -65,7 +70,7 @@ async function run(request: ScanRequest): Promise<void> {
       sensitive: input.skipped.sensitive,
       elapsedMs: Math.round(performance.now() - started)
     }
-  })
+  }, [graphBytes.buffer])
 }
 
 scope.addEventListener('message', event => {
@@ -73,6 +78,8 @@ scope.addEventListener('message', event => {
     if (error instanceof ScanInputError) {
       const { code, count, limit, bytes, path } = error
       send({ type: 'input-error', code, ...(count !== undefined ? { count } : {}), ...(limit !== undefined ? { limit } : {}), ...(bytes !== undefined ? { bytes } : {}), ...(path !== undefined ? { path } : {}) })
+    } else if (isGraphTooLargeError(error)) {
+      send({ type: 'graph-too-large' })
     } else {
       send({ type: 'failed', message: error instanceof Error ? error.message : String(error) })
     }
