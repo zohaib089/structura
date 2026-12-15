@@ -14,6 +14,7 @@ import type { WorkspaceQuery } from '../db/types.js'
 function createScanStore(entries: Array<[string, Record<string, unknown>]>) {
   const scans = new Map<string, Record<string, unknown>>(entries)
   const fileMeta = new Map<string, string | null>()
+  const jobs = new Map<string, string>()
 
   const applyUpdate = (scan: Record<string, unknown>, text: string, params: unknown[]) => {
     const setPart = text.match(/SET (.+?) WHERE/s)?.[1] ?? ''
@@ -31,7 +32,7 @@ function createScanStore(entries: Array<[string, Record<string, unknown>]>) {
     }
   }
 
-  const query: WorkspaceQuery = async (text, params = []) => {
+  const inner: WorkspaceQuery = async (text, params = []) => {
     if (text.startsWith('DELETE FROM workspace_scan_file_meta')) {
       const scanId = String(params[0])
       for (const key of [...fileMeta.keys()]) {
@@ -51,19 +52,46 @@ function createScanStore(entries: Array<[string, Record<string, unknown>]>) {
     if (text.startsWith('SELECT id, workspace_id')) {
       return { rows: scans.get(String(params[0])) ? [scans.get(String(params[0]))!] : [] }
     }
-    if (text.startsWith('UPDATE workspace_scans')) {
+    if (text.startsWith('UPDATE workspace_scans') || (text.includes('UPDATE workspace_scans') && text.startsWith('WITH held'))) {
       const onlyIfRunning = text.includes(' AND status =')
-      const scanId = String(params.at(onlyIfRunning ? -2 : -1))
+      const scanId = String(params[Number(text.match(/WHERE id = \$(\d+)/)?.[1]) - 1])
       const scan = scans.get(scanId)
       if (!scan) return { rows: [] }
       if (onlyIfRunning && scan.status !== 'running') return { rows: [] }
       applyUpdate(scan, text, params)
       return { rows: [] }
     }
+    if (text.startsWith('SELECT 1 FROM workspace_scan_jobs')) return { rows: [{ '?column?': 1 }] }
+    if (text.includes('workspace_scan_jobs')) {
+      // In-memory stand-in for the Postgres queue: one job per scan, claimed once.
+      const id = String(params[0])
+      if (text.includes('INSERT INTO workspace_scan_jobs')) {
+        if (text.includes('FROM workspace_scans')) {
+          for (const scan of scans.values()) {
+            if (scan.status === 'running' && !jobs.has(String(scan.id))) jobs.set(String(scan.id), 'expired')
+          }
+          return { rows: [] }
+        }
+        if (!jobs.has(id)) jobs.set(id, 'pending')
+        return { rows: [] }
+      }
+      if (text.includes('WITH candidate AS')) {
+        const next = [...jobs.entries()].find(([scanId, state]) => (state === 'pending' || state === 'expired') && ['queued', 'running'].includes(String(scans.get(scanId)?.status)))
+        if (!next) return { rows: [] }
+        jobs.set(next[0], 'claimed')
+        return { rows: [{ scan_id: next[0], attempts: next[1] === 'expired' ? 2 : 1, max_attempts: 3, lease_owner: params[0], scan_status: scans.get(next[0])?.status }] }
+      }
+      jobs.set(id, 'done')
+      return { rows: [{ scan_id: id }] }
+    }
     if (text.includes(`status IN ('queued', 'running')`)) {
       return { rows: [...scans.values()] }
     }
     return { rows: [] }
+  }
+
+  const query: WorkspaceQuery = async (text, params = []) => {
+    return inner(text, params)
   }
 
   return { scans, query, fileMeta }
@@ -352,7 +380,7 @@ test('running scan stops cooperatively when aborted after cancel', async () => {
   assert.equal(scans.get('scan-1')?.step, null)
 })
 
-test('recoverWorkspaceScansOnStartup fails interrupted running scans', async () => {
+test('recoverWorkspaceScansOnStartup re-claims interrupted running scans, which fail when their upload payload is gone', async () => {
   const { scans, query, fileMeta } = createScanStore([
     [
       'scan-running',
@@ -370,7 +398,7 @@ test('recoverWorkspaceScansOnStartup fails interrupted running scans', async () 
   await recoverWorkspaceScansOnStartup({ query, now: () => new Date('2026-11-03T00:00:00.000Z') })
 
   assert.equal(scans.get('scan-running')?.status, 'failed')
-  assert.match(String(scans.get('scan-running')?.error_message), /interrupted/i)
+  assert.match(String(scans.get('scan-running')?.error_message), /missing its payload/i)
 })
 
 async function waitUntil(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
