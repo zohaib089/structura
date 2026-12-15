@@ -78,7 +78,9 @@ test('applies the versioned auth, workspace, invitation, and analysis metadata m
     '010_project_access',
     '011_audit_events',
     '012_workspace_scan_project_id',
-    '013_workspace_scan_receipt'
+    '013_workspace_scan_receipt',
+    '014_workspace_scan_jobs',
+    '015_workspace_scan_browser_source'
   ])
   assert.deepEqual(secondRun, [])
   assert.match(database.statements.join('\n'), /CREATE TABLE IF NOT EXISTS workspace_members/)

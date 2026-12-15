@@ -8,7 +8,7 @@ export interface WorkspaceScanRecord {
   id: string
   workspace_id: string
   requested_by: string
-  source: 'git' | 'upload'
+  source: 'git' | 'upload' | 'browser'
   source_url: string | null
   source_branch: string | null
   status: ScanStatus

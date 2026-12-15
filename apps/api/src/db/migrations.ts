@@ -308,6 +308,52 @@ const migrations: Migration[] = [
       ALTER TABLE workspace_scans
         ADD COLUMN IF NOT EXISTS receipt_json JSONB;
     `
+  },
+  {
+    version: '014_workspace_scan_jobs',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_scan_jobs (
+        scan_id TEXT PRIMARY KEY REFERENCES workspace_scans(id) ON DELETE CASCADE,
+        state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'claimed', 'done')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts >= 1),
+        lease_owner TEXT,
+        lease_expires_at TIMESTAMPTZ,
+        available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS workspace_scan_jobs_runnable_idx
+        ON workspace_scan_jobs (state, available_at, lease_expires_at);
+      -- Scans queued before this migration keep running after the upgrade.
+      INSERT INTO workspace_scan_jobs (scan_id)
+      SELECT id FROM workspace_scans WHERE status = 'queued'
+      ON CONFLICT (scan_id) DO NOTHING;
+      -- Scans left running by the previous process are re-claimed once their (already expired) lease is seen.
+      INSERT INTO workspace_scan_jobs (scan_id, state, lease_expires_at)
+      SELECT id, 'claimed', NOW() FROM workspace_scans WHERE status = 'running'
+      ON CONFLICT (scan_id) DO NOTHING;
+    `
+  },
+  {
+    version: '015_workspace_scan_browser_source',
+    sql: `
+      ALTER TABLE workspace_scans DROP CONSTRAINT IF EXISTS workspace_scans_source_check;
+      ALTER TABLE workspace_scans ADD CONSTRAINT workspace_scans_source_check CHECK (source IN ('git', 'upload', 'browser'));
+      ALTER TABLE workspace_scans DROP CONSTRAINT IF EXISTS workspace_scans_check;
+      ALTER TABLE workspace_scans ADD CONSTRAINT workspace_scans_check CHECK (
+        (source = 'git' AND source_url IS NOT NULL AND upload_payload IS NULL)
+        OR (
+          source = 'upload'
+          AND source_url IS NULL
+          AND (
+            upload_payload IS NOT NULL
+            OR status IN ('running', 'succeeded', 'failed', 'cancelled')
+          )
+        )
+        OR (source = 'browser' AND source_url IS NULL AND upload_payload IS NULL)
+      );
+    `
   }
 ]
 

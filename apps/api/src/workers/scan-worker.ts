@@ -10,15 +10,32 @@ import {
   shallowCloneRepository,
   type SourceIngestLimits
 } from '@atlasmith/source-ingest'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ScanStatus, ScanStep, WorkspaceScanRecord } from './scan-contracts.js'
 import { replaceScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceQuery } from '../db/types.js'
+import {
+  claimScanJob,
+  closeScanJob,
+  DEFAULT_SCAN_QUEUE_OPTIONS,
+  enqueueScanJob,
+  failExhaustedScanJobs,
+  finishScanJob,
+  renewScanJobLease,
+  type ScanJobClaim,
+  type ScanQueueOptions
+} from './scan-queue.js'
 
 export interface ScanWorkerDependencies {
   query: WorkspaceQuery
+  /** Lease length and attempt cap of the Postgres queue. */
+  queue?: Partial<ScanQueueOptions>
+  /** Identifies this process in lease tokens (default: random per process). */
+  workerId?: string
   limits?: SourceIngestLimits
   now?: () => Date
   runScan?: typeof scanRepository
@@ -27,20 +44,36 @@ export interface ScanWorkerDependencies {
   extractArchive?: typeof extractArchiveToDirectory
 }
 
-const queue = new Set<string>()
 const runningAbortControllers = new Map<string, AbortController>()
-let draining = false
+const drainingDependencies = new Set<ScanWorkerDependencies>()
+const processWorkerId = randomUUID()
+/** The claim of the job being run in this async context; every scan write is fenced by its lease token. */
+const currentClaim = new AsyncLocalStorage<ScanJobClaim>()
+let pollTimer: NodeJS.Timeout | undefined
 
-/** Terminal scan rows clear `step`; in-flight running scans expose the current phase. */
+function queueOptions(dependencies: ScanWorkerDependencies): ScanQueueOptions {
+  return { ...DEFAULT_SCAN_QUEUE_OPTIONS, ...dependencies.queue }
+}
+
+/**
+ * Records the scan in the Postgres queue (`workspace_scan_jobs`) and wakes this process's drain loop.
+ * Idempotent: a scan has at most one job. Terminal scan rows clear `step`; in-flight running scans expose the current phase.
+ */
 export function enqueueWorkspaceScan(scanId: string, dependencies: ScanWorkerDependencies): void {
-  queue.add(scanId)
-  void drainScanQueue(dependencies).catch(error => {
-    logScanWorkerError('scan queue drain failed', error)
+  void (async () => {
+    await enqueueScanJob(dependencies.query, scanId, queueOptions(dependencies).maxAttempts)
+    startScanQueuePolling(dependencies)
+    await drainScanQueue(dependencies)
+  })().catch(error => {
+    logScanWorkerError('scan queue enqueue failed', error)
   })
 }
 
-export function removeQueuedWorkspaceScan(scanId: string): boolean {
-  return queue.delete(scanId)
+/** Ends the queued job of a cancelled scan. A job already claimed is stopped through the scan status instead. */
+export function removeQueuedWorkspaceScan(scanId: string, dependencies: ScanWorkerDependencies): void {
+  void closeScanJob(dependencies.query, scanId).catch(error => {
+    logScanWorkerError(`could not close the queue job of scan ${scanId}`, error)
+  })
 }
 
 export function abortRunningWorkspaceScan(scanId: string): boolean {
@@ -50,25 +83,81 @@ export function abortRunningWorkspaceScan(scanId: string): boolean {
   return true
 }
 
+/** Claims and runs jobs one at a time until none is runnable. Safe to call concurrently: claims are exclusive. */
 async function drainScanQueue(dependencies: ScanWorkerDependencies): Promise<void> {
-  if (draining) return
-  draining = true
+  if (drainingDependencies.has(dependencies)) return
+  drainingDependencies.add(dependencies)
   try {
-    while (queue.size > 0) {
-      const scanId = queue.values().next().value as string
-      queue.delete(scanId)
+    for (;;) {
+      const claim = await claimScanJob(dependencies.query, dependencies.workerId ?? processWorkerId, queueOptions(dependencies))
+      if (!claim) break
       try {
-        await runWorkspaceScan(scanId, dependencies)
+        await runClaimedScan(claim, dependencies)
       } catch (error) {
-        logScanWorkerError(`scan ${scanId} failed unexpectedly`, error)
+        logScanWorkerError(`scan ${claim.scanId} failed unexpectedly`, error)
       }
     }
   } finally {
-    draining = false
+    drainingDependencies.delete(dependencies)
   }
 }
 
-async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependencies): Promise<void> {
+async function runClaimedScan(claim: ScanJobClaim, dependencies: ScanWorkerDependencies): Promise<void> {
+  const options = queueOptions(dependencies)
+  const now = dependencies.now ?? (() => new Date())
+  if (claim.attempts > claim.maxAttempts) {
+    await failExhaustedScanJobs(dependencies.query, now())
+    await closeScanJob(dependencies.query, claim.scanId)
+    return
+  }
+  let lost = false
+  const heartbeat = setInterval(() => {
+    renewScanJobLease(dependencies.query, claim, options.leaseMs)
+      .then(held => {
+        // Another worker took the job over after our lease lapsed: stop, and never write over its result.
+        if (!held && !lost) {
+          lost = true
+          runningAbortControllers.get(claim.scanId)?.abort()
+        }
+      })
+      .catch(error => logScanWorkerError(`could not renew the lease of scan ${claim.scanId}`, error))
+  }, Math.max(50, Math.floor(options.leaseMs / 3)))
+  heartbeat.unref()
+  try {
+    await currentClaim.run(claim, () => runWorkspaceScan(claim.scanId, dependencies, { reclaim: claim.scanStatus === 'running' }))
+  } finally {
+    clearInterval(heartbeat)
+    if (!lost) {
+      await finishScanJob(dependencies.query, claim).catch(error => {
+        logScanWorkerError(`could not finish the queue job of scan ${claim.scanId}`, error)
+      })
+    }
+  }
+}
+
+/**
+ * Periodically picks up jobs other processes enqueued, leases that expired after a crash, and jobs whose
+ * attempts are exhausted. Runs unref'd so it never keeps the process alive.
+ */
+export function startScanQueuePolling(dependencies: ScanWorkerDependencies, intervalMs = 5_000): void {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    void maintainScanQueue(dependencies).catch(error => logScanWorkerError('scan queue maintenance failed', error))
+  }, intervalMs)
+  pollTimer.unref()
+}
+
+export function stopScanQueuePolling(): void {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = undefined
+}
+
+export async function maintainScanQueue(dependencies: ScanWorkerDependencies): Promise<void> {
+  await failExhaustedScanJobs(dependencies.query, (dependencies.now ?? (() => new Date()))())
+  await drainScanQueue(dependencies)
+}
+
+async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependencies, run: { reclaim?: boolean } = {}): Promise<void> {
   const limits = dependencies.limits ?? limitsFromEnv()
   const now = dependencies.now ?? (() => new Date())
   const runScan = dependencies.runScan ?? scanRepository
@@ -77,7 +166,12 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
   const extractArchive = dependencies.extractArchive ?? extractArchiveToDirectory
 
   const scan = await loadScan(dependencies.query, scanId)
-  if (!scan || scan.status !== 'queued') return
+  // A re-claim after an expired lease finds the scan `running`: the earlier attempt crashed or stalled.
+  const runnable = scan?.status === 'queued' || (run.reclaim === true && scan?.status === 'running')
+  if (!scan || !runnable) {
+    await closeScanJob(dependencies.query, scanId).catch(() => undefined)
+    return
+  }
 
   const uploadPayload = scan.upload_payload
   const abortController = new AbortController()
@@ -89,8 +183,7 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
       status: 'running',
       step: 'fetching',
       started_at: now(),
-      error_message: null,
-      upload_payload: null
+      error_message: null
     })
   } catch (error) {
     await failScanSafely(dependencies.query, scanId, error, now)
@@ -157,7 +250,9 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
             path,
             summary: sanitizeDocSummary(summary) ?? null
           }))
-          await replaceScanFileMeta(dependencies.query, scanId, fileMetaEntries)
+          if (await holdsClaim(dependencies.query, scanId)) {
+            await replaceScanFileMeta(dependencies.query, scanId, fileMetaEntries)
+          }
           await updateScan(
             dependencies.query,
             scanId,
@@ -258,33 +353,25 @@ function redactFailureMessage(error: unknown): string {
 }
 
 export async function recoverWorkspaceScansOnStartup(dependencies: ScanWorkerDependencies): Promise<void> {
+  // Running scans are not failed here: their queue lease expires and another worker re-claims them, up to
+  // the attempt cap. A scan that is still leased by a live worker of another process is left alone.
+  const now = dependencies.now ?? (() => new Date())
+  await failExhaustedScanJobs(dependencies.query, now())
   const result = await dependencies.query(
     `SELECT id, source, source_url, upload_payload, status
      FROM workspace_scans
-     WHERE status IN ('queued', 'running')`
+     WHERE status = 'queued'`
   )
 
   for (const row of result.rows) {
     const id = String(row.id)
     const source = String(row.source)
-    const status = String(row.status)
     const sourceUrl = row.source_url
     const uploadPayload = row.upload_payload
 
     const queuedAndRunnable =
-      status === 'queued' &&
-      ((source === 'git' && typeof sourceUrl === 'string' && sourceUrl.length > 0) ||
-        (source === 'upload' && typeof uploadPayload === 'string' && uploadPayload.length > 0))
-
-    if (status === 'running') {
-      await failScanSafely(
-        dependencies.query,
-        id,
-        new Error('Scan was interrupted when the server restarted.'),
-        dependencies.now ?? (() => new Date())
-      )
-      continue
-    }
+      (source === 'git' && typeof sourceUrl === 'string' && sourceUrl.length > 0) ||
+      (source === 'upload' && typeof uploadPayload === 'string' && uploadPayload.length > 0)
 
     if (!queuedAndRunnable) {
       await failScanSafely(
@@ -296,8 +383,16 @@ export async function recoverWorkspaceScansOnStartup(dependencies: ScanWorkerDep
       continue
     }
 
-    enqueueWorkspaceScan(id, dependencies)
+    await enqueueScanJob(dependencies.query, id, queueOptions(dependencies).maxAttempts)
   }
+  // A running scan with no job (for example from before the queue existed) gets an expired claim to re-run from.
+  await dependencies.query(
+    `INSERT INTO workspace_scan_jobs (scan_id, state, lease_expires_at)
+     SELECT id, 'claimed', NOW() FROM workspace_scans WHERE status = 'running'
+     ON CONFLICT (scan_id) DO NOTHING`
+  )
+  startScanQueuePolling(dependencies)
+  await drainScanQueue(dependencies)
 }
 
 async function loadScan(query: WorkspaceQuery, scanId: string): Promise<(WorkspaceScanRecord & { upload_payload?: string | null }) | null> {
@@ -311,6 +406,17 @@ async function loadScan(query: WorkspaceQuery, scanId: string): Promise<(Workspa
   const row = result.rows[0]
   if (!row) return null
   return row as unknown as WorkspaceScanRecord & { upload_payload?: string | null }
+}
+
+/** True when this run still holds the job's lease (always true for runs outside the queue). */
+async function holdsClaim(query: WorkspaceQuery, scanId: string): Promise<boolean> {
+  const claim = currentClaim.getStore()
+  if (!claim || claim.scanId !== scanId) return true
+  const result = await query(
+    `SELECT 1 FROM workspace_scan_jobs WHERE scan_id = $1 AND lease_owner = $2 AND state = 'claimed'`,
+    [scanId, claim.leaseOwner]
+  )
+  return result.rows.length > 0
 }
 
 async function updateScan(
@@ -365,7 +471,8 @@ async function updateScan(
     fields.push(`finished_at = $${index++}`)
     params.push(patch.finished_at)
   }
-  if (patch.upload_payload === null) {
+  // The upload archive is only needed while the scan can still run (or be retried); terminal rows drop it.
+  if (patch.upload_payload === null || patch.status === 'succeeded' || patch.status === 'failed') {
     fields.push('upload_payload = NULL')
   }
 
@@ -375,6 +482,12 @@ async function updateScan(
     index++
     params.push('running')
     where += ` AND status = $${index}`
+  }
+  const claim = currentClaim.getStore()
+  if (claim && claim.scanId === scanId) {
+    index++
+    params.push(claim.leaseOwner)
+    where += ` AND EXISTS (SELECT 1 FROM workspace_scan_jobs j WHERE j.scan_id = workspace_scans.id AND j.lease_owner = $${index} AND j.state = 'claimed')`
   }
 
   await query(`UPDATE workspace_scans SET ${fields.join(', ')} ${where}`, params)
