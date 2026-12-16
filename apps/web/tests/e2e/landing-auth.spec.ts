@@ -48,6 +48,8 @@ function mockScanReport(page: import('@playwright/test').Page) {
 }
 
 test('landing page presents the product, the three calls to action and its section navigation', async ({ page }) => {
+  // Section links sit in the nav from 1440px (narrower screens reach them from the hero and footer).
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
   const nav = page.getByRole('banner')
