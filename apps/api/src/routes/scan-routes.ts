@@ -14,6 +14,8 @@ import {
 } from '../workers/scan-worker.js'
 import { closePendingScanJob, enqueueScanJob } from '../workers/scan-queue.js'
 import { canAccessProjectScan, hasProjectAccess } from '../services/project-access.js'
+import { checkFeature, reserveServerScan, upgradeRequired, workspacePlan, type PlanError } from '../services/entitlements.js'
+import { PLAN_CONFIG } from '../config/plans.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
@@ -102,9 +104,15 @@ async function insertScanWithOptionalProject(
   userId: string,
   role: string,
   projectId: string | null,
+  options: { gate?: boolean },
   insert: (query: WorkspaceQuery, resolvedProjectId: string | null) => ReturnType<WorkspaceQuery>
-): Promise<{ denied: true } | { denied: false; row: Record<string, unknown> }> {
+): Promise<{ denied: true } | { denied: false; row: Record<string, unknown> } | { planError: PlanError }> {
   return database.transaction(async query => {
+    if (options.gate !== false) {
+      // Plan gate and monthly quota, counted atomically with the scan insert.
+      const gate = await reserveServerScan(query, workspaceId)
+      if (!gate.ok) return { planError: gate.error }
+    }
     let resolved = projectId
     if (resolved) {
       const project = await resolveAccessibleProject(query, workspaceId, resolved, userId, role)
@@ -167,6 +175,11 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
 
       const contentType = String(request.headers['content-type'] ?? '')
       if (contentType.includes('multipart/form-data')) {
+        // Refuse before the archive is read. The quota itself is checked and counted with the insert.
+        const plan = await workspacePlan(database.query, workspaceId)
+        if (!PLAN_CONFIG[plan].serverScans) {
+          return reply.code(403).send(upgradeRequired(plan, 'Server-side scans need a paid plan.'))
+        }
         return createUploadScan(
           request as MultipartScanRequest,
           reply,
@@ -215,6 +228,7 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
         userId,
         membership.role,
         projectIdResult.projectId,
+        {},
         async (query, projectId) => {
           const inserted = await query(
             `INSERT INTO workspace_scans (
@@ -228,6 +242,7 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
           return inserted
         }
       )
+      if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       if (inserted.denied) {
         return reply.code(404).send({ success: false, message: 'Project not found.' })
       }
@@ -566,6 +581,8 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
       if (!scan) {
         return reply.code(404).send({ success: false, message: 'Scan not found.' })
       }
+      const receiptFeature = await checkFeature(database.query, request.params.workspaceId, 'receipts')
+      if (!receiptFeature.ok) return reply.code(403).send(receiptFeature.error)
       if (scan.status === 'queued' || scan.status === 'running') {
         return reply.code(409).send({
           success: false,
@@ -689,6 +706,7 @@ async function createUploadScan(
     userId,
     role,
     projectIdResult.projectId,
+    {},
     async (query, projectId) => {
       const inserted = await query(
         `INSERT INTO workspace_scans (
@@ -702,6 +720,7 @@ async function createUploadScan(
       return inserted
     }
   )
+  if ('planError' in inserted) return reply.code(403).send(inserted.planError)
   if (inserted.denied) {
     return reply.code(404).send({ success: false, message: 'Project not found.' })
   }

@@ -4,6 +4,7 @@ import test from 'node:test'
 import Fastify from 'fastify'
 import { registerWorkspaceScanRoutes } from './scan-routes.js'
 import { canAccessProjectScan } from '../services/project-access.js'
+import { createPlanFake } from '../testing/plan-fake.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 function tokenHash(token: string) {
@@ -129,10 +130,12 @@ function createScanApi(options: {
     return { rows: [] }
   }
 
-  const database: WorkspaceDatabase = {
+  const rawDatabase: WorkspaceDatabase = {
     query,
     transaction: async operation => operation(query)
   }
+  const planFake = createPlanFake('team')
+  const database: WorkspaceDatabase = planFake.wrap(rawDatabase)
 
   const app = Fastify()
   registerWorkspaceScanRoutes(app, database)

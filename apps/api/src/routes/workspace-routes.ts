@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 
 import type { WorkspaceDatabase } from '../db/types.js'
 import { hasProjectAccess, isTruthyFlag } from '../services/project-access.js'
+import { checkFeature } from '../services/entitlements.js'
 import {
   decodeAuditCursor,
   isAuditAction,
@@ -397,6 +398,8 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         })
       }
       const restricted = body.restricted
+      const rbacFeature = await checkFeature(database.query, request.params.workspaceId, 'rbac')
+      if (!rbacFeature.ok) return reply.code(403).send(rbacFeature.error)
 
       const result = await database.transaction(async query => {
         const membership = await query(
@@ -525,6 +528,8 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           message: 'Role must be owner, admin, or member.'
         })
       }
+      const rbacFeature = await checkFeature(database.query, request.params.workspaceId, 'rbac')
+      if (!rbacFeature.ok) return reply.code(403).send(rbacFeature.error)
 
       const result = await database.transaction(async query => {
         const locked = await query(
@@ -812,6 +817,8 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
       if (role !== 'owner' && role !== 'admin') {
         return reply.code(403).send({ success: false, message: 'Workspace admin access is required.' })
       }
+      const auditFeature = await checkFeature(database.query, request.params.workspaceId, 'auditLog')
+      if (!auditFeature.ok) return reply.code(403).send(auditFeature.error)
 
       const rawLimit = request.query.limit
       let limit = 50

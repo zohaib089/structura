@@ -1,3 +1,4 @@
+import { createPlanFake } from '../testing/plan-fake.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
@@ -244,7 +245,9 @@ function createAuditApi() {
   }
 
   const transaction: WorkspaceTransaction = async operation => operation(handle)
-  const database: WorkspaceDatabase = { query: handle, transaction }
+  const rawDatabase: WorkspaceDatabase = { query: handle, transaction }
+  const planFake = createPlanFake('team')
+  const database: WorkspaceDatabase = planFake.wrap(rawDatabase)
   const app = Fastify()
   registerWorkspaceRoutes(app, database)
   let invitationToken = ''
