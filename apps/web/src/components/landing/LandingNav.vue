@@ -127,17 +127,27 @@ const navMessages = computed(() => {
   gap: 10px;
 }
 
-/* With Pricing in the row, the section links need 1280px and the browser-scan button and GitHub word need
-   1600px (French and Portuguese are the longest). The hero and footer carry the same links at every width.
-   tests/e2e/pricing.spec.ts checks the row for overflow from 1024px to 1600px in en, fr, pt and ur. */
+/* With Pricing in the row the nav sheds items as it narrows (French and Portuguese are the longest, and font
+   metrics differ between machines, so each step keeps some slack). "How it works", Docs and the browser scan
+   are also in the hero or footer. tests/e2e/pricing.spec.ts checks 960px to 1920px in en, fr, pt and ur. */
 @media (max-width: 1279px) {
   .landing-nav__links {
     display: none;
   }
 }
-@media (max-width: 1599px) {
+@media (max-width: 1439px) {
+  .landing-nav__how {
+    display: none;
+  }
+}
+@media (max-width: 1699px) {
   .landing-nav__scan,
   .landing-nav__github span {
+    display: none;
+  }
+}
+@media (max-width: 1799px) {
+  .landing-nav__docs {
     display: none;
   }
 }
