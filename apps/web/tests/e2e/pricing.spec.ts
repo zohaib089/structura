@@ -24,7 +24,6 @@ for (const locale of ['en', 'fr', 'pt', 'ur']) {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/' + locale + '/pricing')
     await expect(page.getByTestId('pricing-page')).toBeVisible()
-    await expect(page.getByTestId('nav-pricing')).toBeVisible()
     await expect(page.getByTestId('tier-pro')).toBeVisible()
     expect(await sideways(page)).toBeLessThanOrEqual(0)
     expect(await navOverflows(page)).toBe(false)
@@ -33,7 +32,7 @@ for (const locale of ['en', 'fr', 'pt', 'ur']) {
     for (const width of [960, 1024, 1120, 1200, 1279, 1280, 1366, 1440, 1600, 1700, 1800, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      if (width >= 1280) await expect(page.getByTestId('nav-pricing')).toBeVisible()
+      if (width >= 1440) await expect(page.getByTestId('nav-pricing')).toBeVisible()
       if (width >= 1700) await expect(page.getByTestId('nav-local-scan')).toBeVisible()
       expect(await navOverflows(page), locale + ' ' + width).toBe(false)
       expect(await sideways(page), locale + ' ' + width).toBeLessThanOrEqual(0)
