@@ -158,6 +158,7 @@ function showAllFindings() {
     data-testid="scan-report"
   >
     <ReportHeader
+      :locale="locale"
       :messages="messages"
       :scan-id="scanId"
       :meta="headerMeta"

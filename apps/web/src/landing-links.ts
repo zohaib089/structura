@@ -15,6 +15,8 @@ export const LANDING_LINKS = {
   viewerPath: '/viewer',
   /** Locale-relative path of the browser scan page (/:locale/scan). */
   localScanPath: '/scan',
+  /** Locale-relative path of the pricing page (/:locale/pricing). */
+  pricingPath: '/pricing',
   /** Locale-relative paths into the hosted app. */
   scanPath: '/w/pending/new',
   projectsPath: '/w/pending',

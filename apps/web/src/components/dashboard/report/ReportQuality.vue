@@ -37,6 +37,8 @@ const props = defineProps<{
   folderEmptySummary: string
   graphHref: (path?: string) => RouteLocationRaw
   breakdownMessages: GraphMessageCodeMessages
+  /** Free plan: show only the project score and grade; the breakdown, tips and folders stay hidden. */
+  detailsLocked?: boolean
 }>()
 
 const visible = computed(() => hasGraphQuality(props.quality))
@@ -84,6 +86,7 @@ const folders = computed(() =>
         </span>
       </div>
 
+      <template v-if="!detailsLocked">
       <h4 class="sub__title">{{ breakdownTitle }}</h4>
       <ul class="categories">
         <li v-for="item in categories" :key="item.category" class="category" :data-category="item.category">
@@ -96,9 +99,11 @@ const folders = computed(() =>
           <span class="category__label">{{ qualityBreakdownLabel(item, breakdownMessages) }}</span>
         </li>
       </ul>
+      </template>
+      <slot name="locked" />
     </section>
 
-    <section v-if="tips.length" class="block" data-testid="quality-tips" aria-labelledby="report-quality-tips">
+    <section v-if="!detailsLocked && tips.length" class="block" data-testid="quality-tips" aria-labelledby="report-quality-tips">
       <h3 id="report-quality-tips" class="block__title">{{ tipsTitle }}</h3>
       <ol class="tips">
         <li v-for="(tip, index) in tips" :key="`${tip.gain}-${tip.text}-${index}`" class="tip">
@@ -108,7 +113,7 @@ const folders = computed(() =>
       </ol>
     </section>
 
-    <section v-if="folders.length" class="block" data-testid="quality-folders" aria-labelledby="report-quality-folders">
+    <section v-if="!detailsLocked && folders.length" class="block" data-testid="quality-folders" aria-labelledby="report-quality-folders">
       <div class="block__head">
         <h3 id="report-quality-folders" class="block__title">{{ foldersTitle }}</h3>
       </div>

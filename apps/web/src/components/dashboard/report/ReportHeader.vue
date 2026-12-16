@@ -5,8 +5,14 @@ import { ArrowLeft, GitCompareArrows, Network } from '@lucide/vue'
 import type { FilteredScanReportExport } from '../../../api/scan-report-types'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import ReportExportMenu from './ReportExportMenu.vue'
+import ProBadge from '../../ui/ProBadge.vue'
+import { useEntitlements } from '../../../services/entitlements'
+import { pricingMessages } from '../../../services/pricing-messages'
+import type { WebLocale } from '../../../services/locale'
+import { computed } from 'vue'
 
-defineProps<{
+const props = defineProps<{
+  locale?: WebLocale
   messages: ScanReportMessages
   scanId: string
   meta: string
@@ -20,6 +26,9 @@ defineProps<{
   buildExport: () => FilteredScanReportExport
   exportCount: number
 }>()
+
+const entitlements = useEntitlements()
+const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
 </script>
 
 <template>
@@ -50,8 +59,10 @@ defineProps<{
       >
         <GitCompareArrows :size="14" aria-hidden="true" />
         {{ compareLabel }}
+        <ProBadge v-if="!entitlements.canUseArchitectureDiff" :label="gateCopy.gateProFeature" />
       </RouterLink>
       <ReportExportMenu
+        :locale="locale"
         :messages="messages"
         :scan-id="scanId"
         :build-payload="buildExport"

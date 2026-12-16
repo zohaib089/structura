@@ -24,6 +24,15 @@ import ReportDuplicates from './ReportDuplicates.vue'
 import ReportHotspots from './ReportHotspots.vue'
 import ReportChangeScope from './ReportChangeScope.vue'
 import ReportQuality from './ReportQuality.vue'
+import ProUpgradePrompt from '../ProUpgradePrompt.vue'
+import {
+  freeQuestionsUsed,
+  questionsLeft,
+  recordFreeQuestion,
+  useEntitlements
+} from '../../../services/entitlements'
+import { pricingMessages } from '../../../services/pricing-messages'
+import { hasGraphQuality } from '../../../viewer/quality-score'
 
 const props = defineProps<{
   summary: ReportSummary
@@ -43,6 +52,21 @@ const props = defineProps<{
   /** report.changeScope; the panel renders only when the report carries it. */
   changeScope?: ReportChangeScopeData
 }>()
+
+// Free-tier gating (hosted dashboard only; see services/entitlements.ts).
+const entitlements = useEntitlements()
+const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
+const askQuestionsLeft = computed(() => questionsLeft(entitlements.value, freeQuestionsUsed.value))
+const qualityLocked = computed(() => !entitlements.value.canViewQualityDetails)
+const changeScopeLocked = computed(() => !entitlements.value.canUseChangeScope)
+const hasQualityScore = computed(() => hasGraphQuality(props.quality))
+const hasQualityExtras = computed(
+  () => (props.hotspots?.length ?? 0) > 0 || (props.duplicates?.groups?.length ?? 0) > 0
+)
+
+function onQuestionAnswered() {
+  if (entitlements.value.qaQuestionsPerSession !== null) recordFreeQuestion()
+}
 
 const coverageLabel = computed(() => {
   const coverage = props.summary.coverage
@@ -110,7 +134,16 @@ const nextSteps = computed(() => {
       </div>
     </section>
 
-    <ReportChangeScope v-if="changeScope" :change-scope="changeScope" :messages="messages" />
+    <ReportChangeScope v-if="changeScope && !changeScopeLocked" :change-scope="changeScope" :messages="messages" />
+    <section v-else-if="changeScope" class="block" data-testid="change-scope-locked" aria-labelledby="report-change-scope-locked">
+      <h3 id="report-change-scope-locked" class="block__title">{{ messages.changeScopeTitle }}</h3>
+      <ProUpgradePrompt
+        class="gate"
+        :locale="locale ?? 'en'"
+        :title="gateCopy.gateChangeScopeTitle"
+        :body="gateCopy.gateChangeScopeBody"
+      />
+    </section>
 
     <ReportAsk
       :locale="locale"
@@ -130,6 +163,9 @@ const nextSteps = computed(() => {
       :open-label="messages.askOpen"
       :char-count="messages.askCharCount"
       :too-long="messages.askTooLong"
+      :questions-left="askQuestionsLeft"
+      :questions-max="entitlements.qaQuestionsPerSession"
+      @answered="onQuestionAnswered"
     />
 
     <ReportQuality
@@ -151,7 +187,29 @@ const nextSteps = computed(() => {
       :folder-empty-summary="messages.qualityFolderSummaryNone"
       :breakdown-messages="messages"
       :graph-href="graphHref"
-    />
+      :details-locked="qualityLocked"
+    >
+      <template v-if="qualityLocked" #locked>
+        <ProUpgradePrompt
+          class="gate"
+          data-testid="quality-locked"
+          :locale="locale ?? 'en'"
+          :title="gateCopy.gateQualityTitle"
+          :body="gateCopy.gateQualityBody"
+        />
+      </template>
+    </ReportQuality>
+    <section
+      v-if="qualityLocked && !hasQualityScore && hasQualityExtras"
+      class="block"
+      data-testid="quality-locked"
+    >
+      <ProUpgradePrompt
+        :locale="locale ?? 'en'"
+        :title="gateCopy.gateQualityTitle"
+        :body="gateCopy.gateQualityBody"
+      />
+    </section>
 
     <section class="block" :aria-labelledby="'report-top-findings'">
       <div class="block__head">
@@ -186,6 +244,7 @@ const nextSteps = computed(() => {
     </section>
 
     <ReportHotspots
+      v-if="!qualityLocked"
       :items="localizedHotspots"
       :title="messages.riskiestFilesTitle"
       :hint="messages.riskiestFilesHint"
@@ -196,6 +255,7 @@ const nextSteps = computed(() => {
     />
 
     <ReportDuplicates
+      v-if="!qualityLocked"
       :duplicates="duplicates"
       :title="messages.duplicatesTitle"
       :hint="messages.duplicatesHint"
@@ -366,6 +426,10 @@ const nextSteps = computed(() => {
 .block {
   padding-block: var(--space-5);
   border-block-end: 1px solid var(--color-border);
+}
+
+.gate {
+  margin-block-start: var(--space-3);
 }
 
 .block--secondary {

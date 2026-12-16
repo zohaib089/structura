@@ -6,6 +6,8 @@ export interface Workspace {
   role: 'owner' | 'admin' | 'member'
   created_at: string
   updated_at: string
+  /** Billing plan, when the API sends one (it does not yet). Read it through services/entitlements.ts. */
+  plan?: string
 }
 
 export interface Project {
@@ -75,7 +77,8 @@ function parseWorkspace(value: unknown): Workspace {
     name: value.name,
     role: value.role,
     created_at: value.created_at,
-    updated_at: value.updated_at
+    updated_at: value.updated_at,
+    ...(typeof value.plan === 'string' ? { plan: value.plan } : {})
   }
 }
 

@@ -4,6 +4,7 @@ import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useLandingCopy } from '../../composables/useLandingCopy'
 import { navigationMessages } from '../../services/navigation-messages'
 import { localScanMessages } from '../../services/local-scan-messages'
+import { pricingMessages } from '../../services/pricing-messages'
 import { useRoute } from 'vue-router'
 import { computed } from 'vue'
 import { isSupportedWebLocale } from '../../services/locale'
@@ -20,6 +21,7 @@ const localScanLabel = computed(() => {
 })
 
 const links = useLandingLinks()
+const pricingLabel = computed(() => pricingMessages(links.locale.value).pricingNavLink)
 const route = useRoute()
 const navMessages = computed(() => {
   const raw = route.params.locale
@@ -34,9 +36,10 @@ const navMessages = computed(() => {
       <span class="landing-nav__name">{{ BRAND.name }}</span>
     </RouterLink>
     <nav class="landing-nav__links" :aria-label="copy.nav.label">
-      <a href="#product">{{ copy.nav.product }}</a>
-      <a href="#how">{{ copy.nav.how }}</a>
-      <a :href="links.docs" rel="noopener noreferrer">{{ copy.nav.docs }}</a>
+      <a :href="links.section('#product')">{{ copy.nav.product }}</a>
+      <a class="landing-nav__how" :href="links.section('#how')">{{ copy.nav.how }}</a>
+      <RouterLink :to="links.pricing.value" data-testid="nav-pricing">{{ pricingLabel }}</RouterLink>
+      <a class="landing-nav__docs" :href="links.docs" rel="noopener noreferrer">{{ copy.nav.docs }}</a>
     </nav>
     <div class="landing-nav__spacer" />
     <div class="landing-nav__actions">
@@ -86,6 +89,7 @@ const navMessages = computed(() => {
 }
 .landing-nav__links a,
 .landing-nav__github {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -95,6 +99,9 @@ const navMessages = computed(() => {
   font-size: var(--text-14);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
+}
+.landing-nav__links a.router-link-active {
+  color: var(--gray-10);
 }
 .landing-nav__links a:hover,
 .landing-nav__github:hover {
@@ -120,15 +127,17 @@ const navMessages = computed(() => {
   gap: 10px;
 }
 
-@media (max-width: 1100px) {
+/* With Pricing in the row, the section links need 1280px and the browser-scan button and GitHub word need
+   1600px (French and Portuguese are the longest). The hero and footer carry the same links at every width.
+   tests/e2e/pricing.spec.ts checks the row for overflow from 1024px to 1600px in en, fr, pt and ur. */
+@media (max-width: 1279px) {
   .landing-nav__links {
     display: none;
   }
 }
-/* The nav has no spare room for one more button below 1440px (French and Portuguese overflow at 1280px),
-   so the browser-scan link shows in the nav only on wide screens. The hero has the same link at every width. */
-@media (max-width: 1439px) {
-  .landing-nav__scan {
+@media (max-width: 1599px) {
+  .landing-nav__scan,
+  .landing-nav__github span {
     display: none;
   }
 }

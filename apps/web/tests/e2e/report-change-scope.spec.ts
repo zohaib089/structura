@@ -43,7 +43,7 @@ async function mockReport(page: Page, withChangeScope: boolean) {
     }
     if (url.pathname.endsWith('/scans')) return json({ success: true, scans: [scan] })
     if (url.pathname.endsWith('/workspaces')) {
-      return json({ success: true, workspaces: [{ id: 'workspace-1', name: 'Atlasmith', role: 'owner', created_at: now, updated_at: now }] })
+      return json({ success: true, workspaces: [{ id: 'workspace-1', name: 'Atlasmith', role: 'owner', plan: 'pro', created_at: now, updated_at: now }] })
     }
     if (url.pathname.endsWith('/projects')) {
       return json({ success: true, projects: [{ id: 'default', name: 'Atlasmith', description: '', created_at: now, updated_at: now }] })

@@ -16,6 +16,10 @@ import { landingPageCopyFor } from '../services/landing-page-copy'
  * `app` is the product action: "Scan a project" for visitors, "Go to your projects" when signed in
  * (existing-screens-usability.md §2 #6). It is null when the hosted app is switched off.
  */
+function isLandingHome(name: unknown): boolean {
+  return name === undefined || name === null || name === 'home' || name === 'localized-home'
+}
+
 export function useLandingLinks() {
   const route = useRoute()
   const locale = computed(() => {
@@ -37,6 +41,9 @@ export function useLandingLinks() {
     home: computed(() => localizedPath(locale.value, '/')),
     viewer: computed(() => localizedPath(locale.value, LANDING_LINKS.viewerPath)),
     localScan: computed(() => localizedPath(locale.value, LANDING_LINKS.localScanPath)),
+    pricing: computed(() => localizedPath(locale.value, LANDING_LINKS.pricingPath)),
+    /** In-page anchors (#how) work on the landing page; other pages link back to it. */
+    section: (hash: string) => (isLandingHome(route.name) ? hash : localizedPath(locale.value, '/') + hash),
     docs: LANDING_LINKS.docsUrl,
     selfHostDocs: LANDING_LINKS.selfHostDocsUrl,
     repo: LANDING_LINKS.repoUrl

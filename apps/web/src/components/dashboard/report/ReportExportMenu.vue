@@ -3,7 +3,7 @@
  * ReportExportMenu - one "Export" button with the formats scan-report-export.ts supports.
  * Exports respect the filters currently applied; the result is confirmed with a plain-language toast.
  */
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { ChevronDown, Download } from '@lucide/vue'
 import type { FilteredScanReportExport } from '../../../api/scan-report-types'
 import { useToast } from '../../../composables/useToast'
@@ -12,6 +12,13 @@ import {
   exportFilteredReportMarkdown
 } from '../../../services/scan-report-export'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
+import { DIAGRAM_EXPORTS, type DiagramExportFormat } from '../../../config/pricing'
+import { diagramExportCommand } from '../../../services/diagram-export-command'
+import { useEntitlements } from '../../../services/entitlements'
+import type { WebLocale } from '../../../services/locale'
+import { pricingMessages } from '../../../services/pricing-messages'
+import ProBadge from '../../ui/ProBadge.vue'
+import ProUpgradePrompt from '../ProUpgradePrompt.vue'
 
 type ExportFormat = 'json' | 'markdown'
 
@@ -21,7 +28,37 @@ const props = defineProps<{
   /** Built lazily so large reports are only serialised when someone exports. */
   buildPayload: () => FilteredScanReportExport
   findingCount: number
+  locale?: WebLocale
 }>()
+
+const entitlements = useEntitlements()
+const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
+/** Shown inside the menu after a Free user picks a Pro format. */
+const showProPrompt = ref(false)
+
+function isLocked(format: { pro: boolean }): boolean {
+  return format.pro && !entitlements.value.canExportProFormats
+}
+
+async function chooseDiagram(format: { id: DiagramExportFormat; pro: boolean }) {
+  if (isLocked(format)) {
+    showProPrompt.value = true
+    return
+  }
+  close(true)
+  document.removeEventListener('pointerdown', onDocumentPointer)
+  const command = diagramExportCommand(format.id)
+  try {
+    await navigator.clipboard.writeText(command)
+    toast.success(gateCopy.value.gateExportCopied, {
+      body: gateCopy.value.gateExportCopiedBody,
+      key: 'report-diagram-export'
+    })
+  } catch {
+    // Clipboard blocked: show the command so it can be copied by hand.
+    toast.success(gateCopy.value.gateExportHint, { body: command, key: 'report-diagram-export' })
+  }
+}
 
 const toast = useToast()
 const open = ref(false)
@@ -31,6 +68,7 @@ const busy = ref<ExportFormat | null>(null)
 
 function close(restoreFocus = false) {
   open.value = false
+  showProPrompt.value = false
   if (restoreFocus) trigger.value?.focus()
 }
 
@@ -139,6 +177,34 @@ function onMenuKeydown(event: KeyboardEvent) {
         <span class="export-menu__label">{{ messages.exportMarkdownLabel }}</span>
         <span class="export-menu__hint">{{ messages.exportMarkdownHint }}</span>
       </button>
+      <p class="export-menu__group" aria-hidden="true">{{ gateCopy.gateExportsGroup }}</p>
+      <button
+        v-for="format in DIAGRAM_EXPORTS"
+        :key="format.id"
+        type="button"
+        role="menuitem"
+        class="export-menu__item export-menu__item--diagram"
+        :class="{ 'export-menu__item--locked': isLocked(format) }"
+        :data-testid="'report-export-' + format.id"
+        :data-locked="isLocked(format) ? 'true' : undefined"
+        @click="chooseDiagram(format)"
+      >
+        <span class="export-menu__label export-menu__label--row">
+          <span>{{ format.label }}</span>
+          <ProBadge v-if="isLocked(format)" :label="gateCopy.gateProFeature" />
+        </span>
+        <span v-if="!isLocked(format)" class="export-menu__hint">{{ gateCopy.gateExportHint }}</span>
+      </button>
+      <ProUpgradePrompt
+        v-if="showProPrompt"
+        class="export-menu__prompt"
+        data-testid="report-export-pro-prompt"
+        compact
+        heading-level="p"
+        :locale="locale ?? 'en'"
+        :title="gateCopy.gateExportsTitle"
+        :body="gateCopy.gateExportsBody"
+      />
     </div>
   </div>
 </template>
@@ -180,6 +246,7 @@ function onMenuKeydown(event: KeyboardEvent) {
   z-index: 10;
   display: grid;
   min-inline-size: 16rem;
+  max-inline-size: min(22rem, calc(100vw - 2rem));
   padding: var(--space-1);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--r-md);
@@ -215,6 +282,30 @@ function onMenuKeydown(event: KeyboardEvent) {
 .export-menu__label {
   font-size: var(--text-13);
   font-weight: var(--font-weight-medium);
+}
+
+.export-menu__group {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.export-menu__label--row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.export-menu__item--locked .export-menu__label > span:first-child {
+  color: var(--color-text-secondary);
+}
+
+.export-menu__prompt {
+  margin: var(--space-1);
 }
 
 .export-menu__hint {

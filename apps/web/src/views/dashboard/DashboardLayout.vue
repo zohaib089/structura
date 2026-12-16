@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ENTITLEMENTS_KEY, entitlementsFor, planFromWorkspace } from '../../services/entitlements'
 import { computed, onMounted, provide, ref, watch, type Component } from 'vue'
 import { ClipboardList, FolderKanban, FolderOpen, ScanSearch, Settings, Users } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -96,6 +97,8 @@ async function loadProjectName() {
   }
 }
 
+// Free-tier gating: the plan of the open workspace, Free when the API sends none.
+provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(planFromWorkspace(selectedWorkspace.value))))
 provide('dashboardWorkspaceId', workspaceParam)
 provide('dashboardProjectId', projectId)
 provide('dashboardScanId', scanId)
