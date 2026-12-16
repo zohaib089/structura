@@ -354,6 +354,22 @@ const migrations: Migration[] = [
         OR (source = 'browser' AND source_url IS NULL AND upload_payload IS NULL)
       );
     `
+  },
+  {
+    version: '016_workspace_plans_and_usage',
+    sql: `
+      ALTER TABLE workspaces
+        ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free';
+      ALTER TABLE workspaces DROP CONSTRAINT IF EXISTS workspaces_plan_check;
+      ALTER TABLE workspaces ADD CONSTRAINT workspaces_plan_check CHECK (plan IN ('free', 'pro', 'team'));
+      CREATE TABLE IF NOT EXISTS workspace_server_scan_usage (
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        month TEXT NOT NULL CHECK (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+        server_scans INTEGER NOT NULL DEFAULT 0 CHECK (server_scans >= 0),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (workspace_id, month)
+      );
+    `
   }
 ]
 

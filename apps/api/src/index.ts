@@ -16,6 +16,7 @@ import {
 import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
+import { registerPlanRoutes } from './routes/plan-routes.js'
 import { recoverWorkspaceScansOnStartup, stopScanQueuePolling } from './workers/scan-worker.js'
 import { AuthRateLimiter, registerAuthRateLimits } from './services/auth-rate-limit.js'
 import { logger } from './logger.js'
@@ -72,6 +73,7 @@ app.get('/health', async () => {
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
 registerBrowserScanRoutes(app, workspaceDatabase)
+registerPlanRoutes(app, workspaceDatabase)
 registerWorkspaceInvitationRoutes(app, workspaceDatabase, {
   frontendUrl: config.frontendUrl,
   deliverInvitation: async (email, workspaceName, inviterName, acceptanceUrl) => {

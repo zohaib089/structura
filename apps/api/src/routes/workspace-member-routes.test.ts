@@ -1,3 +1,4 @@
+import { createPlanFake } from '../testing/plan-fake.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
@@ -74,7 +75,9 @@ function createMemberApi(
     return { rows: [] }
   })
 
-  const database: WorkspaceDatabase = { query, transaction }
+  const rawDatabase: WorkspaceDatabase = { query, transaction }
+  const planFake = createPlanFake('team')
+  const database: WorkspaceDatabase = planFake.wrap(rawDatabase)
   const app = Fastify()
   registerWorkspaceRoutes(app, database)
   return { app, memberships }

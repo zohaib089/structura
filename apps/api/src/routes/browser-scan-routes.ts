@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { serializeScan } from '../workers/scan-contracts.js'
 import { omitDocSummaries } from '../workers/scan-worker.js'
 import { hasProjectAccess } from '../services/project-access.js'
+import { checkSavedBrowserScanCap } from '../services/entitlements.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 /**
@@ -180,6 +181,8 @@ export function registerBrowserScanRoutes(
       const stored = omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown)
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
+        const cap = await checkSavedBrowserScanCap(query, workspaceId)
+        if (!cap.ok) return { planError: cap.error }
         return query(
           `INSERT INTO workspace_scans (
              id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at
@@ -189,6 +192,7 @@ export function registerBrowserScanRoutes(
         )
       })
       if (!inserted) return fail(reply, 404, 'Project not found.')
+      if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       return reply.code(201).send({ success: true, scan: serializeScan(inserted.rows[0] as never) })
     }
   )
