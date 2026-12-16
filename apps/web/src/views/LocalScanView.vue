@@ -8,6 +8,7 @@ import { formatBytes, isolate } from '../browser-scan/format'
 import { browserScanLimits } from '../browser-scan/limits'
 import type { ScanPhase, ScanStats } from '../browser-scan/protocol'
 import { startScan } from '../browser-scan/scan-client'
+import SaveToWorkspace from '../components/browser-scan/SaveToWorkspace.vue'
 import BrandMark from '../components/brand/BrandMark.vue'
 import LocaleSwitcher from '../components/layout/LocaleSwitcher.vue'
 import ThemeToggle from '../components/layout/ThemeToggle.vue'
@@ -46,6 +47,8 @@ const total = ref(0)
 const errorText = ref('')
 const graph = ref<GraphDocument | null>(null)
 const stats = ref<ScanStats | null>(null)
+const graphBytes = ref<Uint8Array | null>(null)
+const scanCount = ref(0)
 const folderInput = ref<HTMLInputElement | null>(null)
 const zipInput = ref<HTMLInputElement | null>(null)
 let cancelScan: (() => void) | null = null
@@ -85,6 +88,7 @@ async function run(request: Parameters<typeof startScan>[0]) {
   total.value = 0
   errorText.value = ''
   graph.value = null
+  graphBytes.value = null
   const handle = startScan(request, reply => {
     phase.value = reply.phase
     read.value = reply.read
@@ -121,6 +125,8 @@ async function run(request: Parameters<typeof startScan>[0]) {
     return
   }
   graph.value = parsed.graph
+  graphBytes.value = reply.graphBytes
+  scanCount.value += 1
   stats.value = reply.stats
   status.value = 'done'
 }
@@ -160,6 +166,7 @@ function reset() {
   status.value = 'idle'
   graph.value = null
   stats.value = null
+  graphBytes.value = null
 }
 
 onBeforeUnmount(() => cancelScan?.())
@@ -220,7 +227,10 @@ onBeforeUnmount(() => cancelScan?.())
             <h1 class="result-title" data-testid="scan-done-title">{{ doneTitle }}</h1>
             <p class="result-stats">{{ doneStats }}</p>
           </div>
-          <button type="button" class="secondary-button" data-testid="scan-again" @click="reset">{{ messages.localScanAgain }}</button>
+          <div class="result-actions">
+            <SaveToWorkspace :key="scanCount" :locale="locale" :graph-bytes="graphBytes" />
+            <button type="button" class="secondary-button" data-testid="scan-again" @click="reset">{{ messages.localScanAgain }}</button>
+          </div>
         </div>
         <section class="viewer" :aria-label="viewerLabel">
           <ViewerApp embedded :panel-prefs="localViewerPanelPrefs" :locale="locale" :shell-theme="theme" :graph-document="graph" />
@@ -380,6 +390,12 @@ onBeforeUnmount(() => cancelScan?.())
   font-size: var(--text-16);
   line-height: var(--text-16-lh);
   font-weight: var(--font-weight-semibold);
+}
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 .result-stats {
   margin: 0;

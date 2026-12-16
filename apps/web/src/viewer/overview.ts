@@ -1075,10 +1075,101 @@ export function entryOptionsForNucleus(index: GraphIndex, nucleusId: string | un
   return [{ id: node.id, label: entryLabelForNode(node, node.id), path: path || node.id }, ...options]
 }
 
+/**
+ * A default start whose radial map shows at most this many nodes (itself included) counts as having
+ * minimal reach, for example a `__main__.py` that only imports the package it launches.
+ */
+export const MINIMAL_START_REACH = 2
+
+/** Folders whose files are poor default starts even when they link to many nodes. */
+const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|docs?|e2e|specs?)\//i
+
+function isSideFile(path: string): boolean {
+  return SIDE_FOLDER.test(path)
+}
+
+/** Nodes the default radial view draws from `id` (the default walk follows outgoing dependencies). */
+function shownReach(index: GraphIndex, id: string, cache: Map<string, number>): number {
+  const known = cache.get(id)
+  if (known !== undefined) return known
+  const size = dependencyRingDepths(index, id, defaultFilters(), RADIAL_DEFAULT_MAX_RING).size
+  cache.set(id, size)
+  return size
+}
+
+/** Nodes inside the project (files and symbols) reachable from `id` by outgoing dependencies. */
+function internalReach(index: GraphIndex, id: string): number {
+  const seen = new Set<string>([id])
+  const queue = [id]
+  let head = 0
+  while (head < queue.length) {
+    const current = queue[head]!
+    head += 1
+    for (const link of index.outgoing.get(current) ?? []) {
+      if (seen.has(link.other)) continue
+      const kind = index.nodesById.get(link.other)?.kind
+      if (kind !== 'file' && kind !== 'symbol') continue
+      seen.add(link.other)
+      queue.push(link.other)
+    }
+  }
+  return seen.size
+}
+
+function filePathOf(index: GraphIndex, id: string): string {
+  const node = index.nodesById.get(id)
+  return node && 'path' in node && typeof node.path === 'string' ? node.path : id
+}
+
+/**
+ * The file the viewer starts from when nothing was chosen: the first entry point, unless its map is almost
+ * empty. Then the best connected entry point wins, or, if none reaches further, the strongest hub: the file
+ * that leads to the most of the project's own files and symbols. Vendored, test, example and docs files are
+ * only used when nothing else does better. Ties keep the earlier entry, then the path order.
+ */
+export function defaultStartId(index: GraphIndex): string | null {
+  const entries = collectEntryPoints(index)
+  const top = entries[0]
+  if (!top) return null
+  const cache = new Map<string, number>()
+  const topReach = shownReach(index, top.id, cache)
+  if (topReach > MINIMAL_START_REACH) return top.id
+
+  let best = top.id
+  let bestReach = topReach
+  for (const entry of entries.slice(1)) {
+    const reach = shownReach(index, entry.id, cache)
+    if (reach > bestReach) {
+      best = entry.id
+      bestReach = reach
+    }
+  }
+  if (bestReach > MINIMAL_START_REACH) return best
+
+  let hub: string | null = null
+  let hubKey: [number, number, number] | null = null
+  for (const node of index.document.nodes) {
+    if (node.kind !== 'file') continue
+    const reach = internalReach(index, node.id)
+    if (reach <= 1) continue
+    const key: [number, number, number] = [isSideFile(filePathOf(index, node.id)) ? 0 : 1, reach, (index.incoming.get(node.id) ?? []).length]
+    if (
+      !hubKey ||
+      key[0] > hubKey[0] ||
+      (key[0] === hubKey[0] && (key[1] > hubKey[1] || (key[1] === hubKey[1] && (key[2] > hubKey[2] || (key[2] === hubKey[2] && compareUtf16(filePathOf(index, node.id), filePathOf(index, hub!)) < 0)))))
+    ) {
+      hub = node.id
+      hubKey = key
+    }
+  }
+  if (hub && shownReach(index, hub, cache) > bestReach) return hub
+  return best
+}
+
 export function resolveNucleusId(index: GraphIndex, preferredId: string | null | undefined): string {
   if (preferredId && index.nodesById.has(preferredId)) return preferredId
-  const entries = collectEntryPoints(index)
-  if (entries[0]) return entries[0].id
+  const start = defaultStartId(index)
+  if (start) return start
   return index.document.nodes[0]?.id ?? 'dir:.'
 }
 

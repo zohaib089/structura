@@ -25,7 +25,7 @@ import { readLayoutPreference, writeLayoutPreference } from './layout-preference
 import {
   buildOverview,
   collapseView,
-  collectEntryPoints,
+  defaultStartId,
   defaultFilters,
   emptyViewState,
   entryLabelForNode,
@@ -647,8 +647,8 @@ async function loadGraphDocument(document: GraphDocument, opts: { preserveView?:
     const root = indexed.nodesById.has('dir:.') ? 'dir:.' : resolveNucleusId(indexed, null)
     viewState.value = setFolderOverview(viewState.value, root)
   } else {
-    const entries = collectEntryPoints(indexed)
-    if (entries[0]) viewState.value = setNucleus(viewState.value, entries[0].id)
+    const start = defaultStartId(indexed)
+    if (start) viewState.value = setNucleus(viewState.value, start)
   }
   if (document.nodes.length === 0) ready.value = true
   applyFocusPath(props.focusPath)
