@@ -370,6 +370,34 @@ const migrations: Migration[] = [
         PRIMARY KEY (workspace_id, month)
       );
     `
+  },
+  {
+    version: '017_workspace_billing',
+    sql: `
+      ALTER TABLE workspaces
+        ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT,
+        ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT,
+        ADD COLUMN IF NOT EXISTS stripe_price_id TEXT,
+        ADD COLUMN IF NOT EXISTS billing_status TEXT,
+        ADD COLUMN IF NOT EXISTS billing_interval TEXT,
+        ADD COLUMN IF NOT EXISTS seat_limit INTEGER,
+        ADD COLUMN IF NOT EXISTS current_period_end TIMESTAMPTZ;
+      ALTER TABLE workspaces DROP CONSTRAINT IF EXISTS workspaces_billing_interval_check;
+      ALTER TABLE workspaces ADD CONSTRAINT workspaces_billing_interval_check
+        CHECK (billing_interval IS NULL OR billing_interval IN ('month', 'year'));
+      ALTER TABLE workspaces DROP CONSTRAINT IF EXISTS workspaces_seat_limit_check;
+      ALTER TABLE workspaces ADD CONSTRAINT workspaces_seat_limit_check
+        CHECK (seat_limit IS NULL OR seat_limit >= 1);
+      CREATE UNIQUE INDEX IF NOT EXISTS workspaces_stripe_customer_id_key
+        ON workspaces (stripe_customer_id) WHERE stripe_customer_id IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS workspaces_stripe_subscription_id_key
+        ON workspaces (stripe_subscription_id) WHERE stripe_subscription_id IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS stripe_webhook_events (
+        event_id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `
   }
 ]
 

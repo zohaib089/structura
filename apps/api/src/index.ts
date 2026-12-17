@@ -17,6 +17,9 @@ import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
 import { registerPlanRoutes } from './routes/plan-routes.js'
+import { registerBillingRoutes } from './routes/billing-routes.js'
+import { billingConfigFromEnv } from './config/billing.js'
+import { createStripeClient } from './services/stripe-client.js'
 import { recoverWorkspaceScansOnStartup, stopScanQueuePolling } from './workers/scan-worker.js'
 import { AuthRateLimiter, registerAuthRateLimits } from './services/auth-rate-limit.js'
 import { logger } from './logger.js'
@@ -73,7 +76,13 @@ app.get('/health', async () => {
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
 registerBrowserScanRoutes(app, workspaceDatabase)
-registerPlanRoutes(app, workspaceDatabase)
+const billingConfig = billingConfigFromEnv()
+registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)
+registerBillingRoutes(app, workspaceDatabase, {
+  config: billingConfig,
+  stripe: billingConfig.configured && billingConfig.secretKey ? createStripeClient(billingConfig.secretKey) : null,
+  log: message => logger.warn(message)
+})
 registerWorkspaceInvitationRoutes(app, workspaceDatabase, {
   frontendUrl: config.frontendUrl,
   deliverInvitation: async (email, workspaceName, inviterName, acceptanceUrl) => {
