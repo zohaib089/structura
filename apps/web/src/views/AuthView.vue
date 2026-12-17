@@ -17,6 +17,7 @@ import {
     verifyOtp,
     type AuthAccountType
 } from '../services/auth'
+import { safeReturnPath } from '../services/billing'
 import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
 
 type AuthView = 'login' | 'signup' | 'forgot-password' | 'reset-password' | 'verify-email' | 'otp' | 'delete-account'
@@ -172,6 +173,11 @@ async function handleSubmit() {
 
       formMessage.value = result.message
       const invitation = typeof route.query.invitation === 'string' ? route.query.invitation : ''
+      const back = safeReturnPath(route.query.redirect)
+      if (back) {
+        router.push(back)
+        return
+      }
       router.push({
         path: localizedPath(routeLocale.value, '/dashboard'),
         query: invitation ? { invitation } : {}
