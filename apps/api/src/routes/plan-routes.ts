@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { monthlyServerScanLimit, PLAN_CONFIG, utcMonth } from '../config/plans.js'
 import { savedBrowserScans, serverScansUsed, workspacePlan, workspaceSeats } from '../services/entitlements.js'
 import type { WorkspaceDatabase } from '../db/types.js'
+import { billingConfigFromEnv, type BillingConfig } from '../config/billing.js'
 
 async function authenticatedUserId(authorization: string | undefined, database: WorkspaceDatabase): Promise<string | null> {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : ''
@@ -16,7 +17,7 @@ async function authenticatedUserId(authorization: string | undefined, database: 
 }
 
 /** `GET /api/workspaces/:workspaceId/plan`: the workspace plan, its limits, this month's usage and feature flags. */
-export function registerPlanRoutes(app: FastifyInstance, database: WorkspaceDatabase, now: () => Date = () => new Date()): void {
+export function registerPlanRoutes(app: FastifyInstance, database: WorkspaceDatabase, now: () => Date = () => new Date(), billing: Pick<BillingConfig, 'configured'> = billingConfigFromEnv()): void {
   app.get<{ Params: { workspaceId: string } }>(
     '/api/workspaces/:workspaceId/plan',
     async (request, reply) => {
@@ -32,6 +33,12 @@ export function registerPlanRoutes(app: FastifyInstance, database: WorkspaceData
       }
       const plan = await workspacePlan(database.query, workspaceId)
       const config = PLAN_CONFIG[plan]
+      const billingRow = (await database.query(
+        `SELECT billing_status, billing_interval, seat_limit, current_period_end, stripe_customer_id
+         FROM workspaces WHERE id = $1`,
+        [workspaceId]
+      )).rows[0] ?? {}
+      const periodEnd = billingRow.current_period_end
       const seats = await workspaceSeats(database.query, workspaceId)
       const month = utcMonth(now())
       return {
@@ -51,7 +58,15 @@ export function registerPlanRoutes(app: FastifyInstance, database: WorkspaceData
           savedBrowserScans: await savedBrowserScans(database.query, workspaceId),
           seats
         },
-        features: { ...config.features }
+        features: { ...config.features },
+        billing: {
+          configured: billing.configured,
+          status: typeof billingRow.billing_status === 'string' ? billingRow.billing_status : null,
+          interval: typeof billingRow.billing_interval === 'string' ? billingRow.billing_interval : null,
+          seatLimit: billingRow.seat_limit == null ? null : Number(billingRow.seat_limit),
+          currentPeriodEnd: periodEnd instanceof Date ? periodEnd.toISOString() : typeof periodEnd === 'string' ? periodEnd : null,
+          hasCustomer: typeof billingRow.stripe_customer_id === 'string' && billingRow.stripe_customer_id !== ''
+        }
       }
     }
   )
