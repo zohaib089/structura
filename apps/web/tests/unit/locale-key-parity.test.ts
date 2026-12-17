@@ -3,6 +3,7 @@ import { dashboardMessages } from '../../src/services/dashboard-messages'
 import { WEB_LOCALES, type WebLocale } from '../../src/services/locale'
 import { compareScansMessages } from '../../src/services/compare-scans-messages'
 import { localScanMessages } from '../../src/services/local-scan-messages'
+import { pricingMessages } from '../../src/services/pricing-messages'
 import { scanMessages } from '../../src/services/scan-messages'
 import { scanReportMessages } from '../../src/services/scan-report-messages'
 import { viewerMessages } from '../../src/viewer/messages'
@@ -53,11 +54,14 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
   { name: 'scan', read: scanMessages },
   { name: 'compare-scans', read: compareScansMessages },
   { name: 'local-scan', read: localScanMessages },
+  { name: 'pricing', read: pricingMessages },
   { name: 'viewer', read: viewerMessages }
 ]
 
 /** New-screen and Activity keys that must be real translations, not leftover English. */
 const MUST_TRANSLATE_PREFIXES = [
+  'pricing',
+  'gate',
   'localScan',
   'changeScope',
   'projectAccess',

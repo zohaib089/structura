@@ -16,8 +16,10 @@ import {
   localizeAskSuggestion,
   type MessageCodeContext
 } from '../../../viewer/graph-message-codes'
+import { pricingMessages } from '../../../services/pricing-messages'
 import Button from '../../ui/Button.vue'
 import Input from '../../ui/Input.vue'
+import ProUpgradePrompt from '../ProUpgradePrompt.vue'
 
 const props = defineProps<{
   workspaceId?: string | null
@@ -37,7 +39,20 @@ const props = defineProps<{
   tooLong: string
   locale?: WebLocale
   messageContext?: MessageCodeContext
+  /** Free plan: questions left this session. Omit (or null) when the plan has no limit. */
+  questionsLeft?: number | null
+  /** Free plan: questions per session, for the "2 of 3 left" line. */
+  questionsMax?: number | null
 }>()
+
+const emit = defineEmits<{
+  /** A question got an answer (Free counts these). */
+  answered: []
+}>()
+
+const limited = computed(() => typeof props.questionsLeft === 'number')
+const outOfQuestions = computed(() => limited.value && (props.questionsLeft ?? 0) <= 0)
+const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
 
 const visible = computed(() => hasHostedAskContext(props.workspaceId, props.scanId))
 
@@ -50,7 +65,7 @@ let requestId = 0
 
 const questionLength = computed(() => question.value.length)
 const nearLimit = computed(() => questionLength.value >= Math.floor(GRAPH_QA_MAX_QUESTION_LENGTH * 0.8))
-const canSubmit = computed(() => question.value.trim().length > 0 && !loading.value)
+const canSubmit = computed(() => question.value.trim().length > 0 && !loading.value && !outOfQuestions.value)
 
 function catalog() {
   return scanReportMessages(props.locale ?? 'en')
@@ -94,7 +109,7 @@ function setQuestion(value: string) {
 }
 
 async function submit(text?: string) {
-  if (!visible.value) return
+  if (!visible.value || outOfQuestions.value) return
   const next = (text ?? question.value).trim()
   if (!next) return
   if (next.length > GRAPH_QA_MAX_QUESTION_LENGTH) {
@@ -115,6 +130,7 @@ async function submit(text?: string) {
     const result = await askScanQuestion(workspaceId, scanId, next, props.locale ?? 'en')
     if (id !== requestId) return
     answer.value = result
+    emit('answered')
     liveStatus.value = formatMessageCode(result.code, result.params, catalog(), props.messageContext) ?? result.answer
   } catch (cause) {
     if (id !== requestId) return
@@ -133,7 +149,7 @@ function onSubmit() {
 }
 
 function onStarter(text: string) {
-  if (loading.value) return
+  if (loading.value || outOfQuestions.value) return
   setQuestion(text)
   void submit(text)
 }
@@ -151,7 +167,18 @@ function onStarter(text: string) {
     </div>
     <p class="hint">{{ hint }}</p>
 
-    <div class="card">
+    <ProUpgradePrompt
+      v-if="outOfQuestions"
+      class="ask-gate"
+      data-testid="ask-limit"
+      :locale="locale ?? 'en'"
+      :title="gateCopy.gateQaLimitTitle"
+      :body="gateCopy.gateQaLimitBody(questionsMax ?? 0)"
+    />
+    <div v-else class="card">
+      <p v-if="limited" class="quota" data-testid="ask-quota">
+        {{ gateCopy.gateQaLeft(questionsLeft ?? 0, questionsMax ?? 0) }}
+      </p>
       <form class="form" data-testid="ask-form" @submit.prevent="onSubmit">
         <Input
           id="report-ask-input"
@@ -242,6 +269,16 @@ function onStarter(text: string) {
 </template>
 
 <style scoped>
+.quota {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ask-gate {
+  margin-block-start: var(--space-3);
+}
 .block {
   padding-block: var(--space-5);
   border-block-end: 1px solid var(--color-border);

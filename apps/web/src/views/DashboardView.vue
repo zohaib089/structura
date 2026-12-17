@@ -11,6 +11,9 @@ import WorkspaceMembersPanel from '../components/dashboard/WorkspaceMembersPanel
 import WorkspaceActivityPanel from '../components/dashboard/WorkspaceActivityPanel.vue'
 import ProjectAccessPanel from '../components/dashboard/ProjectAccessPanel.vue'
 import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
+import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
+import { useEntitlements } from '../services/entitlements'
+import { pricingMessages } from '../services/pricing-messages'
 import { compareScansMessages } from '../services/compare-scans-messages'
 import { getCurrentSession } from '../services/auth'
 import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
@@ -38,6 +41,8 @@ const locale = computed(() => {
   return resolvePreferredWebLocale(readLocalePreference(), navigator.languages)
 })
 const messages = computed(() => dashboardMessages(locale.value))
+const entitlements = useEntitlements()
+const gateCopy = computed(() => pricingMessages(locale.value))
 type DashboardSection =
   | 'projects'
   | 'open-project'
@@ -343,6 +348,20 @@ onMounted(loadDashboard)
             />
           </section>
 
+          <section
+            v-else-if="activeSection === 'scan-compare' && selectedWorkspaceId && routeScanId && !entitlements.canUseArchitectureDiff"
+            class="compare-locked"
+            data-testid="scan-compare-locked"
+            :aria-label="compareScansMessages(locale).compareTitle"
+          >
+            <h2 class="compare-locked__title">{{ compareScansMessages(locale).compareTitle }}</h2>
+            <ProUpgradePrompt
+              :locale="locale"
+              heading-level="h3"
+              :title="gateCopy.gateDiffTitle"
+              :body="gateCopy.gateDiffBody"
+            />
+          </section>
           <ScanComparePanel
             v-else-if="activeSection === 'scan-compare' && selectedWorkspaceId && routeScanId"
             :key="routeScanId"
@@ -417,6 +436,18 @@ onMounted(loadDashboard)
 </template>
 
 <style scoped>
+.compare-locked {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 44rem;
+}
+.compare-locked__title {
+  margin: 0;
+  font-size: var(--text-18, 1.125rem);
+  line-height: 1.3;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
 .dashboard-page {
   color: var(--color-text-primary);
 }
