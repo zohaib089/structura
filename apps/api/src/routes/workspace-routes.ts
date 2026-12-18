@@ -144,7 +144,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
     if (!userId) return unauthenticated(reply)
 
     const result = await database.query(
-      `SELECT w.id, w.name, wm.role, w.created_at, w.updated_at
+      `SELECT w.id, w.name, wm.role, w.plan, w.billing_status, w.seat_limit, w.created_at, w.updated_at
        FROM workspace_members wm
        JOIN workspaces w ON w.id = wm.workspace_id
        WHERE wm.user_id = $1
@@ -152,6 +152,22 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
       [userId]
     )
     return { success: true, workspaces: result.rows }
+  })
+
+  app.get<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId', async (request, reply) => {
+    const userId = await authenticatedUserId(request.headers.authorization, database)
+    if (!userId) return unauthenticated(reply)
+
+    const result = await database.query(
+      `SELECT w.id, w.name, wm.role, w.plan, w.billing_status, w.seat_limit, w.created_at, w.updated_at
+       FROM workspace_members wm
+       JOIN workspaces w ON w.id = wm.workspace_id
+       WHERE wm.workspace_id = $1 AND wm.user_id = $2`,
+      [request.params.workspaceId, userId]
+    )
+    const workspace = result.rows[0]
+    if (!workspace) return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+    return { success: true, workspace }
   })
 
   app.post('/api/workspaces', async (request, reply) => {

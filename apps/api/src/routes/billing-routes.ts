@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { MAX_CHECKOUT_SEATS, type BillingConfig, type BillingInterval, type PaidPlanId } from '../config/billing.js'
-import { PLAN_CONFIG } from '../config/plans.js'
+import { PLAN_CONFIG, PLAN_IDS } from '../config/plans.js'
 import type { WorkspaceDatabase } from '../db/types.js'
 import { processStripeEvent } from '../services/billing-sync.js'
 import { verifyStripeSignature, type StripeClient } from '../services/stripe-client.js'
@@ -87,6 +87,24 @@ export function registerBillingRoutes(app: FastifyInstance, database: WorkspaceD
   const { config } = options
   const now = options.now ?? (() => new Date())
   const log = options.log ?? (() => {})
+
+  // Public: plan limits, features and which prices exist. Never returns keys, secrets or price IDs.
+  app.get('/api/billing/config', async () => ({
+    success: true,
+    configured: config.configured,
+    plans: Object.fromEntries(PLAN_IDS.map(plan => [plan, {
+      limits: {
+        serverScans: PLAN_CONFIG[plan].serverScans,
+        monthlyServerScans: PLAN_CONFIG[plan].monthlyServerScans,
+        perSeat: PLAN_CONFIG[plan].perSeat,
+        savedBrowserScans: PLAN_CONFIG[plan].savedBrowserScans
+      },
+      features: { ...PLAN_CONFIG[plan].features },
+      prices: plan === 'free'
+        ? { monthly: false, annual: false }
+        : { monthly: config.prices[plan].month !== null, annual: config.prices[plan].year !== null }
+    }]))
+  }))
 
   app.post<{ Params: { workspaceId: string } }>(
     '/api/workspaces/:workspaceId/billing/checkout',

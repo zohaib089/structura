@@ -421,3 +421,46 @@ test('webhook: unknown price IDs never grant a paid plan; unpaid status downgrad
     await api.app.close()
   }
 })
+
+test('GET /api/billing/config is public and never exposes keys, secrets or price IDs', async () => {
+  const off = createApi({ env: {} })
+  try {
+    const response = await off.app.inject({ method: 'GET', url: '/api/billing/config' })
+    assert.equal(response.statusCode, 200)
+    const body = response.json()
+    assert.equal(body.configured, false)
+    assert.deepEqual(Object.keys(body.plans), ['free', 'pro', 'team'])
+    assert.deepEqual(body.plans.pro.prices, { monthly: false, annual: false })
+    assert.equal(body.plans.free.limits.savedBrowserScans, 3)
+  } finally {
+    await off.app.close()
+  }
+  const partial = createApi({ env: { ...configuredEnv, STRIPE_PRICE_TEAM_ANNUAL: '' } })
+  try {
+    const body = (await partial.app.inject({ method: 'GET', url: '/api/billing/config' })).json()
+    assert.equal(body.configured, false)
+    assert.deepEqual(body.plans.team.prices, { monthly: true, annual: false })
+  } finally {
+    await partial.app.close()
+  }
+  const on = createApi()
+  try {
+    const response = await on.app.inject({ method: 'GET', url: '/api/billing/config' })
+    const body = response.json()
+    assert.equal(body.configured, true)
+    assert.deepEqual(body.plans.free.prices, { monthly: false, annual: false })
+    assert.deepEqual(body.plans.pro.prices, { monthly: true, annual: true })
+    assert.deepEqual(body.plans.team.prices, { monthly: true, annual: true })
+    assert.equal(body.plans.team.limits.monthlyServerScans, 250)
+    assert.equal(body.plans.team.limits.perSeat, true)
+    assert.equal(body.plans.pro.features.archDiff, true)
+    assert.equal(body.plans.free.features.archDiff, false)
+    for (const secret of Object.values(configuredEnv)) {
+      if (secret.startsWith('http')) continue
+      assert.equal(response.body.includes(secret), false, `leaked ${secret}`)
+    }
+    assert.equal(/price_|sk_|whsec_/.test(response.body), false)
+  } finally {
+    await on.app.close()
+  }
+})

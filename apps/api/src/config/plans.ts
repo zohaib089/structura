@@ -14,6 +14,8 @@ export interface PlanFeatures {
   prChecks: boolean
   /** Scan receipts. */
   receipts: boolean
+  /** Architecture diff between two scans. */
+  archDiff: boolean
 }
 
 export interface PlanConfig {
@@ -35,21 +37,21 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     monthlyServerScans: 0,
     perSeat: false,
     savedBrowserScans: 3,
-    features: { rbac: false, auditLog: false, prChecks: false, receipts: false }
+    features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: false }
   },
   pro: {
     serverScans: true,
     monthlyServerScans: 100,
     perSeat: false,
     savedBrowserScans: null,
-    features: { rbac: false, auditLog: false, prChecks: false, receipts: false }
+    features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: true }
   },
   team: {
     serverScans: true,
     monthlyServerScans: 250,
     perSeat: true,
     savedBrowserScans: null,
-    features: { rbac: true, auditLog: true, prChecks: true, receipts: true }
+    features: { rbac: true, auditLog: true, prChecks: true, receipts: true, archDiff: true }
   }
 }
 
