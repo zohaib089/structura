@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ENTITLEMENTS_KEY, entitlementsFor, planFromWorkspace } from '../../services/entitlements'
-import { computed, onMounted, provide, ref, watch, type Component } from 'vue'
-import { ClipboardList, FolderKanban, FolderOpen, ScanSearch, Settings, Users } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Component } from 'vue'
+import { ClipboardList, CreditCard, FolderKanban, FolderOpen, ScanSearch, Settings, Sparkles, Users } from '@lucide/vue'
+import { PLAN_NAMES } from '../../config/pricing'
+import { checkoutReturnFrom } from '../../services/billing'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '../../components/ui/AppShell.vue'
 import LocaleSwitcher from '../../components/layout/LocaleSwitcher.vue'
@@ -13,7 +15,7 @@ import { compareScansMessages } from '../../services/compare-scans-messages'
 import { reportTabBreadcrumbLabel } from '../../services/report-tab-label'
 import { shortScanId } from '../../services/scan-report-format'
 import { navigationMessages } from '../../services/navigation-messages'
-import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
+import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
 import {
   getProject,
   listWorkspaces,
@@ -97,8 +99,16 @@ async function loadProjectName() {
   }
 }
 
-// Free-tier gating: the plan of the open workspace, Free when the API sends none.
-provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(planFromWorkspace(selectedWorkspace.value))))
+// Free-tier gating: the live plan of the open workspace from GET /api/workspaces, Free when the API sends none.
+const selectedPlan = computed(() => planFromWorkspace(selectedWorkspace.value))
+provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(selectedPlan.value)))
+
+const billingHash = '#billing'
+const upgradeHref = computed(() =>
+  selectedWorkspace.value && selectedPlan.value === 'free'
+    ? localizedPath(locale.value, '/pricing') + '?workspace=' + encodeURIComponent(selectedWorkspace.value.id)
+    : ''
+)
 provide('dashboardWorkspaceId', workspaceParam)
 provide('dashboardProjectId', projectId)
 provide('dashboardScanId', scanId)
@@ -159,7 +169,15 @@ const navItems = computed<SidebarNavItem[]>(() => {
       group: messages.value.navGroupManage,
       label: messages.value.settingsNav,
       to: workspaceSettingsPath(base, ws),
-      active: route.name === 'workspace-settings'
+      active: route.name === 'workspace-settings' && route.hash !== billingHash
+    },
+    {
+      id: 'billing',
+      icon: CreditCard,
+      group: messages.value.navGroupManage,
+      label: messages.value.planBillingNav,
+      to: workspaceSettingsPath(base, ws) + billingHash,
+      active: route.name === 'workspace-settings' && route.hash === billingHash
     }
   ]
 })
@@ -250,6 +268,29 @@ async function loadWorkspaces() {
   }
 }
 
+/** Re-reads workspaces without the loading state, so the open view stays mounted while the plan updates. */
+async function refreshWorkspacesQuietly() {
+  try {
+    workspaces.value = await listWorkspaces()
+  } catch {
+    // Keep the last known list; the next refresh or a reload will pick up the plan.
+  }
+}
+
+// Back from Stripe checkout (?checkout=success): refresh now and again shortly after, so a webhook
+// that lands a moment late still unlocks Pro / Team features without a manual reload.
+let checkoutTimers: number[] = []
+watch(
+  () => checkoutReturnFrom(route.query as Record<string, unknown>),
+  state => {
+    if (state !== 'success') return
+    checkoutTimers.forEach(timer => window.clearTimeout(timer))
+    checkoutTimers = [0, 3000, 8000].map(delay => window.setTimeout(() => void refreshWorkspacesQuietly(), delay))
+  },
+  { immediate: true }
+)
+onBeforeUnmount(() => checkoutTimers.forEach(timer => window.clearTimeout(timer)))
+
 async function handleLogout() {
   await logoutUser()
   await router.push(`/${locale.value}/auth/login`)
@@ -280,6 +321,9 @@ onMounted(loadWorkspaces)
     :close-navigation-label="navMessages.closeMenu"
     :workspaces="sidebarWorkspaces"
     :current-workspace-id="workspaceParam"
+    :workspace-plan="selectedWorkspace ? PLAN_NAMES[selectedPlan] : ''"
+    :workspace-plan-id="selectedPlan"
+    :workspace-plan-label="messages.workspacePlan"
     :switch-workspace-label="messages.switchWorkspace"
     :collapse-navigation-label="messages.sidebarCollapse"
     :expand-navigation-label="messages.sidebarExpand"
@@ -288,6 +332,17 @@ onMounted(loadWorkspaces)
     :flush-content="flushContent"
     :fill-content="fillContent"
   >
+    <template v-if="upgradeHref" #sidebar-footer>
+      <RouterLink
+        :to="upgradeHref"
+        class="sidebar-upgrade"
+        data-testid="sidebar-upgrade"
+        :title="messages.sidebarUpgrade"
+      >
+        <Sparkles :size="16" aria-hidden="true" />
+        <span class="sidebar-upgrade__label">{{ messages.sidebarUpgrade }}</span>
+      </RouterLink>
+    </template>
     <template #top-actions>
       <LocaleSwitcher class="topbar-locale" />
       <ThemeToggle :label="navMessages.toggleTheme" />
@@ -308,6 +363,28 @@ onMounted(loadWorkspaces)
 </template>
 
 <style scoped>
+.sidebar-upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 34px;
+  margin-block-end: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--button-primary-border);
+  border-radius: var(--r-sm);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  font-size: var(--text-13);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sidebar-upgrade:hover { background: var(--button-primary-hover-bg); }
+:global(.sidebar.is-rail) .sidebar-upgrade { padding: 0; }
+:global(.sidebar.is-rail) .sidebar-upgrade__label {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 .topbar-logout {
   display: inline-flex;
   align-items: center;

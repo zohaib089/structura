@@ -39,6 +39,12 @@ const props = withDefaults(
     expandLabel?: string
     userName?: string
     userEmail?: string
+    /** Plan badge text for the open workspace (Free / Pro / Team); hidden when empty. */
+    workspacePlan?: string
+    /** Plan id for badge styling: free, pro or team. */
+    workspacePlanId?: string
+    /** Accessible prefix for the plan badge, e.g. "Plan". */
+    workspacePlanLabel?: string
   }>(),
   {
     workspaces: () => [],
@@ -48,7 +54,10 @@ const props = withDefaults(
     collapseLabel: undefined,
     expandLabel: undefined,
     userName: '',
-    userEmail: ''
+    userEmail: '',
+    workspacePlan: '',
+    workspacePlanId: '',
+    workspacePlanLabel: ''
   }
 )
 
@@ -135,7 +144,17 @@ const toggleLabel = computed(() => (props.collapsed ? props.expandLabel : props.
       >
         <span class="workspace-avatar" aria-hidden="true">{{ initials(workspaceName) }}</span>
         <span class="workspace-copy">
-          <span class="workspace-label">{{ workspaceLabel }}</span>
+          <span class="workspace-label-row">
+            <span class="workspace-label">{{ workspaceLabel }}</span>
+            <span
+              v-if="workspacePlan"
+              class="plan-badge"
+              :data-plan="workspacePlanId"
+              data-testid="sidebar-plan-badge"
+              :aria-label="workspacePlanLabel ? workspacePlanLabel + ': ' + workspacePlan : undefined"
+              dir="ltr"
+            >{{ workspacePlan }}</span>
+          </span>
           <span class="workspace-name" role="heading" aria-level="2"><bdi>{{ workspaceName }}</bdi></span>
         </span>
         <ChevronsUpDown v-if="workspaces.length" class="workspace-chevron" :size="14" aria-hidden="true" />
@@ -298,6 +317,24 @@ const toggleLabel = computed(() => (props.collapsed ? props.expandLabel : props.
 .workspace-avatar { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui) 60%, transparent); }
 .workspace-avatar.small { inline-size: 1.625rem; block-size: 1.625rem; font-size: 11px; }
 .workspace-copy, .user-copy { display: grid; min-inline-size: 0; flex: 1 1 auto; }
+.workspace-label-row { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.plan-badge {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 16px;
+  color: var(--color-text-secondary);
+  background: var(--gray-2, transparent);
+}
+.plan-badge[data-plan='pro'],
+.plan-badge[data-plan='team'] {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 60%, transparent);
+  background: color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 14%, transparent);
+  color: var(--color-text-primary);
+}
 .workspace-label {
   font-size: 11px;
   line-height: 1.3;

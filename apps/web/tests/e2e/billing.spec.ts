@@ -10,16 +10,21 @@ interface Options {
   hasCustomer?: boolean
   status?: string | null
   workspaces?: number
+  /** Public GET /api/billing/config: configured flag; defaults to `configured`. */
+  publicConfigured?: boolean
 }
 
 interface Calls {
   checkout: Array<Record<string, unknown>>
   portal: Array<Record<string, unknown>>
   planReads: number
+  workspaceReads: number
+  /** Plan returned by GET /api/workspaces; tests flip it to simulate a Stripe webhook landing. */
+  workspacePlan: 'free' | 'pro' | 'team'
 }
 
 async function setup(page: Page, o: Options = {}): Promise<Calls> {
-  const calls: Calls = { checkout: [], portal: [], planReads: 0 }
+  const calls: Calls = { checkout: [], portal: [], planReads: 0, workspaceReads: 0, workspacePlan: o.plan ?? 'free' }
   if (o.signedIn !== false) {
     await page.addInitScript(() => {
       localStorage.setItem(
@@ -38,10 +43,13 @@ async function setup(page: Page, o: Options = {}): Promise<Calls> {
   }
   const now = new Date().toISOString()
   const count = o.workspaces ?? 1
-  const workspaces = Array.from({ length: count }, (_, i) => ({
+  const workspaces = () => Array.from({ length: count }, (_, i) => ({
     id: 'workspace-' + (i + 1),
     name: i === 0 ? 'Atlasmith' : 'Second workspace',
     role: o.role ?? 'owner',
+    plan: calls.workspacePlan,
+    billing_status: calls.workspacePlan === 'free' ? null : 'active',
+    seat_limit: calls.workspacePlan === 'team' ? 3 : null,
     created_at: now,
     updated_at: now
   }))
@@ -50,7 +58,23 @@ async function setup(page: Page, o: Options = {}): Promise<Calls> {
     const path = new URL(req.url()).pathname
     if (!path.startsWith('/api/')) return route.fallback()
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-    if (path === '/api/workspaces') return json({ success: true, workspaces })
+    if (path === '/api/workspaces') {
+      calls.workspaceReads++
+      return json({ success: true, workspaces: workspaces() })
+    }
+    if (path === '/api/billing/config') {
+      const live = o.publicConfigured ?? o.configured ?? false
+      const prices = { monthly: live, annual: live }
+      return json({
+        success: true,
+        configured: live,
+        plans: {
+          free: { limits: {}, features: {}, prices: { monthly: false, annual: false } },
+          pro: { limits: {}, features: {}, prices },
+          team: { limits: {}, features: {}, prices }
+        }
+      })
+    }
     if (/\/plan$/.test(path)) {
       calls.planReads++
       const plan = o.plan ?? 'free'
@@ -95,10 +119,71 @@ test('unconfigured billing keeps Coming soon on pricing', async ({ page }) => {
   await expect(page.getByTestId('pricing-upgrade-pro')).toHaveCount(0)
 })
 
-test('signed-out visitors keep Coming soon on pricing', async ({ page }) => {
-  await setup(page, { signedIn: false })
+test('signed-out visitors keep Coming soon when billing is not configured', async ({ page }) => {
+  await setup(page, { signedIn: false, publicConfigured: false })
   await page.goto('/en/pricing')
   await expect(page.getByTestId('pricing-coming-soon')).toHaveCount(2)
+  await expect(page.getByTestId('pricing-signin-upgrade-pro')).toHaveCount(0)
+})
+
+test('signed-out visitors see live upgrade buttons that sign in and return to pricing', async ({ page }) => {
+  await setup(page, { signedIn: false, publicConfigured: true })
+  const config = page.waitForResponse('**/api/billing/config')
+  await page.goto('/en/pricing')
+  await config
+  await expect(page.getByTestId('pricing-coming-soon')).toHaveCount(0)
+  const pro = page.getByTestId('pricing-signin-upgrade-pro')
+  await expect(pro).toHaveText('Sign in to upgrade')
+  await expect(page.getByTestId('pricing-signin-upgrade-team')).toBeVisible()
+  await expect(pro).toHaveAttribute('href', '/en/auth/login?redirect=%2Fen%2Fpricing')
+})
+
+test('signed-in paid workspace marks Current plan and links Manage billing', async ({ page }) => {
+  await setup(page, { plan: 'pro' })
+  await page.goto('/en/pricing?workspace=workspace-1')
+  const pro = page.getByTestId('tier-pro')
+  await expect(pro.getByTestId('pricing-current-plan')).toHaveText('Current plan')
+  await expect(pro).toHaveClass(/tier--current/)
+  await pro.getByTestId('pricing-manage-billing').click()
+  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/settings#billing$/)
+  await expect(page.getByTestId('billing-panel')).toBeInViewport()
+})
+
+test('sidebar shows the Free plan badge, Plan & billing and Upgrade', async ({ page }) => {
+  await setup(page, { plan: 'free' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/en/w/workspace-1/settings')
+  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
+  await expect(page.getByTestId('nav-billing')).toHaveText('Plan & billing')
+  await expect(page.getByTestId('sidebar-upgrade')).toHaveAttribute('href', '/en/pricing?workspace=workspace-1')
+  await page.getByTestId('nav-billing').click()
+  await expect(page).toHaveURL(/settings#billing$/)
+  await expect(page.getByTestId('nav-billing')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('nav-settings')).not.toHaveAttribute('aria-current', 'page')
+})
+
+for (const plan of ['pro', 'team'] as const) {
+  test(`sidebar shows the ${plan} badge without Upgrade`, async ({ page }) => {
+    await setup(page, { plan })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/en/w/workspace-1')
+    await expect(page.getByTestId('sidebar-plan-badge')).toHaveText(plan === 'pro' ? 'Pro' : 'Team')
+    await expect(page.getByTestId('nav-billing')).toBeVisible()
+    await expect(page.getByTestId('sidebar-upgrade')).toHaveCount(0)
+  })
+}
+
+test('?checkout=success refreshes the workspace plan in the dashboard', async ({ page }) => {
+  const calls = await setup(page, { plan: 'free' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/en/w/workspace-1/settings')
+  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
+  calls.workspacePlan = 'pro'
+  const before = calls.workspaceReads
+  await page.goto('/en/w/workspace-1/settings?checkout=success')
+  await expect.poll(() => calls.workspaceReads).toBeGreaterThan(before)
+  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Pro')
+  await expect(page.getByTestId('sidebar-upgrade')).toHaveCount(0)
 })
 
 test('owner starts Pro checkout with the annual toggle and is sent to Stripe', async ({ page }) => {

@@ -4,7 +4,7 @@
  * shown in workspace settings. Owners and admins get "Manage billing" (Stripe customer portal) when the
  * workspace has a billing customer, and "Upgrade" on Free. Members see the details and who manages billing.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { PLAN_NAMES } from '../../config/pricing'
 import {
@@ -100,8 +100,16 @@ function dismissReturn(): void {
   void router.replace({ query })
 }
 
+const panel = ref<HTMLElement | null>(null)
+function revealIfLinked(): void {
+  if (route.hash === '#billing') panel.value?.scrollIntoView({ block: 'start' })
+}
+watch(() => route.hash, revealIfLinked)
+watch(loading, done => { if (!done) void nextTick(revealIfLinked) })
+
 onMounted(() => {
   void load()
+  void nextTick(revealIfLinked)
   if (returnState.value === 'success') {
     window.setTimeout(() => void load(), 3000)
   }
@@ -110,7 +118,7 @@ watch(() => props.workspaceId, () => void load())
 </script>
 
 <template>
-  <section class="billing-panel" aria-labelledby="billing-panel-title" data-testid="billing-panel">
+  <section id="billing" ref="panel" class="billing-panel" aria-labelledby="billing-panel-title" data-testid="billing-panel">
     <div
       v-if="returnState"
       class="billing-panel__banner"
@@ -170,6 +178,7 @@ watch(() => props.workspaceId, () => void load())
 
 <style scoped>
 .billing-panel {
+  scroll-margin-block-start: var(--space-6, 24px);
   display: grid;
   gap: var(--space-3);
   margin-block-start: var(--space-4);

@@ -1,4 +1,5 @@
 import { getCurrentSession } from './auth'
+import { resolvePlan } from './entitlements'
 
 export interface Workspace {
   id: string
@@ -6,8 +7,12 @@ export interface Workspace {
   role: 'owner' | 'admin' | 'member'
   created_at: string
   updated_at: string
-  /** Billing plan, when the API sends one (it does not yet). Read it through services/entitlements.ts. */
+  /** Billing plan from GET /api/workspaces ('free' | 'pro' | 'team'); Free when omitted. Read it through services/entitlements.ts. */
   plan?: string
+  /** Stripe subscription status (e.g. 'active', 'past_due'), or null when the workspace never subscribed. */
+  billing_status?: string | null
+  /** Paid seats on a Team subscription, or null when the plan has no seat limit. */
+  seat_limit?: number | null
 }
 
 export interface Project {
@@ -78,8 +83,16 @@ function parseWorkspace(value: unknown): Workspace {
     role: value.role,
     created_at: value.created_at,
     updated_at: value.updated_at,
-    ...(typeof value.plan === 'string' ? { plan: value.plan } : {})
+    plan: resolvePlan(value.plan),
+    billing_status: typeof value.billing_status === 'string' && value.billing_status ? value.billing_status : null,
+    seat_limit: parseSeatLimit(value.seat_limit)
   }
+}
+
+function parseSeatLimit(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isInteger(n) && n >= 0 ? n : null
 }
 
 function parseProject(value: unknown): Project {
