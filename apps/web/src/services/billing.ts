@@ -7,7 +7,9 @@
  *                                            -> { success: true, url, sessionId }
  * - POST /api/workspaces/:id/billing/portal   { returnUrl? } -> { success: true, url }
  *
- * The plan endpoint needs a signed-in member, so billing.configured is only known for signed-in users.
+ * - GET  /api/billing/config (public)          -> { success, configured, plans: { free|pro|team: { limits, features, prices: { monthly, annual } } } }
+ *
+ * The plan endpoint needs a signed-in member; the public config tells signed-out visitors whether checkout is live.
  * Errors come back as { success: false, code?, message }.
  */
 import { getCurrentSession } from './auth'
@@ -200,4 +202,42 @@ export function safeReturnPath(value: unknown): string | null {
 
 export function canManageBilling(role: string | null | undefined): boolean {
   return role === 'owner' || role === 'admin'
+}
+
+export interface PublicPlanConfig {
+  prices: { monthly: boolean; annual: boolean }
+}
+
+export interface PublicBillingConfig {
+  configured: boolean
+  plans: Record<Plan, PublicPlanConfig>
+}
+
+/** Parses GET /api/billing/config. Unknown or missing plans read as having no prices. */
+export function parseBillingConfig(body: unknown): PublicBillingConfig | null {
+  if (!isRecord(body) || body.success !== true) return null
+  const plans = isRecord(body.plans) ? body.plans : {}
+  const read = (plan: Plan): PublicPlanConfig => {
+    const entry = isRecord(plans[plan]) ? plans[plan] as Record<string, unknown> : {}
+    const prices = isRecord(entry.prices) ? entry.prices : {}
+    return { prices: { monthly: plan !== 'free' && prices.monthly === true, annual: plan !== 'free' && prices.annual === true } }
+  }
+  return { configured: body.configured === true, plans: { free: read('free'), pro: read('pro'), team: read('team') } }
+}
+
+/** Public billing config; null when the request fails, so callers fall back to "Coming soon". */
+export async function fetchBillingConfig(): Promise<PublicBillingConfig | null> {
+  try {
+    const response = await fetch('/api/billing/config')
+    if (!response.ok) return null
+    return parseBillingConfig(await response.json())
+  } catch {
+    return null
+  }
+}
+
+/** True when a signed-out visitor can be sent to sign in and then buy this plan at this cadence. */
+export function canBuyPlan(config: PublicBillingConfig | null, plan: string, interval: 'monthly' | 'annual'): boolean {
+  if (!config?.configured || (plan !== 'pro' && plan !== 'team')) return false
+  return config.plans[plan].prices[interval]
 }

@@ -31,15 +31,20 @@ import { billingMessages } from '../services/billing-messages'
 import { hostedAppEnabled } from '../hosted-app'
 import { getCurrentSession } from '../services/auth'
 import { listWorkspaces, type Workspace } from '../services/workspaces'
+import { workspaceSettingsPath } from '../services/dashboard-routes'
+import { resolvePlan } from '../services/entitlements'
 import {
   MAX_CHECKOUT_SEATS,
   canManageBilling,
   checkoutReturnFrom,
   clampSeats,
+  canBuyPlan,
+  fetchBillingConfig,
   fetchWorkspacePlan,
   goToBillingUrl,
   startCheckout,
   type PaidPlan,
+  type PublicBillingConfig,
   type WorkspacePlanDetails
 } from '../services/billing'
 import '../styles/landing.css'
@@ -163,7 +168,22 @@ const returnState = ref<'success' | 'canceled' | null>(checkoutReturnFrom(route.
 const selectedWorkspace = computed(() => workspaces.value.find((w) => w.id === selectedWorkspaceId.value) ?? null)
 const billingConfigured = computed(() => planDetails.value?.billing.configured === true)
 const canManage = computed(() => canManageBilling(selectedWorkspace.value?.role))
-const currentPlan = computed(() => planDetails.value?.plan ?? null)
+const currentPlan = computed(() => planDetails.value?.plan ?? (selectedWorkspace.value ? resolvePlan(selectedWorkspace.value.plan) : null))
+
+// Public billing config: lets signed-out visitors see live upgrade buttons that go through sign-in.
+const publicConfig = ref<PublicBillingConfig | null>(null)
+const signedIn = computed(() => Boolean(getCurrentSession()))
+function signedOutCanUpgrade(plan: string): boolean {
+  return hostedAppEnabled && !signedIn.value && canBuyPlan(publicConfig.value, plan, cadence.value)
+}
+const signInToUpgradeHref = computed(() => {
+  const back = '/' + locale.value + '/pricing'
+  return '/' + locale.value + '/auth/login?redirect=' + encodeURIComponent(back)
+})
+const manageBillingHref = computed(() =>
+  selectedWorkspace.value ? workspaceSettingsPath(locale.value, selectedWorkspace.value.id) + '#billing' : ''
+)
+const showManageBilling = computed(() => (currentPlan.value === 'pro' || currentPlan.value === 'team') && canManage.value)
 const maxSeatsText = computed(() => numberFormat.value.format(MAX_CHECKOUT_SEATS))
 
 /** Paid tiers that are above the current plan can be bought. */
@@ -252,6 +272,7 @@ function refreshAfterReturn(): void {
 let previousTitle = ''
 onMounted(() => {
   void loadBilling().then(refreshAfterReturn)
+  if (hostedAppEnabled && !getCurrentSession()) void fetchBillingConfig().then(config => { publicConfig.value = config })
   previousTitle = document.title
   document.title = copy.value.pricingDocumentTitle
 })
@@ -332,7 +353,7 @@ onBeforeUnmount(() => {
           v-for="item in tiers"
           :key="item.tier.id"
           class="tier landing-card"
-          :class="{ 'tier--highlight': item.tier.highlighted }"
+          :class="{ 'tier--highlight': item.tier.highlighted, 'tier--current': billingConfigured && selectedWorkspace && currentPlan === item.tier.id }"
           :data-testid="'tier-' + item.tier.id"
           :aria-labelledby="'tier-name-' + item.tier.id"
         >
@@ -362,11 +383,15 @@ onBeforeUnmount(() => {
               {{ copy.pricingCtaStartFree }}
             </LandingCta>
             <template v-else-if="billingConfigured && selectedWorkspace">
-              <span
-                v-if="currentPlan === item.tier.id"
-                class="tier__current"
-                data-testid="pricing-current-plan"
-              >{{ billingCopy.currentPlan }}</span>
+              <template v-if="currentPlan === item.tier.id">
+                <span class="tier__current" data-testid="pricing-current-plan">{{ billingCopy.currentPlan }}</span>
+                <RouterLink
+                  v-if="showManageBilling"
+                  :to="manageBillingHref"
+                  class="tier__contact"
+                  data-testid="pricing-manage-billing"
+                >{{ billingCopy.manageBilling }}</RouterLink>
+              </template>
               <template v-else-if="isUpgradeTarget(item.tier.id)">
                 <div v-if="item.tier.id === 'team' && canManage" class="tier__seats">
                   <label for="team-seats">{{ billingCopy.seatsLabel }}</label>
@@ -396,6 +421,12 @@ onBeforeUnmount(() => {
                 <p v-else class="tier__admin-only" data-testid="pricing-admin-only">{{ billingCopy.adminOnly }}</p>
               </template>
             </template>
+            <RouterLink
+              v-else-if="signedOutCanUpgrade(item.tier.id)"
+              :to="signInToUpgradeHref"
+              class="tier__upgrade"
+              :data-testid="'pricing-signin-upgrade-' + item.tier.id"
+            >{{ billingCopy.signInToUpgrade }}</RouterLink>
             <template v-else>
               <span class="tier__soon" aria-disabled="true" data-testid="pricing-coming-soon">{{ copy.pricingCtaComingSoon }}</span>
               <a
@@ -543,6 +574,11 @@ onBeforeUnmount(() => {
   opacity: 0.7;
   cursor: progress;
 }
+.tier--current {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 45%, transparent);
+}
+.tier__upgrade:is(a) { text-decoration: none; }
 .tier__current {
   display: inline-flex;
   align-items: center;

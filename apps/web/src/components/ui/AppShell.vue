@@ -25,6 +25,9 @@ withDefaults(
     /** Accessible name for the drawer close button (caller passes an existing translated key). */
     closeNavigationLabel?: string
     workspaces?: SidebarWorkspace[]
+    workspacePlan?: string
+    workspacePlanId?: string
+    workspacePlanLabel?: string
     currentWorkspaceId?: string
     switchWorkspaceLabel?: string
     /** When both are set, the desktop sidebar can collapse to an icon rail (remembered in this browser). */
@@ -37,7 +40,7 @@ withDefaults(
   }>(),
   {
     flushContent: false, fillContent: false, closeNavigationLabel: undefined,
-    workspaces: () => [], currentWorkspaceId: '', switchWorkspaceLabel: undefined,
+    workspaces: () => [], currentWorkspaceId: '', workspacePlan: '', workspacePlanId: '', workspacePlanLabel: '', switchWorkspaceLabel: undefined,
     collapseNavigationLabel: undefined, expandNavigationLabel: undefined, breadcrumbLabel: 'Breadcrumb', userName: '', userEmail: ''
   }
 )
@@ -87,6 +90,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       :workspace-label="workspaceLabel"
       :workspaces="workspaces"
       :current-workspace-id="currentWorkspaceId"
+      :workspace-plan="workspacePlan"
+      :workspace-plan-id="workspacePlanId"
+      :workspace-plan-label="workspacePlanLabel"
       :switch-workspace-label="switchWorkspaceLabel"
       :collapsed="railCollapsed && Boolean(collapseNavigationLabel)"
       :collapse-label="collapseNavigationLabel"
