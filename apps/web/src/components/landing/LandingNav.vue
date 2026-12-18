@@ -3,21 +3,28 @@ import { BRAND } from '../../../../../packages/brand/src/brand'
 import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useLandingCopy } from '../../composables/useLandingCopy'
 import { navigationMessages } from '../../services/navigation-messages'
-import { localScanMessages } from '../../services/local-scan-messages'
+import { landingNavMessages } from '../../services/landing-nav-messages'
+import { hostedAppEnabled } from '../../hosted-app'
+import { LANDING_LINKS } from '../../landing-links'
 import { pricingMessages } from '../../services/pricing-messages'
 import { useRoute } from 'vue-router'
 import { computed } from 'vue'
-import { isSupportedWebLocale } from '../../services/locale'
+import { isSupportedWebLocale, localizedPath } from '../../services/locale'
 import BrandMark from '../brand/BrandMark.vue'
 import LocaleSwitcher from '../layout/LocaleSwitcher.vue'
 import ThemeToggle from '../layout/ThemeToggle.vue'
-import GithubMark from './GithubMark.vue'
 import LandingCta from './LandingCta.vue'
 
 const copy = useLandingCopy()
-const localScanLabel = computed(() => {
+const actionMessages = computed(() => {
   const raw = route.params.locale
-  return localScanMessages(typeof raw === 'string' && isSupportedWebLocale(raw) ? raw : links.locale.value).localScanNavLink
+  return landingNavMessages(typeof raw === 'string' && isSupportedWebLocale(raw) ? raw : links.locale.value)
+})
+const account = computed(() => {
+  if (!hostedAppEnabled) return null
+  return links.signedIn.value
+    ? { to: localizedPath(links.locale.value, LANDING_LINKS.projectsPath), label: actionMessages.value.dashboard, testid: 'nav-dashboard' }
+    : { to: localizedPath(links.locale.value, '/auth/login'), label: actionMessages.value.logIn, testid: 'nav-login' }
 })
 
 const links = useLandingLinks()
@@ -45,13 +52,8 @@ const navMessages = computed(() => {
     <div class="landing-nav__actions">
       <LocaleSwitcher class="landing-nav__locale" />
       <ThemeToggle :label="navMessages.toggleTheme" />
-      <a class="landing-nav__github" :href="links.repo" rel="noopener noreferrer" :aria-label="copy.nav.githubLabel">
-        <GithubMark />
-        <span>{{ copy.nav.github }}</span>
-      </a>
-      <LandingCta class="landing-nav__scan" data-testid="nav-local-scan" :to="links.localScan.value" variant="ghost" size="sm">{{ localScanLabel }}</LandingCta>
-      <LandingCta class="landing-nav__viewer" :to="links.viewer.value" variant="ghost" size="sm">{{ copy.cta.viewer }}</LandingCta>
-      <LandingCta v-if="links.app.value" :to="links.app.value.to" variant="neutral" size="sm">{{ links.app.value.label }}</LandingCta>
+      <LandingCta class="landing-nav__scan" data-testid="nav-try-scan" :to="links.localScan.value" variant="ghost" size="sm">{{ actionMessages.tryScan }}</LandingCta>
+      <LandingCta v-if="account" :data-testid="account.testid" :to="account.to" variant="neutral" size="sm">{{ account.label }}</LandingCta>
     </div>
   </header>
 </template>
@@ -87,8 +89,7 @@ const navMessages = computed(() => {
   gap: var(--space-1);
   margin-inline-start: var(--space-3);
 }
-.landing-nav__links a,
-.landing-nav__github {
+.landing-nav__links a {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -103,14 +104,9 @@ const navMessages = computed(() => {
 .landing-nav__links a.router-link-active {
   color: var(--gray-10);
 }
-.landing-nav__links a:hover,
-.landing-nav__github:hover {
+.landing-nav__links a:hover {
   color: var(--gray-10);
   background: var(--gray-3);
-}
-.landing-nav__github :deep(svg) {
-  inline-size: 18px;
-  block-size: 18px;
 }
 .landing-nav__locale :deep(select) {
   inline-size: 7.5rem;
@@ -127,35 +123,21 @@ const navMessages = computed(() => {
   gap: 10px;
 }
 
-/* With Pricing in the row the nav sheds items as it narrows (French and Portuguese are the longest, and font
-   metrics differ between machines, so each step keeps some slack). "How it works", Docs and the browser scan
-   are also in the hero or footer. tests/e2e/pricing.spec.ts checks 960px to 1920px in en, fr, pt and ur. */
-@media (max-width: 1439px) {
+/* Four links + two actions. French and Portuguese are the longest; tests/e2e/pricing.spec.ts checks 960px to
+   1920px in en, fr, pt and ur. Below 1200px the links move out (they are also in the hero and footer). */
+@media (max-width: 1199px) {
   .landing-nav__links {
     display: none;
   }
 }
-@media (max-width: 1699px) {
-  .landing-nav__scan,
-  .landing-nav__github span {
-    display: none;
-  }
-}
-@media (max-width: 1799px) {
-  .landing-nav__docs {
-    display: none;
-  }
-}
-@media (max-width: 900px) {
-  .landing-nav__github span,
-  .landing-nav__viewer {
+@media (max-width: 560px) {
+  .landing-nav__scan {
     display: none;
   }
 }
 @media (max-width: 480px) {
   .landing-nav { gap: var(--space-2); }
   .landing-nav__actions { gap: var(--space-1); }
-  .landing-nav__github { display: none; }
   .landing-nav__locale :deep(select) { inline-size: 5.75rem; }
 }
 @media (max-width: 400px) {

@@ -130,18 +130,24 @@ describe('HomeView', () => {
     expect(viewer.attributes('href')).toBe('/en/viewer')
   })
 
-  it('offers "Scan a project" to visitors and "Go to your projects" when signed in', async () => {
+  it('nav offers "Try the scan" and "Log in" to visitors and "Dashboard" when signed in', async () => {
     const guest = await mountHome()
-    expect(guest.wrapper.get('.landing-nav .landing-cta--neutral').text()).toBe('Scan a project')
+    const nav = guest.wrapper.get('.landing-nav')
+    expect(nav.get('[data-testid="nav-try-scan"]').text()).toBe('Try the scan')
+    expect(nav.get('[data-testid="nav-try-scan"]').attributes('href')).toBe('/en/scan')
+    expect(nav.get('.landing-cta--neutral').text()).toBe('Log in')
+    expect(nav.get('.landing-cta--neutral').attributes('href')).toBe('/en/auth/login')
+    expect(nav.findAll('.landing-cta')).toHaveLength(2)
+    expect(nav.text()).not.toContain('GitHub')
+    expect(nav.text()).not.toContain('Try the viewer')
     expect(guest.wrapper.get('.landing-hero__scan').text()).toContain('Scan a project')
-    expect(guest.wrapper.get('.landing-nav .landing-cta--neutral').attributes('href')).toBe('/en/w/pending/new')
-    expect(guest.wrapper.text()).not.toContain('Go to your projects')
 
     getCurrentSession.mockReturnValue({ token: 't' })
     const member = await mountHome()
-    expect(member.wrapper.get('.landing-nav .landing-cta--neutral').text()).toBe('Go to your projects')
-    expect(member.wrapper.get('.landing-nav .landing-cta--neutral').attributes('href')).toBe('/en/w/pending')
-    expect(member.wrapper.text()).not.toContain('Scan a project')
+    const memberNav = member.wrapper.get('.landing-nav')
+    expect(memberNav.get('.landing-cta--neutral').text()).toBe('Dashboard')
+    expect(memberNav.get('.landing-cta--neutral').attributes('href')).toBe('/en/w/pending')
+    expect(memberNav.text()).not.toContain('Log in')
   })
 
   it('draws the radial graph with an icon and a word for every severity, a text list and keyboard-focusable nodes', async () => {
