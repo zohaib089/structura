@@ -32,13 +32,25 @@ for (const locale of ['en', 'fr', 'pt', 'ur']) {
     for (const width of [960, 1024, 1120, 1200, 1279, 1280, 1366, 1440, 1600, 1700, 1800, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      if (width >= 1440) await expect(page.getByTestId('nav-pricing')).toBeVisible()
-      if (width >= 1700) await expect(page.getByTestId('nav-local-scan')).toBeVisible()
+      if (width >= 1200) await expect(page.getByTestId('nav-pricing')).toBeVisible()
+      await expect(page.getByTestId('nav-try-scan')).toBeVisible()
+      await expect(page.getByTestId('nav-login')).toBeVisible()
       expect(await navOverflows(page), locale + ' ' + width).toBe(false)
       expect(await sideways(page), locale + ' ' + width).toBeLessThanOrEqual(0)
     }
   })
 }
+
+test('landing nav: Try the scan opens /scan and Log in opens the login page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/fr')
+  const nav = page.locator('.landing-nav')
+  await expect(nav.getByText('GitHub')).toHaveCount(0)
+  await expect(page.getByTestId('nav-try-scan')).toHaveAttribute('href', '/fr/scan')
+  await expect(page.getByTestId('nav-login')).toHaveAttribute('href', '/fr/auth/login')
+  await page.getByTestId('nav-login').click()
+  await expect(page).toHaveURL(/\/fr\/auth\/login$/)
+})
 
 test('billing toggle switches Pro between annual and monthly', async ({ page }) => {
   await page.goto('/en/pricing')

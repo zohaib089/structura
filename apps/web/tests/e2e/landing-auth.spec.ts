@@ -48,13 +48,15 @@ function mockScanReport(page: import('@playwright/test').Page) {
 }
 
 test('landing page presents the product, the three calls to action and its section navigation', async ({ page }) => {
-  // Section links sit in the nav from 1440px (narrower screens reach them from the hero and footer).
+  // Section links sit in the nav from 1200px (narrower screens reach them from the hero and footer).
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
   const nav = page.getByRole('banner')
-  await expect(nav.getByRole('link', { name: 'Try the viewer' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Scan a project' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Try the scan' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/en/auth/login')
+  await expect(nav.getByRole('link', { name: 'GitHub' })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Try the viewer' })).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1, name: /See how your code fits together/ })).toBeVisible()
 
   const hero = page.locator('#top')
@@ -119,6 +121,10 @@ test('authenticated landing page hides guest authentication links', async ({ pag
     contentType: 'application/json',
     body: JSON.stringify({ success: true, workspaces: [] })
   }))
+
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('nav-dashboard')).toHaveAttribute('href', '/en/w/pending')
+  await expect(page.getByTestId('nav-login')).toHaveCount(0)
 
   await page.goto('/en')
 
