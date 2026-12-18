@@ -1,0 +1,206 @@
+import { expect, test, type Page } from '@playwright/test'
+
+type Role = 'owner' | 'admin' | 'member'
+
+interface Options {
+  signedIn?: boolean
+  configured?: boolean
+  plan?: 'free' | 'pro' | 'team'
+  role?: Role
+  hasCustomer?: boolean
+  status?: string | null
+  workspaces?: number
+}
+
+interface Calls {
+  checkout: Array<Record<string, unknown>>
+  portal: Array<Record<string, unknown>>
+  planReads: number
+}
+
+async function setup(page: Page, o: Options = {}): Promise<Calls> {
+  const calls: Calls = { checkout: [], portal: [], planReads: 0 }
+  if (o.signedIn !== false) {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'structura-auth-session-v2',
+        JSON.stringify({
+          token: 'e2e',
+          expiresAt: new Date(Date.now() + 3600e3).toISOString(),
+          user: { id: 'user-1', fullName: 'Taylor Engineer', email: 't@example.test', company: 'Example', accountType: 'individual', verified: true, createdAt: new Date().toISOString() }
+        })
+      )
+      ;(window as unknown as { __billingUrls: string[] }).__billingUrls = []
+      ;(window as unknown as { __atlasmithBillingNavigate: (u: string) => void }).__atlasmithBillingNavigate = (u) => {
+        ;(window as unknown as { __billingUrls: string[] }).__billingUrls.push(u)
+      }
+    })
+  }
+  const now = new Date().toISOString()
+  const count = o.workspaces ?? 1
+  const workspaces = Array.from({ length: count }, (_, i) => ({
+    id: 'workspace-' + (i + 1),
+    name: i === 0 ? 'Atlasmith' : 'Second workspace',
+    role: o.role ?? 'owner',
+    created_at: now,
+    updated_at: now
+  }))
+  await page.route('**/api/**', (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (!path.startsWith('/api/')) return route.fallback()
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (path === '/api/workspaces') return json({ success: true, workspaces })
+    if (/\/plan$/.test(path)) {
+      calls.planReads++
+      const plan = o.plan ?? 'free'
+      return json({
+        success: true,
+        plan,
+        limits: { serverScans: plan !== 'free', monthlyServerScans: plan === 'free' ? 0 : 100, monthlyServerScansPerSeat: null, savedBrowserScans: 3 },
+        serverScansThisMonth: 12,
+        savedBrowserScans: 1,
+        usage: { month: '2026-12', serverScans: plan === 'free' ? 0 : 12, savedBrowserScans: 1, seats: 3 },
+        features: {},
+        billing: {
+          configured: o.configured ?? true,
+          status: o.status === undefined ? (plan === 'free' ? null : 'active') : o.status,
+          interval: plan === 'free' ? null : 'month',
+          seatLimit: plan === 'team' ? 3 : null,
+          currentPeriodEnd: plan === 'free' ? null : '2027-01-15T12:00:00.000Z',
+          hasCustomer: o.hasCustomer ?? plan !== 'free'
+        }
+      })
+    }
+    if (path.endsWith('/billing/checkout')) {
+      calls.checkout.push(req.postDataJSON())
+      return json({ success: true, url: 'https://checkout.stripe.com/c/pay/cs_test_e2e', sessionId: 'cs_test_e2e' })
+    }
+    if (path.endsWith('/billing/portal')) {
+      calls.portal.push(req.postDataJSON())
+      return json({ success: true, url: 'https://billing.stripe.com/p/session/e2e' })
+    }
+    if (path.endsWith('/projects')) return json({ success: true, projects: [] })
+    return json({ success: true, members: [], invitations: [], events: [], scans: [] })
+  })
+  return calls
+}
+
+const billingUrls = (page: Page) => page.evaluate(() => (window as unknown as { __billingUrls: string[] }).__billingUrls)
+
+test('unconfigured billing keeps Coming soon on pricing', async ({ page }) => {
+  await setup(page, { configured: false })
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('pricing-coming-soon')).toHaveCount(2)
+  await expect(page.getByTestId('pricing-upgrade-pro')).toHaveCount(0)
+})
+
+test('signed-out visitors keep Coming soon on pricing', async ({ page }) => {
+  await setup(page, { signedIn: false })
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('pricing-coming-soon')).toHaveCount(2)
+})
+
+test('owner starts Pro checkout with the annual toggle and is sent to Stripe', async ({ page }) => {
+  const calls = await setup(page, { plan: 'free' })
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('pricing-upgrade-pro')).toBeVisible()
+  await expect(page.getByTestId('tier-free').getByTestId('pricing-current-plan')).toBeVisible()
+  await page.getByTestId('pricing-upgrade-pro').click()
+  await expect.poll(() => calls.checkout.length).toBe(1)
+  expect(calls.checkout[0]).toMatchObject({ plan: 'pro', interval: 'year' })
+  expect(calls.checkout[0]).not.toHaveProperty('seats')
+  expect(String(calls.checkout[0].successUrl)).toMatch(/\/en\/pricing\?checkout=success&workspace=workspace-1$/)
+  expect(String(calls.checkout[0].cancelUrl)).toMatch(/\/en\/pricing\?checkout=canceled&workspace=workspace-1$/)
+  expect(await billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
+})
+
+test('Team checkout sends monthly interval and seats capped at 500', async ({ page }) => {
+  const calls = await setup(page, { plan: 'pro' })
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('tier-pro').getByTestId('pricing-current-plan')).toBeVisible()
+  await expect(page.getByTestId('pricing-upgrade-pro')).toHaveCount(0)
+  await page.getByTestId('billing-monthly').click()
+  const seats = page.getByTestId('team-seats')
+  await seats.fill('900')
+  await seats.blur()
+  await expect(seats).toHaveValue('500')
+  await seats.fill('4')
+  await page.getByTestId('pricing-upgrade-team').click()
+  await expect.poll(() => calls.checkout.length).toBe(1)
+  expect(calls.checkout[0]).toMatchObject({ plan: 'team', interval: 'month', seats: 4 })
+})
+
+test('a member sees who manages billing instead of upgrade buttons', async ({ page }) => {
+  await setup(page, { role: 'member' })
+  await page.goto('/en/pricing')
+  await expect(page.getByTestId('pricing-admin-only').first()).toContainText('owner or admin')
+  await expect(page.getByTestId('pricing-upgrade-pro')).toHaveCount(0)
+})
+
+test('checkout return banners show, refresh the plan and dismiss', async ({ page }) => {
+  const calls = await setup(page, { plan: 'free' })
+  await page.goto('/en/pricing?checkout=success&workspace=workspace-1')
+  const banner = page.getByTestId('checkout-return-banner')
+  await expect(banner).toHaveAttribute('data-state', 'success')
+  await expect.poll(() => calls.planReads).toBeGreaterThanOrEqual(1)
+  await page.getByTestId('checkout-return-dismiss').click()
+  await expect(banner).toHaveCount(0)
+  await expect(page).toHaveURL(/\/en\/pricing\?workspace=workspace-1$/)
+
+  await page.goto('/en/pricing?checkout=canceled')
+  await expect(page.getByTestId('checkout-return-banner')).toHaveAttribute('data-state', 'canceled')
+  await expect(page.getByTestId('checkout-return-banner')).toContainText('canceled')
+})
+
+test('workspace settings show plan, status, renewal and usage, and open the billing portal', async ({ page }) => {
+  const calls = await setup(page, { plan: 'team', status: 'past_due' })
+  await page.goto('/en/w/workspace-1/settings')
+  await expect(page.getByTestId('billing-plan')).toContainText('Team')
+  await expect(page.getByTestId('billing-status')).toHaveText('Payment past due')
+  await expect(page.getByTestId('billing-period-end')).toContainText('January')
+  await expect(page.getByTestId('billing-usage')).toContainText('of')
+  await page.getByTestId('billing-manage').click()
+  await expect.poll(() => calls.portal.length).toBe(1)
+  expect(String(calls.portal[0].returnUrl)).toMatch(/\/en\/w\/workspace-1\/settings$/)
+  expect(await billingUrls(page)).toEqual(['https://billing.stripe.com/p/session/e2e'])
+})
+
+test('a Free workspace shows Upgrade in settings and links to pricing', async ({ page }) => {
+  await setup(page, { plan: 'free' })
+  await page.goto('/en/w/workspace-1/settings')
+  await expect(page.getByTestId('billing-plan')).toContainText('Free')
+  await expect(page.getByTestId('billing-status')).toHaveText('No subscription')
+  await expect(page.getByTestId('billing-usage')).toContainText('not included')
+  await expect(page.getByTestId('billing-manage')).toHaveCount(0)
+  await page.getByTestId('billing-upgrade').click()
+  await expect(page).toHaveURL(/\/en\/pricing\?workspace=workspace-1$/)
+})
+
+test('a member sees billing details without billing actions', async ({ page }) => {
+  await setup(page, { plan: 'pro', role: 'member' })
+  await page.goto('/ur/w/workspace-1/settings')
+  await expect(page.getByTestId('billing-details')).toBeVisible()
+  await expect(page.getByTestId('billing-admin-only')).toBeVisible()
+  await expect(page.getByTestId('billing-manage')).toHaveCount(0)
+  await expect(page.getByTestId('billing-upgrade')).toHaveCount(0)
+})
+
+test('pricing upgrade buttons fit on mobile in Urdu', async ({ page }) => {
+  await setup(page, { plan: 'free' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/ur/pricing')
+  await expect(page.getByTestId('pricing-upgrade-team')).toBeVisible()
+  // Tier cards, buttons and the seat field stay inside the viewport (the comparison table scrolls inside its own box).
+  const outside = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.tier, .tier__upgrade, .tier__seats input, .tier__current')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1)
+    }).length
+  )
+  expect(outside).toBe(0)
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.tier__upgrade')].some((el) => el.scrollWidth > el.clientWidth + 1)
+  )
+  expect(clipped).toBe(false)
+})

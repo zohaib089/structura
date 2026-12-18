@@ -12,6 +12,7 @@ import WorkspaceActivityPanel from '../components/dashboard/WorkspaceActivityPan
 import ProjectAccessPanel from '../components/dashboard/ProjectAccessPanel.vue'
 import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
 import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
+import WorkspaceBillingPanel from '../components/dashboard/WorkspaceBillingPanel.vue'
 import { useEntitlements } from '../services/entitlements'
 import { pricingMessages } from '../services/pricing-messages'
 import { compareScansMessages } from '../services/compare-scans-messages'
@@ -393,6 +394,12 @@ onMounted(loadDashboard)
               {{ selectedWorkspace.role === 'owner' ? messages.roleOwner : selectedWorkspace.role === 'admin' ? messages.roleAdmin : messages.roleMember }}
             </p>
             <p>{{ messages.settingsDescription }}</p>
+            <WorkspaceBillingPanel
+              v-if="selectedWorkspaceId && selectedWorkspace"
+              :locale="locale"
+              :workspace-id="selectedWorkspaceId"
+              :role="selectedWorkspace.role"
+            />
             <RouterLink
               v-if="selectedWorkspaceId"
               class="settings-members-link"

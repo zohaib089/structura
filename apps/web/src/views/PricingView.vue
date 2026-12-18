@@ -2,9 +2,12 @@
 /**
  * PricingView - /:locale/pricing. Plans, a monthly/annual toggle, tier cards and the full comparison table.
  * Every price and limit comes from config/pricing.ts; every word from services/pricing-messages.ts.
- * There is no checkout yet: paid tiers show "Coming soon" and a contact link.
+ * When billing is not set up on the server, paid tiers show "Coming soon" and a contact link.
+ * When it is set up and a signed-in owner or admin is viewing, Pro and Team get live upgrade
+ * buttons that start Stripe Checkout (services/billing.ts).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Check, Minus, Terminal } from '@lucide/vue'
 import LandingCta from '../components/landing/LandingCta.vue'
 import LandingFooter from '../components/landing/LandingFooter.vue'
@@ -24,9 +27,26 @@ import {
   type TierConfig
 } from '../config/pricing'
 import { pricingMessages } from '../services/pricing-messages'
+import { billingMessages } from '../services/billing-messages'
+import { hostedAppEnabled } from '../hosted-app'
+import { getCurrentSession } from '../services/auth'
+import { listWorkspaces, type Workspace } from '../services/workspaces'
+import {
+  MAX_CHECKOUT_SEATS,
+  canManageBilling,
+  checkoutReturnFrom,
+  clampSeats,
+  fetchWorkspacePlan,
+  goToBillingUrl,
+  startCheckout,
+  type PaidPlan,
+  type WorkspacePlanDetails
+} from '../services/billing'
 import '../styles/landing.css'
 
 const links = useLandingLinks()
+const route = useRoute()
+const router = useRouter()
 const locale = links.locale
 const copy = computed(() => pricingMessages(locale.value))
 const cadence = ref<BillingCadence>('annual')
@@ -129,8 +149,109 @@ function onToggleKey(event: KeyboardEvent) {
   }
 }
 
+
+// ---- Billing (Stripe checkout) ----
+const billingCopy = computed(() => billingMessages(locale.value))
+const workspaces = ref<Workspace[]>([])
+const selectedWorkspaceId = ref('')
+const planDetails = ref<WorkspacePlanDetails | null>(null)
+const seats = ref(1)
+const checkoutBusy = ref<PaidPlan | null>(null)
+const checkoutError = ref('')
+const returnState = ref<'success' | 'canceled' | null>(checkoutReturnFrom(route.query as Record<string, unknown>))
+
+const selectedWorkspace = computed(() => workspaces.value.find((w) => w.id === selectedWorkspaceId.value) ?? null)
+const billingConfigured = computed(() => planDetails.value?.billing.configured === true)
+const canManage = computed(() => canManageBilling(selectedWorkspace.value?.role))
+const currentPlan = computed(() => planDetails.value?.plan ?? null)
+const maxSeatsText = computed(() => numberFormat.value.format(MAX_CHECKOUT_SEATS))
+
+/** Paid tiers that are above the current plan can be bought. */
+function isUpgradeTarget(plan: string): plan is PaidPlan {
+  if (plan !== 'pro' && plan !== 'team') return false
+  if (currentPlan.value === 'team') return false
+  if (currentPlan.value === 'pro' && plan === 'pro') return false
+  return true
+}
+
+async function loadPlan(): Promise<void> {
+  if (!selectedWorkspaceId.value) return
+  const result = await fetchWorkspacePlan(selectedWorkspaceId.value)
+  planDetails.value = result.ok ? result.details : null
+}
+
+async function loadBilling(): Promise<void> {
+  if (!hostedAppEnabled || !getCurrentSession()) return
+  try {
+    workspaces.value = await listWorkspaces()
+  } catch {
+    workspaces.value = []
+  }
+  const wanted = typeof route.query.workspace === 'string' ? route.query.workspace : ''
+  selectedWorkspaceId.value = (workspaces.value.find((w) => w.id === wanted) ?? workspaces.value[0])?.id ?? ''
+  const details = selectedWorkspace.value
+  if (details) {
+    seats.value = clampSeats(1)
+    await loadPlan()
+    const memberSeats = (planDetails.value as WorkspacePlanDetails | null)?.seats ?? null
+  if (memberSeats) seats.value = clampSeats(Math.max(1, memberSeats))
+  }
+}
+
+async function onWorkspaceChange(): Promise<void> {
+  checkoutError.value = ''
+  planDetails.value = null
+  await loadPlan()
+  const memberSeats = (planDetails.value as WorkspacePlanDetails | null)?.seats ?? null
+  if (memberSeats) seats.value = clampSeats(Math.max(1, memberSeats))
+}
+
+function onSeatsInput(event: Event): void {
+  seats.value = clampSeats((event.target as HTMLInputElement).value)
+}
+
+function appUrl(query: string): string {
+  const base = import.meta.env.BASE_URL || '/'
+  return window.location.origin + base.replace(/\/?$/, '/') + locale.value + '/pricing' + query
+}
+
+async function upgrade(plan: PaidPlan): Promise<void> {
+  checkoutError.value = ''
+  if (!selectedWorkspace.value || !canManage.value) return
+  checkoutBusy.value = plan
+  const ws = '&workspace=' + encodeURIComponent(selectedWorkspace.value.id)
+  const result = await startCheckout(selectedWorkspace.value.id, {
+    plan,
+    interval: cadence.value === 'annual' ? 'year' : 'month',
+    seats: plan === 'team' ? seats.value : undefined,
+    successUrl: appUrl('?checkout=success' + ws),
+    cancelUrl: appUrl('?checkout=canceled' + ws)
+  })
+  checkoutBusy.value = null
+  if (result.ok) goToBillingUrl(result.url)
+  else if (result.reason === 'not-configured') await loadPlan()
+  else checkoutError.value = billingCopy.value.checkoutError
+}
+
+function dismissReturn(): void {
+  returnState.value = null
+  const query = { ...route.query }
+  delete query.checkout
+  void router.replace({ query })
+}
+
+// After returning from Stripe, refresh the plan a few times so a webhook that lands late still shows up.
+let refreshTimers: number[] = []
+function refreshAfterReturn(): void {
+  if (returnState.value !== 'success') return
+  for (const delay of [2500, 6000]) {
+    refreshTimers.push(window.setTimeout(() => void loadPlan(), delay))
+  }
+}
+
 let previousTitle = ''
 onMounted(() => {
+  void loadBilling().then(refreshAfterReturn)
   previousTitle = document.title
   document.title = copy.value.pricingDocumentTitle
 })
@@ -139,6 +260,7 @@ watch(() => copy.value.pricingDocumentTitle, (title) => {
 })
 onBeforeUnmount(() => {
   document.title = previousTitle
+  refreshTimers.forEach((t) => window.clearTimeout(t))
 })
 </script>
 
@@ -147,6 +269,19 @@ onBeforeUnmount(() => {
     <a class="landing-skip" href="#plans">{{ copy.pricingSkipLink }}</a>
     <LandingNav />
     <main id="main" class="pricing" data-testid="pricing-page">
+      <div
+        v-if="returnState"
+        class="billing-banner"
+        :class="'billing-banner--' + returnState"
+        :role="returnState === 'success' ? 'status' : 'status'"
+        data-testid="checkout-return-banner"
+        :data-state="returnState"
+      >
+        <p class="billing-banner__text">{{ returnState === 'success' ? billingCopy.returnSuccess : billingCopy.returnCanceled }}</p>
+        <button type="button" class="billing-banner__dismiss" data-testid="checkout-return-dismiss" @click="dismissReturn">
+          {{ billingCopy.dismiss }}
+        </button>
+      </div>
       <header class="pricing__hero">
         <p class="landing-kicker">{{ copy.pricingEyebrow }}</p>
         <h1 class="pricing__title">{{ copy.pricingTitle }}</h1>
@@ -184,6 +319,12 @@ onBeforeUnmount(() => {
           </div>
           <span class="billing-save">{{ copy.pricingAnnualSave(savePercent) }}</span>
         </div>
+        <div v-if="workspaces.length > 1" class="pricing__workspace">
+          <label for="pricing-workspace">{{ billingCopy.workspaceLabel }}</label>
+          <select id="pricing-workspace" v-model="selectedWorkspaceId" data-testid="pricing-workspace" @change="onWorkspaceChange">
+            <option v-for="w in workspaces" :key="w.id" :value="w.id">{{ w.name }}</option>
+          </select>
+        </div>
       </header>
 
       <section id="plans" class="pricing__tiers" :aria-label="copy.pricingEyebrow">
@@ -206,6 +347,11 @@ onBeforeUnmount(() => {
           </p>
           <p class="tier__billed" data-testid="tier-billed">{{ item.billed }}</p>
           <div class="tier__cta">
+            <span
+              v-if="item.tier.cta === 'start-free' && billingConfigured && currentPlan === 'free'"
+              class="tier__current"
+              data-testid="pricing-current-plan"
+            >{{ billingCopy.currentPlan }}</span>
             <LandingCta
               v-if="item.tier.cta === 'start-free'"
               :to="links.localScan.value"
@@ -215,6 +361,41 @@ onBeforeUnmount(() => {
             >
               {{ copy.pricingCtaStartFree }}
             </LandingCta>
+            <template v-else-if="billingConfigured && selectedWorkspace">
+              <span
+                v-if="currentPlan === item.tier.id"
+                class="tier__current"
+                data-testid="pricing-current-plan"
+              >{{ billingCopy.currentPlan }}</span>
+              <template v-else-if="isUpgradeTarget(item.tier.id)">
+                <div v-if="item.tier.id === 'team' && canManage" class="tier__seats">
+                  <label for="team-seats">{{ billingCopy.seatsLabel }}</label>
+                  <input
+                    id="team-seats"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    :max="MAX_CHECKOUT_SEATS"
+                    step="1"
+                    :value="seats"
+                    :aria-describedby="'team-seats-hint'"
+                    data-testid="team-seats"
+                    @input="onSeatsInput"
+                    @change="onSeatsInput"
+                  />
+                  <span id="team-seats-hint" class="tier__seats-hint">{{ billingCopy.seatsHint(maxSeatsText) }}</span>
+                </div>
+                <button
+                  v-if="canManage"
+                  type="button"
+                  class="tier__upgrade"
+                  :disabled="checkoutBusy !== null"
+                  :data-testid="'pricing-upgrade-' + item.tier.id"
+                  @click="upgrade(item.tier.id as PaidPlan)"
+                >{{ checkoutBusy === item.tier.id ? billingCopy.opening : item.tier.id === 'team' ? billingCopy.upgradeToTeam : billingCopy.upgradeToPro }}</button>
+                <p v-else class="tier__admin-only" data-testid="pricing-admin-only">{{ billingCopy.adminOnly }}</p>
+              </template>
+            </template>
             <template v-else>
               <span class="tier__soon" aria-disabled="true" data-testid="pricing-coming-soon">{{ copy.pricingCtaComingSoon }}</span>
               <a
@@ -237,7 +418,8 @@ onBeforeUnmount(() => {
           </ul>
         </article>
       </section>
-      <p class="pricing__note">{{ copy.pricingComingSoonNote }}</p>
+      <p v-if="checkoutError" class="pricing__error" role="alert" data-testid="pricing-checkout-error">{{ checkoutError }}</p>
+      <p v-if="!billingConfigured" class="pricing__note">{{ copy.pricingComingSoonNote }}</p>
 
       <aside class="open-core landing-card" data-testid="pricing-open-core">
         <Terminal class="open-core__icon" :size="20" aria-hidden="true" />
@@ -283,6 +465,133 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+
+.billing-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  border: 1px solid var(--gray-4);
+  border-radius: 12px;
+  background: var(--gray-2);
+}
+.billing-banner--success {
+  border-color: color-mix(in srgb, #2e9d5b 55%, transparent);
+}
+.billing-banner__text {
+  margin: 0;
+  flex: 1 1 16rem;
+  font-size: var(--text-14);
+  color: var(--gray-10);
+}
+.billing-banner__dismiss {
+  min-block-size: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--gray-5, var(--gray-4));
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--gray-10);
+  font: inherit;
+  font-size: var(--text-13);
+  cursor: pointer;
+}
+.billing-banner__dismiss:focus-visible,
+.tier__upgrade:focus-visible,
+.tier__seats input:focus-visible,
+.pricing__workspace select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.pricing__workspace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-14);
+  color: var(--gray-8);
+}
+.pricing__workspace select {
+  max-inline-size: 100%;
+  min-block-size: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--gray-5, var(--gray-4));
+  border-radius: var(--r-sm);
+  background: var(--gray-1, transparent);
+  color: var(--gray-10);
+  font: inherit;
+}
+.tier__upgrade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 40px;
+  padding: 6px 16px;
+  border: 1px solid var(--button-primary-border, #d4a017);
+  border-radius: var(--r-sm);
+  background: var(--button-primary-bg, #d4a017);
+  color: var(--button-primary-fg);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  cursor: pointer;
+}
+.tier__upgrade:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.tier__current {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 40px;
+  padding: 6px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui, #d4a017) 60%, transparent);
+  border-radius: var(--r-sm);
+  color: var(--gray-10);
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-semibold);
+}
+.tier__admin-only {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-4);
+  border-radius: var(--r-sm);
+  font-size: var(--text-13);
+  line-height: 1.45;
+  color: var(--gray-8);
+  text-align: center;
+}
+.tier__seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: var(--text-13);
+  color: var(--gray-8);
+}
+.tier__seats input {
+  inline-size: 5.5rem;
+  min-block-size: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--gray-5, var(--gray-4));
+  border-radius: var(--r-sm);
+  background: var(--gray-1, transparent);
+  color: var(--gray-10);
+  font: inherit;
+}
+.tier__seats-hint {
+  flex-basis: 100%;
+}
+.pricing__error {
+  margin: 0;
+  text-align: center;
+  color: var(--color-danger, #c0392b);
+  font-size: var(--text-14);
+}
 .pricing {
   display: grid;
   gap: 48px;
