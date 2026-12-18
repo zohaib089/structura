@@ -1974,8 +1974,7 @@ const snippet = 'layers: []\nrules: []\n'
   overflow: auto;
   padding: var(--space-3);
   /* Navy-tinted drawer in dark; light theme overrides --viewer-drawer-bg (graph-surface.css). */
-  background: var(--viewer-drawer-bg, color-mix(in srgb, var(--color-brand-navy) 18%, var(--color-surface) 82%));
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--viewer-drawer-bg, color-mix(in srgb, var(--color-brand-navy) 18%, var(--color-surface) 82%)) 96%, transparent);
   transition: transform var(--dur-2) var(--easing-standard);
 }
 .viewer.viewer-radial .rail {

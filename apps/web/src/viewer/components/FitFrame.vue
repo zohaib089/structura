@@ -7,6 +7,19 @@ import { motionMs } from '../motion'
 import { pickKeyLabels } from '../label-priority'
 import { GRAPH_DISC_SCALE_KEY } from '../edge-trim'
 import { DESKTOP_DISC_PX, EMBEDDED_MAX_MARK_SCALE, LABEL_PX, BASE_LABEL_PX, PHONE_DISC_PX, isPhoneCanvas, markScaleForZoom } from '../graph-mark-scale'
+import {
+  ZOOM_SETTLE_MS,
+  asideGapsScreen,
+  computeLabelRect,
+  computeNucleusLabelRect,
+  createZoomSettleController,
+  estimateAsideSize,
+  hitRect,
+  overlapArea,
+  type AsideMetrics,
+  type Place,
+  type Rect
+} from '../declutter-geometry'
 
 const props = defineProps<{
   signature: string
@@ -222,13 +235,83 @@ function fitOnce(duration = props.duration ?? 0) {
     }
   }
   void flow.setViewport(viewport, { duration })
+  applyMarkScaleNow(canvas, viewport.zoom)
+  return true
+}
+
+let scaleInitialized = false
+let isFitting = false
+let lastAppliedMark = 1
+let lastAppliedDisc = 1
+
+function applyMarkScaleNow(el: HTMLElement, zoom: number): boolean {
+  if (!(zoom > 0)) return false
+  // Phone raises the mark-scale cap so labels stay ≈11px / discs ≥20px; desktop unchanged (a3695cd).
+  const phone = isPhoneCanvas(el.clientWidth)
+  const { mark, disc } = markScaleForZoom(zoom, phone, props.reserveZoomPad ? EMBEDDED_MAX_MARK_SCALE : undefined)
+  const markStr = mark.toFixed(3)
+  const discNum = Number(disc.toFixed(3))
+  const markNum = Number(markStr)
+  const changed =
+    !scaleInitialized ||
+    Math.abs(markNum - lastAppliedMark) > 1e-4 ||
+    Math.abs(discNum - lastAppliedDisc) > 1e-4
+  if (!changed) return false
+  lastAppliedMark = markNum
+  lastAppliedDisc = discNum
+  scaleInitialized = true
+  el.style.setProperty('--graph-mark-scale', markStr)
+  el.style.setProperty('--graph-disc-scale', discNum.toFixed(3))
+  if (discScaleRef) discScaleRef.value = discNum
   return true
 }
 
 let declutterTimer = 0
+let settleRaf1 = 0
+let settleRaf2 = 0
+const zoomSettler = createZoomSettleController(ZOOM_SETTLE_MS)
+
+function cancelPendingSettle() {
+  zoomSettler.cancel()
+  window.clearTimeout(declutterTimer)
+  declutterTimer = 0
+  if (settleRaf1) { cancelAnimationFrame(settleRaf1); settleRaf1 = 0 }
+  if (settleRaf2) { cancelAnimationFrame(settleRaf2); settleRaf2 = 0 }
+}
+
 function scheduleDeclutter() {
   window.clearTimeout(declutterTimer)
-  declutterTimer = window.setTimeout(() => requestAnimationFrame(declutter), 120)
+  declutterTimer = window.setTimeout(() => {
+    declutterTimer = 0
+    settleRaf1 = requestAnimationFrame(() => {
+      settleRaf1 = 0
+      declutter()
+    })
+  }, ZOOM_SETTLE_MS)
+}
+
+function scheduleZoomSettle() {
+  window.clearTimeout(declutterTimer)
+  declutterTimer = 0
+  zoomSettler.schedule(() => {
+    const el = flow.vueFlowRef.value
+    if (!el) return
+    settleRaf1 = requestAnimationFrame(() => {
+      settleRaf1 = 0
+      const target = flow.vueFlowRef.value
+      if (!target) return
+      const changed = applyMarkScaleNow(target, flow.viewport.value.zoom)
+      if (changed) {
+        // Wait one frame after updating CSS scale vars so declutter's single batch-read measures settled boxes.
+        settleRaf2 = requestAnimationFrame(() => {
+          settleRaf2 = 0
+          declutter()
+        })
+      } else {
+        declutter()
+      }
+    })
+  })
 }
 
 /** Marks grow with the zoom-out so labels stay ≈11.5px on screen; fit is re-measured once they settle. */
@@ -236,22 +319,9 @@ function frame() {
   return new Promise<void>((done) => requestAnimationFrame(() => done()))
 }
 
-/**
- * Declutter: paint labels in priority order (entry, selection, files with findings, inner rings first)
- * and hide any label that would overlap an already painted label or another node's mark. Hidden names
- * stay in aria-label/title and reappear on hover, keyboard focus and selection.
- */
-function hitRect(
-  a: { left: number; right: number; top: number; bottom: number },
-  b: { left: number; right: number; top: number; bottom: number },
-  pad = 2
-) {
-  return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top + pad
-}
-
-function overlayScreenBoxes(canvas: HTMLElement): DOMRect[] {
+function overlayScreenBoxes(canvas: HTMLElement): Rect[] {
   const measured = overlays(canvas)
-  const boxes: DOMRect[] = []
+  const boxes: Rect[] = []
   if (measured.bar) boxes.push(measured.bar)
   if (measured.zoom) boxes.push(measured.zoom)
   const stage = canvas.closest('.stage') ?? canvas.parentElement
@@ -261,253 +331,405 @@ function overlayScreenBoxes(canvas: HTMLElement): DOMRect[] {
   const inset = panelInsetPx(canvas)
   if (inset > 0) {
     const box = canvas.getBoundingClientRect()
-    boxes.push(new DOMRect(box.right - inset, box.top, inset, box.height))
+    boxes.push({ left: box.right - inset, right: box.right, top: box.top, bottom: box.bottom })
   }
   return boxes
 }
 
+interface MeasuredNode {
+  el: HTMLElement
+  aside: HTMLElement
+  id: string
+  isNucleus: boolean
+  isSelected: boolean
+  isGroup: boolean
+  isOpenGroup: boolean
+  hasFindings: boolean
+  depth: number
+  kind: string
+  hotspotBand: string
+  links: number
+  defaultStart: boolean
+  nodeRect: Rect
+  discRect: Rect
+  asideRect: Rect
+  metrics: AsideMetrics
+}
+
+interface FinalLabelState {
+  flip: Place | null
+  nudgeX: number | null
+  nudgeY: number | null
+  compact: boolean
+  tight: boolean
+  mini: boolean
+  hidden: boolean
+  quiet: boolean
+  lift: number | null
+}
+
+function defaultState(): FinalLabelState {
+  return {
+    flip: null,
+    nudgeX: null,
+    nudgeY: null,
+    compact: false,
+    tight: false,
+    mini: false,
+    hidden: false,
+    quiet: false,
+    lift: null
+  }
+}
+
+function measureNodesBatch(nodes: HTMLElement[]): MeasuredNode[] {
+  const measured: MeasuredNode[] = []
+  for (const el of nodes) {
+    const aside = el.querySelector<HTMLElement>(':scope > .aside')
+    if (!aside) continue
+    const discEl = el.querySelector('.kind-mark--disc') ?? el.querySelector('.kind-mark') ?? el
+    const nodeRect = el.getBoundingClientRect()
+    const discRect = discEl.getBoundingClientRect()
+    const asideRect = aside.getBoundingClientRect()
+    const mainLabel = aside.querySelector<HTMLElement>(':scope > .label:not(.label--compact):not(.label--mid):not(.label--midw)')
+    const compactLabel = aside.querySelector<HTMLElement>(':scope > .label--compact')
+    const midLabel = aside.querySelector<HTMLElement>(':scope > .label--mid')
+    const labelRect = mainLabel ? mainLabel.getBoundingClientRect() : asideRect
+    const isGroup = el.dataset.nbhGroup === 'true'
+    measured.push({
+      el,
+      aside,
+      id: el.dataset.nodeId ?? '',
+      isNucleus: el.classList.contains('is-nucleus'),
+      isSelected: el.classList.contains('is-selected'),
+      isGroup,
+      isOpenGroup: isGroup && el.dataset.expanded === 'true',
+      hasFindings: el.dataset.hasFindings === 'true',
+      depth: Number(el.dataset.depth ?? NaN),
+      kind: el.dataset.nodeKind ?? '',
+      hotspotBand: el.dataset.hotspotBand ?? '',
+      links: Number(el.dataset.links ?? 0) || 0,
+      defaultStart: aside.classList.contains('aside--start'),
+      nodeRect,
+      discRect,
+      asideRect,
+      metrics: {
+        width: asideRect.width,
+        height: asideRect.height,
+        labelHeight: labelRect.height,
+        fullLen: mainLabel?.textContent?.trim().length ?? 0,
+        compactLen: compactLabel?.textContent?.trim().length ?? 0,
+        midLen: midLabel?.textContent?.trim().length ?? 0,
+        hasCompact: Boolean(compactLabel),
+        hasMid: Boolean(midLabel),
+        isGroup
+      }
+    })
+  }
+  return measured
+}
+
+function applyStatesBatch(measured: MeasuredNode[], states: Map<string, FinalLabelState>) {
+  for (const m of measured) {
+    const st = states.get(m.id)
+    if (!st) continue
+    const n = m.el
+    if (st.flip) n.setAttribute('data-label-flip', st.flip)
+    else n.removeAttribute('data-label-flip')
+
+    if (st.compact) n.setAttribute('data-label-compact', 'true')
+    else n.removeAttribute('data-label-compact')
+
+    if (st.tight) n.setAttribute('data-label-tight', 'true')
+    else n.removeAttribute('data-label-tight')
+
+    if (st.mini) n.setAttribute('data-label-mini', 'true')
+    else n.removeAttribute('data-label-mini')
+
+    if (st.hidden) n.setAttribute('data-label-hidden', 'true')
+    else n.removeAttribute('data-label-hidden')
+
+    if (st.quiet) n.setAttribute('data-label-quiet', 'true')
+    else n.removeAttribute('data-label-quiet')
+
+    if (st.lift !== null) n.setAttribute('data-label-lift', String(Math.min(6, st.lift)))
+    else n.removeAttribute('data-label-lift')
+
+    if (st.nudgeX !== null && st.nudgeX !== 0) n.style.setProperty('--label-nudge-x', `${st.nudgeX}px`)
+    else n.style.removeProperty('--label-nudge-x')
+
+    if (st.nudgeY !== null && st.nudgeY !== 0) n.style.setProperty('--label-nudge-y', `${st.nudgeY}px`)
+    else n.style.removeProperty('--label-nudge-y')
+  }
+}
+
+/**
+ * Declutter: paint labels in priority order (entry, selection, files with findings, inner rings first)
+ * and hide any label that would overlap an already painted label or another node's mark. Hidden names
+ * stay in aria-label/title and reappear on hover, keyboard focus and selection.
+ *
+ * Refactored to strictly separate phases:
+ *   0. Batch-reset prior declutter attributes (write-only)
+ *   1. Single batch-read of node/disc/aside geometry (read-only)
+ *   2. Pure-JS rect placement math (zero DOM reads/writes)
+ *   3. Single batch-write of final attributes & CSS variables (write-only)
+ */
 function declutter() {
   const canvas = flow.vueFlowRef.value
   if (!canvas) return
   const nodes = [...canvas.querySelectorAll<HTMLElement>('.overview-node')].filter((n) => n.querySelector(':scope > .aside'))
-  nodes.forEach((n) => {
+  if (nodes.length === 0) return
+
+  // Phase 0: batch-reset prior declutter attributes (write-only, no reads interleaved).
+  for (const n of nodes) {
     n.removeAttribute('data-label-hidden')
     n.removeAttribute('data-label-flip')
+    n.removeAttribute('data-label-mid')
+    n.removeAttribute('data-label-compact')
+    n.removeAttribute('data-label-tight')
+    n.removeAttribute('data-label-mini')
+    n.removeAttribute('data-label-quiet')
     n.style.removeProperty('--label-nudge-x')
     n.style.removeProperty('--label-nudge-y')
-  })
+  }
+
+  // Phase 1: single batch-read of canvas, overlays, captions, and all node boxes.
+  const zoom = Math.max(flow.viewport.value.zoom, 1e-6)
+  const canvasWidth = canvas.clientWidth
+  const phone = isPhoneCanvas(canvasWidth)
+  const { mark: markScale, disc: discScale } = markScaleForZoom(
+    zoom,
+    phone,
+    props.reserveZoomPad ? EMBEDDED_MAX_MARK_SCALE : undefined
+  )
+  const { asideGap, asideGapV } = asideGapsScreen(markScale, zoom)
+  const rtl = typeof getComputedStyle === 'function' ? getComputedStyle(canvas).direction === 'rtl' : false
+  const bounds = canvas.getBoundingClientRect()
+  const guide = canvas.querySelector('.ring-guides')?.getBoundingClientRect() ?? null
+  const measured = measureNodesBatch(nodes)
 
   if (props.reserveZoomPad) {
-    declutterEmbedded(canvas, nodes)
+    declutterEmbedded(canvas, measured, bounds, guide, zoom, markScale, discScale, asideGap, asideGapV, rtl, phone)
     return
   }
 
-  const desktop = canvas.clientWidth >= 640
-  // Desktop: flip label side when the painted box still hits another disc/label; then hide residuals.
+  const desktop = canvasWidth >= 640
   if (desktop) {
-    const discs = nodes.map((n) => ({
-      id: n.dataset.nodeId ?? '',
-      nucleus: n.classList.contains('is-nucleus'),
-      box: (n.querySelector('.kind-mark--disc') ?? n.querySelector('.kind-mark') ?? n).getBoundingClientRect()
-    }))
-    for (const n of nodes) {
-      if (n.classList.contains('is-nucleus')) continue
-      const aside = n.querySelector<HTMLElement>(':scope > .aside')
-      if (!aside) continue
-      const label = aside.getBoundingClientRect()
-      const ownId = n.dataset.nodeId ?? ''
-      const hitsDisc = discs.some((d) => d.id !== ownId && hitRect(label, d.box))
-      const hitsLabel = nodes.some((other) => {
-        if (other === n || other.classList.contains('is-nucleus')) return false
-        if (other.hasAttribute('data-label-hidden')) return false
-        const o = other.querySelector<HTMLElement>(':scope > .aside')?.getBoundingClientRect()
-        return o ? hitRect(label, o) : false
-      })
-      if (!hitsDisc && !hitsLabel) continue
-      const flippingToStart = !aside.classList.contains('aside--start')
-      n.setAttribute('data-label-flip', flippingToStart ? 'start' : 'end')
-    }
-    // Force layout so flipped asides reflow before the residual check.
-    void canvas.offsetWidth
-    for (const n of nodes) {
-      if (n.classList.contains('is-nucleus')) continue
-      const aside = n.querySelector<HTMLElement>(':scope > .aside')
-      if (!aside) continue
-      const ownId = n.dataset.nodeId ?? ''
-      const collisions = () => {
-        const box = aside.getBoundingClientRect()
-        return (
-          discs.some((d) => d.id !== ownId && hitRect(box, d.box)) ||
-          nodes.some((other) => {
-            if (other === n || other.classList.contains('is-nucleus')) return false
-            if (other.hasAttribute('data-label-hidden')) return false
-            const o = other.querySelector<HTMLElement>(':scope > .aside')?.getBoundingClientRect()
-            return o ? hitRect(box, o) : false
-          })
-        )
-      }
-      if (!collisions()) continue
-      if (props.reserveZoomPad) {
-        const previous = n.getAttribute('data-label-flip')
-        let placed = false
-        for (const place of ['below', 'above'] as const) {
-          n.setAttribute('data-label-flip', place)
-          void canvas.offsetWidth
-          if (!collisions()) {
-            placed = true
-            break
-          }
-        }
-        if (placed) continue
-        if (previous) n.setAttribute('data-label-flip', previous)
-        else n.removeAttribute('data-label-flip')
-        void canvas.offsetWidth
-      }
-      n.setAttribute('data-label-hidden', 'true')
-    }
-    if (props.reserveZoomPad || props.hideOverlappingRing1) {
-      const overlayBoxes = overlayScreenBoxes(canvas)
-      for (const n of nodes) {
-        if (n.classList.contains('is-nucleus')) continue
-        const aside = n.querySelector<HTMLElement>(':scope > .aside')
-        if (!aside || n.hasAttribute('data-label-hidden')) continue
-        const label = aside.getBoundingClientRect()
-        if (!overlayBoxes.some((box) => hitRect(label, box, 4))) continue
-        const previous = n.getAttribute('data-label-flip')
-        n.setAttribute('data-label-flip', 'below')
-        void canvas.offsetWidth
-        const flipped = aside.getBoundingClientRect()
-        const hitsOverlay = overlayBoxes.some((box) => hitRect(flipped, box, 4))
-        const hitsDisc = discs.some((d) => d.id !== (n.dataset.nodeId ?? '') && hitRect(flipped, d.box))
-        const hitsLabel = nodes.some((other) => {
-          if (other === n || other.classList.contains('is-nucleus')) return false
-          if (other.hasAttribute('data-label-hidden')) return false
-          const o = other.querySelector<HTMLElement>(':scope > .aside')?.getBoundingClientRect()
-          return o ? hitRect(flipped, o) : false
-        })
-        if (hitsOverlay || hitsDisc || hitsLabel) {
-          if (previous) n.setAttribute('data-label-flip', previous)
-          else n.removeAttribute('data-label-flip')
-          void canvas.offsetWidth
-          n.setAttribute('data-label-hidden', 'true')
-        }
-      }
-    }
+    declutterDesktop(canvas, measured, zoom, markScale, asideGap, asideGapV, rtl)
     return
   }
 
-  // Phone: try end/start/above/below at painted scale; keep nucleus + findings + ring-1.
-  const centre = canvas.querySelector('.ring-guides')?.getBoundingClientRect()
-  const bounds = canvas.getBoundingClientRect()
-  const edgePad = 6
-  const cx = centre ? (centre.left + centre.right) / 2 : (bounds.left + bounds.right) / 2
+  declutterPhone(canvas, measured, bounds, guide, zoom, markScale, asideGap, asideGapV, rtl)
+}
 
-  const labelRect = (n: HTMLElement) => {
-    const el = n.querySelector<HTMLElement>(':scope > .aside')
-    return el?.getBoundingClientRect() ?? null
+function declutterDesktop(
+  canvas: HTMLElement,
+  measured: MeasuredNode[],
+  zoom: number,
+  markScale: number,
+  asideGap: number,
+  asideGapV: number,
+  rtl: boolean
+) {
+  const overlayBoxes = props.hideOverlappingRing1 ? overlayScreenBoxes(canvas) : []
+  const states = new Map<string, FinalLabelState>(measured.map((m) => [m.id, defaultState()]))
+  const currentRect = new Map<string, Rect>(measured.map((m) => [m.id, m.asideRect]))
+
+  const rectFor = (m: MeasuredNode, place: Place): Rect => {
+    const { width, height } = estimateAsideSize(m.metrics, place, false, false, false, markScale, zoom)
+    return computeLabelRect({
+      nodeRect: m.nodeRect,
+      width,
+      height,
+      place,
+      nudgeFlowPx: 0,
+      zoom,
+      asideGapScreen: asideGap,
+      asideGapVScreen: asideGapV,
+      rtl
+    })
   }
 
-  const discBoxOf = (n: HTMLElement) =>
-    (n.querySelector('.kind-mark--disc') ?? n.querySelector('.kind-mark') ?? n).getBoundingClientRect()
+  const hitsAny = (m: MeasuredNode, r: Rect): boolean => {
+    for (const d of measured) {
+      if (d.id !== m.id && hitRect(r, d.discRect)) return true
+    }
+    for (const other of measured) {
+      if (other.id === m.id || other.isNucleus) continue
+      if (states.get(other.id)?.hidden) continue
+      const oRect = currentRect.get(other.id)
+      if (oRect && hitRect(r, oRect)) return true
+    }
+    return false
+  }
 
-  /** Nucleus name+ENTRY POINT stack is an obstacle (not just the disc). */
-  const obstacles = () => {
-    const list: { id: string; box: DOMRect; kind: 'disc' | 'label' }[] = []
-    for (const n of nodes) {
-      list.push({ id: n.dataset.nodeId ?? '', box: discBoxOf(n), kind: 'disc' })
-      if (n.classList.contains('is-nucleus')) {
-        const stack = n.querySelector<HTMLElement>(':scope > .aside')
-        if (stack) list.push({ id: `${n.dataset.nodeId}::nucleus-label`, box: stack.getBoundingClientRect(), kind: 'label' })
-      } else if (!n.hasAttribute('data-label-hidden')) {
-        const lab = labelRect(n)
-        if (lab) list.push({ id: `${n.dataset.nodeId}::label`, box: lab, kind: 'label' })
+  // Pass 1: flip to opposite side when initial box hits another disc/label.
+  const flipped = new Map<string, Place>()
+  for (const m of measured) {
+    if (m.isNucleus) continue
+    const label = currentRect.get(m.id)!
+    if (!hitsAny(m, label)) continue
+    const nextSide: Place = m.defaultStart ? 'end' : 'start'
+    flipped.set(m.id, nextSide)
+  }
+  for (const [id, side] of flipped) {
+    const m = measured.find((x) => x.id === id)!
+    states.get(id)!.flip = side
+    currentRect.set(id, rectFor(m, side))
+  }
+
+  // Pass 2: hide residuals that still collide after flip.
+  for (const m of measured) {
+    if (m.isNucleus) continue
+    const box = currentRect.get(m.id)!
+    if (!hitsAny(m, box)) continue
+    states.get(m.id)!.hidden = true
+  }
+
+  // Pass 3: keep clear of overlays when hideOverlappingRing1 is set.
+  if (props.hideOverlappingRing1 && overlayBoxes.length > 0) {
+    for (const m of measured) {
+      if (m.isNucleus) continue
+      const st = states.get(m.id)!
+      if (st.hidden) continue
+      const label = currentRect.get(m.id)!
+      if (!overlayBoxes.some((box) => hitRect(label, box, 4))) continue
+      const belowRect = rectFor(m, 'below')
+      const hitsOverlay = overlayBoxes.some((box) => hitRect(belowRect, box, 4))
+      if (!hitsOverlay && !hitsAny(m, belowRect)) {
+        st.flip = 'below'
+        currentRect.set(m.id, belowRect)
+      } else {
+        st.hidden = true
       }
     }
-    return list
   }
 
-  const overlayBoxes = (props.reserveZoomPad || props.hideOverlappingRing1) ? overlayScreenBoxes(canvas) : []
-  const outside = (r: DOMRect) =>
+  applyStatesBatch(measured, states)
+}
+
+function declutterPhone(
+  canvas: HTMLElement,
+  measured: MeasuredNode[],
+  bounds: Rect,
+  guide: Rect | null,
+  zoom: number,
+  markScale: number,
+  asideGap: number,
+  asideGapV: number,
+  rtl: boolean
+) {
+  const edgePad = 6
+  const cx = guide ? (guide.left + guide.right) / 2 : (bounds.left + bounds.right) / 2
+  const cy0 = guide ? (guide.top + guide.bottom) / 2 : (bounds.top + bounds.bottom) / 2
+  const overlayBoxes = props.hideOverlappingRing1 ? overlayScreenBoxes(canvas) : []
+
+  const outside = (r: Rect) =>
     r.left < bounds.left + edgePad ||
     r.right > bounds.right - edgePad ||
     r.top < bounds.top + edgePad ||
     r.bottom > bounds.bottom - edgePad ||
     overlayBoxes.some((box) => hitRect(r, box, 4))
 
-  const conflicts = (n: HTMLElement, box: DOMRect, obs: ReturnType<typeof obstacles>) => {
-    if (outside(box)) return true
-    const ownId = n.dataset.nodeId ?? ''
-    return obs.some((o) => {
-      if (o.id === ownId || o.id.startsWith(`${ownId}::`)) return false
-      return hitRect(box, o.box)
-    })
-  }
-
-  const isMust = (n: HTMLElement) => {
-    if (n.classList.contains('is-nucleus') || n.classList.contains('is-selected')) return true
-    if (n.dataset.nbhGroup === 'true') return true
+  const isMust = (m: MeasuredNode) => {
+    if (m.isNucleus || m.isSelected) return true
+    if (m.isGroup) return true
     if (props.hideOverlappingRing1) return false
-    if (Number(n.dataset.depth ?? NaN) === 1) return true
-    if (n.dataset.hasFindings === 'true') return true
+    if (m.depth === 1) return true
+    if (m.hasFindings) return true
     return false
   }
 
-  const placementsFor = (n: HTMLElement): Array<'end' | 'start' | 'above' | 'below'> => {
-    const disc = discBoxOf(n)
-    const west = (disc.left + disc.right) / 2 < cx
-    const cy0 = centre ? (centre.top + centre.bottom) / 2 : (bounds.top + bounds.bottom) / 2
-    const south = (disc.top + disc.bottom) / 2 >= cy0
-    // Prefer outward vertical first so neighbours don't all pick the same side.
+  const placementsFor = (m: MeasuredNode): Place[] => {
+    const west = (m.discRect.left + m.discRect.right) / 2 < cx
+    const south = (m.discRect.top + m.discRect.bottom) / 2 >= cy0
     const vertical = south ? (['below', 'above'] as const) : (['above', 'below'] as const)
     return west
       ? [vertical[0], vertical[1], 'end', 'start']
       : ['end', vertical[0], vertical[1], 'start']
   }
 
-  const unplacedFindings: string[] = []
+  const states = new Map<string, FinalLabelState>(measured.map((m) => [m.id, defaultState()]))
+  const activeLabels = new Map<string, Rect>()
+  for (const m of measured) {
+    if (m.isNucleus) activeLabels.set(m.id, m.asideRect)
+    else activeLabels.set(m.id, m.asideRect)
+  }
 
-  // Priority order: findings + ring-1 first so they claim space; outer later.
-  const ordered = [...nodes]
-    .filter((n) => !n.classList.contains('is-nucleus'))
+  const conflicts = (m: MeasuredNode, box: Rect, pad = 2) => {
+    if (outside(box)) return true
+    for (const other of measured) {
+      if (other.id !== m.id && hitRect(box, other.discRect, pad)) return true
+    }
+    for (const [id, oBox] of activeLabels) {
+      if (id === m.id) continue
+      if (states.get(id)?.hidden) continue
+      if (hitRect(box, oBox, pad)) return true
+    }
+    return false
+  }
+
+  const rectFor = (m: MeasuredNode, place: Place, nudge: number): Rect => {
+    const { width, height } = estimateAsideSize(m.metrics, place, false, false, false, markScale, zoom)
+    return computeLabelRect({
+      nodeRect: m.nodeRect,
+      width,
+      height,
+      place,
+      nudgeFlowPx: nudge,
+      zoom,
+      asideGapScreen: asideGap,
+      asideGapVScreen: asideGapV,
+      rtl
+    })
+  }
+
+  const ordered = measured
+    .filter((m) => !m.isNucleus)
     .sort((a, b) => {
-      const score = (n: HTMLElement) => {
-        if (n.dataset.hasFindings === 'true') return 0
-        if (n.dataset.nbhGroup === 'true') return 0.5
-        if (Number(n.dataset.depth ?? NaN) === 1) return 1
-        return 2 + Number(n.dataset.depth ?? 9)
+      const score = (m: MeasuredNode) => {
+        if (m.hasFindings) return 0
+        if (m.isGroup) return 0.5
+        if (m.depth === 1) return 1
+        return 2 + (Number.isNaN(m.depth) ? 9 : m.depth)
       }
       return score(a) - score(b)
     })
 
-  for (const n of ordered) {
-    n.removeAttribute('data-label-hidden')
-    n.removeAttribute('data-label-mid')
-    n.style.removeProperty('--label-nudge-x')
-    n.style.removeProperty('--label-nudge-y')
+  const unplacedFindings: string[] = []
+  const nudges = [0, -12, 12, -24, 24]
+  const wideNudges = [-36, 36, -48, 48, -60, 60]
+
+  for (const m of ordered) {
+    const st = states.get(m.id)!
     let placed = false
-    const nudges = [0, -12, 12, -24, 24]
-    outer: for (const place of placementsFor(n)) {
-      n.setAttribute('data-label-flip', place)
+    const places = placementsFor(m)
+    outer: for (const place of places) {
       for (const nudge of nudges) {
-        if (place === 'above' || place === 'below') {
-          n.style.setProperty('--label-nudge-x', `${nudge}px`)
-          n.style.removeProperty('--label-nudge-y')
-        } else {
-          n.style.setProperty('--label-nudge-y', `${nudge}px`)
-          n.style.removeProperty('--label-nudge-x')
-        }
-        void canvas.offsetWidth
-        const box = labelRect(n)
-        if (!box) continue
-        const obs = obstacles().filter((o) => o.id !== `${n.dataset.nodeId}::label`)
-        if (!conflicts(n, box, obs)) {
+        const box = rectFor(m, place, nudge)
+        if (!conflicts(m, box)) {
+          st.flip = place
+          st.nudgeX = place === 'above' || place === 'below' ? nudge : null
+          st.nudgeY = place === 'above' || place === 'below' ? null : nudge
+          activeLabels.set(m.id, box)
           placed = true
           break outer
         }
       }
     }
     if (placed) continue
-    if (isMust(n)) {
-      const keepAlways =
-        n.classList.contains('is-selected') || n.dataset.nbhGroup === 'true' || n.dataset.hasFindings === 'true'
-      // Ring-1 names (not findings, the selection or a neighbourhood group) get wider nudges first; if the name
-      // still cannot sit clear of another dot or name it hides (tap/focus reveals it; the "Files in view" list names it).
+
+    if (isMust(m)) {
+      const keepAlways = m.isSelected || m.isGroup || m.hasFindings
       if (!keepAlways) {
-        outerWide: for (const place of placementsFor(n)) {
-          n.setAttribute('data-label-flip', place)
-          for (const nudge of [-36, 36, -48, 48, -60, 60]) {
-            if (place === 'above' || place === 'below') {
-              n.style.setProperty('--label-nudge-x', `${nudge}px`)
-              n.style.removeProperty('--label-nudge-y')
-            } else {
-              n.style.setProperty('--label-nudge-y', `${nudge}px`)
-              n.style.removeProperty('--label-nudge-x')
-            }
-            void canvas.offsetWidth
-            const box = labelRect(n)
-            if (!box) continue
-            const obs = obstacles().filter((o) => o.id !== `${n.dataset.nodeId}::label`)
-            if (!conflicts(n, box, obs)) {
+        outerWide: for (const place of places) {
+          for (const nudge of wideNudges) {
+            const box = rectFor(m, place, nudge)
+            if (!conflicts(m, box)) {
+              st.flip = place
+              st.nudgeX = place === 'above' || place === 'below' ? nudge : null
+              st.nudgeY = place === 'above' || place === 'below' ? null : nudge
+              activeLabels.set(m.id, box)
               placed = true
               break outerWide
             }
@@ -515,51 +737,44 @@ function declutter() {
         }
         if (placed) continue
       }
-      if (n.dataset.hasFindings === 'true') {
-        unplacedFindings.push(n.dataset.nodeId ?? n.querySelector('.label')?.textContent ?? '?')
+      if (m.hasFindings) {
+        unplacedFindings.push(m.id || m.el.querySelector('.label')?.textContent || '?')
       }
-      // Last resort keep: outward vertical with zero nudge.
-      const disc = discBoxOf(n)
-      const cy0 = centre ? (centre.top + centre.bottom) / 2 : (bounds.top + bounds.bottom) / 2
-      const south = (disc.top + disc.bottom) / 2 >= cy0
-      n.setAttribute('data-label-flip', south ? 'below' : 'above')
-      n.style.removeProperty('--label-nudge-x')
-      n.style.removeProperty('--label-nudge-y')
-      void canvas.offsetWidth
-      if (!keepAlways) {
-        // Painted strictly over another dot or name (or off the canvas): hide it instead (tap/focus + the file list show it).
-        const box = labelRect(n)
-        const obs = obstacles().filter((o) => o.id !== `${n.dataset.nodeId}::label`)
-        const ownId = n.dataset.nodeId ?? ''
-        const strict =
-          box != null &&
-          (outside(box) ||
-            obs.some((o) => o.id !== ownId && !o.id.startsWith(`${ownId}::`) && hitRect(box, o.box, -1)))
-        if (strict) {
-          n.removeAttribute('data-label-flip')
-          n.style.removeProperty('--label-nudge-x')
-          n.style.removeProperty('--label-nudge-y')
-          n.setAttribute('data-label-hidden', 'true')
-        }
+      const south = (m.discRect.top + m.discRect.bottom) / 2 >= cy0
+      const fallbackPlace: Place = south ? 'below' : 'above'
+      const fallbackBox = rectFor(m, fallbackPlace, 0)
+      st.flip = fallbackPlace
+      st.nudgeX = null
+      st.nudgeY = null
+      activeLabels.set(m.id, fallbackBox)
+      if (!keepAlways && conflicts(m, fallbackBox, -1)) {
+        st.flip = null
+        st.hidden = true
+        activeLabels.delete(m.id)
       }
       continue
     }
-    n.removeAttribute('data-label-flip')
-    n.style.removeProperty('--label-nudge-x')
-    n.style.removeProperty('--label-nudge-y')
-    n.setAttribute('data-label-hidden', 'true')
+
+    st.flip = null
+    st.nudgeX = null
+    st.nudgeY = null
+    st.hidden = true
+    activeLabels.delete(m.id)
   }
 
   // Final pass: hide only non-must that still conflict/clip after must-keep settled.
-  void canvas.offsetWidth
-  const obsFinal = obstacles()
-  for (const n of ordered) {
-    if (isMust(n) || n.hasAttribute('data-label-hidden')) continue
-    const box = labelRect(n)
+  for (const m of ordered) {
+    const st = states.get(m.id)!
+    if (isMust(m) || st.hidden) continue
+    const box = activeLabels.get(m.id)
     if (!box) continue
-    const obs = obsFinal.filter((o) => o.id !== `${n.dataset.nodeId}::label`)
-    if (conflicts(n, box, obs)) n.setAttribute('data-label-hidden', 'true')
+    if (conflicts(m, box)) {
+      st.hidden = true
+      activeLabels.delete(m.id)
+    }
   }
+
+  applyStatesBatch(measured, states)
 
   if (unplacedFindings.length > 0) {
     canvas.setAttribute('data-unplaced-findings', unplacedFindings.join(','))
@@ -568,56 +783,48 @@ function declutter() {
   }
 }
 
-type Place = 'end' | 'start' | 'above' | 'below'
-type Rect = { left: number; right: number; top: number; bottom: number }
-
-function overlapArea(a: Rect, b: Rect, pad: number): number {
-  const w = Math.min(a.right + pad, b.right) - Math.max(a.left - pad, b.left)
-  const h = Math.min(a.bottom + pad, b.bottom) - Math.max(a.top - pad, b.top)
-  return w > 0 && h > 0 ? w * h : 0
-}
-
 /**
  * Embedded (editor panel) declutter, desktop and narrow alike. Labels are placed greedily in priority
- * order (selection, folder groups, ring 1, findings, then outer rings). Each label tries its outward
- * side first (or outward above/below near the poles), then the other placements with small nudges,
- * then a shorter last-segment name, before it is hidden. Ring-1 and group labels are never hidden: they
- * take the least-overlapping placement. Labels keep their ~11.5px size and stay clear of the toolbar,
- * zoom pad and Tips chip.
+ * order (selection, folder groups, ring 1, findings, then outer rings). All candidate evaluations run
+ * in pure JS against the single batch-read snapshot, then one batch-write applies final attributes.
  */
-function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
-  for (const n of nodes) {
-    // G6: drop the previous pass's middle-truncated name too. Left on, the next pass measured the
-    // shorter "abc…z.ts" form, kept a full-size label that then reverted to the full name and ran into
-    // a neighbour's disc; whether it showed depended on how many passes ran (fonts, zoom timers).
-    n.removeAttribute('data-label-mid')
-    n.removeAttribute('data-label-compact')
-    n.removeAttribute('data-label-tight')
-    n.removeAttribute('data-label-mini')
-    if (n.classList.contains('is-nucleus')) {
-      n.removeAttribute('data-label-flip')
-      n.style.removeProperty('--label-nudge-x')
-    }
-  }
-  const bounds = canvas.getBoundingClientRect()
-  const guide = canvas.querySelector('.ring-guides')?.getBoundingClientRect()
+function declutterEmbedded(
+  canvas: HTMLElement,
+  measured: MeasuredNode[],
+  bounds: Rect,
+  guide: Rect | null,
+  zoom: number,
+  markScale: number,
+  discScale: number,
+  asideGap: number,
+  asideGapV: number,
+  rtl: boolean,
+  narrow: boolean
+) {
   const cx = guide ? (guide.left + guide.right) / 2 : (bounds.left + bounds.right) / 2
   const cy = guide ? (guide.top + guide.bottom) / 2 : (bounds.top + bounds.bottom) / 2
   const overlayBoxes = overlayScreenBoxes(canvas)
   const edgePad = 6
   const labelPad = 6
-  const asideOf = (n: HTMLElement) => n.querySelector<HTMLElement>(':scope > .aside')
-  const discOf = (n: HTMLElement) =>
-    (n.querySelector('.kind-mark--disc') ?? n.querySelector('.kind-mark') ?? n).getBoundingClientRect()
+  const discPad = narrow ? 2 : 5
 
-  const fixed: { id: string; box: Rect; pad: number }[] = []
-  for (const n of nodes) {
-    // G6: desktop labels stay 5px clear of every disc (2px read as touching); phones keep 2px.
-    fixed.push({ id: n.dataset.nodeId ?? '', box: discOf(n), pad: isPhoneCanvas(canvas.clientWidth) ? 2 : 5 })
-  }
-  const caption = canvas.parentElement?.querySelectorAll<HTMLElement>('.half-caption, [data-half-caption]')
-  caption?.forEach((el, i) => fixed.push({ id: `::caption${i}`, box: el.getBoundingClientRect(), pad: labelPad }))
-  const placed: { id: string; box: Rect; pad: number }[] = []
+  // Read captions & plates once during the read phase.
+  const fixed: { id: string; box: Rect; pad: number }[] = measured.map((m) => ({
+    id: m.id,
+    box: m.discRect,
+    pad: discPad
+  }))
+  const captionEls = canvas.parentElement?.querySelectorAll<HTMLElement>('.half-caption, [data-half-caption]')
+  captionEls?.forEach((el, i) => fixed.push({ id: `::caption${i}`, box: el.getBoundingClientRect(), pad: labelPad }))
+  const captionPlateRects: Rect[] = []
+  canvas.querySelectorAll<SVGElement | HTMLElement>('.half-caption, .half-caption-plate, [data-half-caption]').forEach((el) => {
+    const r = el.getBoundingClientRect()
+    if (r.width > 0 && r.height > 0) captionPlateRects.push(r)
+  })
+  const fileView = Boolean(canvas.querySelector('.half-caption'))
+  const listed = Boolean(
+    canvas.closest('.graph-canvas, [data-testid="graph-canvas"]')?.querySelector('[data-testid="graph-file-list"]')
+  )
 
   const clipPenalty = (r: Rect) => {
     let p = 0
@@ -628,119 +835,99 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
     for (const o of overlayBoxes) p += overlapArea(r, o, 4) * 50
     return p
   }
-  const cost = (n: HTMLElement, r: Rect) => {
-    const own = n.dataset.nodeId ?? ''
-    let c = clipPenalty(r)
-    for (const o of fixed) if (o.id !== own) c += overlapArea(r, o.box, o.pad)
-    for (const o of placed) c += overlapArea(r, o.box, o.pad)
-    return c
-  }
 
-  // The centre file's name + tag: place them first, in the clearest spot (below, above, or shifted along),
-  // so neighbour labels and circles are not run over by the stack and key names keep room beside it.
-  for (const n of nodes.filter((x) => x.classList.contains('is-nucleus'))) {
-    const stack = asideOf(n)
-    if (!stack) continue
-    const own = n.dataset.nodeId ?? ''
-    const candidates: { place: Place; nudge: number }[] = [{ place: 'below', nudge: 0 }, { place: 'above', nudge: 0 }]
-    for (const d of [16, 32, 48, 64]) for (const place of ['below', 'above'] as Place[]) for (const s of [-1, 1]) candidates.push({ place, nudge: d * s })
+  const states = new Map<string, FinalLabelState>(measured.map((m) => [m.id, defaultState()]))
+  const placedRects = new Map<string, Rect>()
+
+  // 1. Place centre file's name + tag first in pure JS.
+  for (const m of measured) {
+    if (!m.isNucleus) continue
+    const measuredGap = m.asideRect.top - m.nodeRect.bottom
+    const nucleusGap = measuredGap > 0 ? measuredGap : (narrow ? 12 : 10 * discScale + 4) * zoom
+    const candidates: { place: 'below' | 'above'; nudge: number }[] = [
+      { place: 'below', nudge: 0 },
+      { place: 'above', nudge: 0 }
+    ]
+    for (const d of [16, 32, 48, 64]) {
+      for (const place of ['below', 'above'] as const) {
+        for (const s of [-1, 1]) candidates.push({ place, nudge: d * s })
+      }
+    }
     let bestN = candidates[0]!
+    let bestRect = m.asideRect
     let bestCost = Infinity
     for (const c of candidates) {
-      n.setAttribute('data-label-flip', c.place)
-      n.style.setProperty('--label-nudge-x', `${c.nudge}px`)
-      const r = stack.getBoundingClientRect()
+      const r = computeNucleusLabelRect({
+        nodeRect: m.nodeRect,
+        width: m.metrics.width,
+        height: m.metrics.height,
+        nucleusGapScreen: nucleusGap,
+        place: c.place,
+        nudgeFlowPx: c.nudge,
+        zoom
+      })
       let cc = clipPenalty(r)
-      for (const o of fixed) cc += overlapArea(r, o.box, o.id === own ? 2 : o.pad)
-      if (cc < bestCost - 0.5) { bestCost = cc; bestN = c }
+      for (const o of fixed) cc += overlapArea(r, o.box, o.id === m.id ? 2 : o.pad)
+      if (cc < bestCost - 0.5) {
+        bestCost = cc
+        bestN = c
+        bestRect = r
+      }
       if (cc <= 0) break
     }
-    n.setAttribute('data-label-flip', bestN.place)
-    n.style.setProperty('--label-nudge-x', `${bestN.nudge}px`)
-    fixed.push({ id: `${own}::nucleus`, box: stack.getBoundingClientRect(), pad: labelPad })
+    const st = states.get(m.id)!
+    st.flip = bestN.place
+    st.nudgeX = bestN.nudge
+    placedRects.set(m.id, bestRect)
+    fixed.push({ id: `${m.id}::nucleus`, box: bestRect, pad: labelPad })
   }
 
-  // Project overview: every ring-1 folder / package name stays. File view in a narrow panel: folder
-  // groups stay; a ring-1 file that has no clean spot may hide (name on hover / focus / tap).
-  const fileView = Boolean(canvas.querySelector('.half-caption'))
-  const narrow = isPhoneCanvas(canvas.clientWidth)
-  // A crowded first ring (real file graphs reach 40+) cannot keep every name: there a ring-1 name that
-  // has no clean spot hides too (full name on hover / focus / in the inspector) instead of overlapping.
-  const ring1Count = nodes.filter((n) => Number(n.dataset.depth ?? NaN) === 1).length
-  // Phones drop a crowded ring-1 name only when the "Files in view" list names it (G02: a name only
-  // goes when a group or a visible list replaces it).
-  const listed = canvas.closest('.graph-canvas, [data-testid="graph-canvas"]')?.querySelector('[data-testid="graph-file-list"]')
-  const crowdedRing1 = ring1Count > 24 && (!isPhoneCanvas(canvas.clientWidth) || Boolean(listed))
-  // Narrow panes (phone, VS Code side bar): the selected file, findings, high hotspots and the best-connected
-  // few keep their names at rest (never hidden, never shrunk below the 11.5px label size).
+  const ring1Count = measured.filter((m) => m.depth === 1).length
+  const crowdedRing1 = ring1Count > 24 && (!narrow || listed)
   const keyIds = new Set<string>()
-  const isMust = (n: HTMLElement) =>
-    n.classList.contains('is-selected') ||
-    n.dataset.nbhGroup === 'true' ||
-    keyIds.has(n.dataset.nodeId ?? '') ||
-    (Number(n.dataset.depth ?? NaN) === 1 && !(fileView && narrow) && !crowdedRing1)
-  const score = (n: HTMLElement) => {
-    if (n.classList.contains('is-selected')) return -1
-    if (n.dataset.nbhGroup === 'true') return 0
-    if (keyIds.has(n.dataset.nodeId ?? '')) return 0.5
-    if (Number(n.dataset.depth ?? NaN) === 1) return 1
-    if (n.dataset.hasFindings === 'true') return 2
-    return 3 + Number(n.dataset.depth ?? 9)
+  const isMust = (m: MeasuredNode) =>
+    m.isSelected ||
+    m.isGroup ||
+    keyIds.has(m.id) ||
+    (m.depth === 1 && !(fileView && narrow) && !crowdedRing1)
+  const score = (m: MeasuredNode) => {
+    if (m.isSelected) return -1
+    if (m.isGroup) return 0
+    if (keyIds.has(m.id)) return 0.5
+    if (m.depth === 1) return 1
+    if (m.hasFindings) return 2
+    return 3 + (Number.isNaN(m.depth) ? 9 : m.depth)
   }
-  const ordered = nodes.filter((n) => !n.classList.contains('is-nucleus')).sort((a, b) => score(a) - score(b))
+
+  const ordered = measured.filter((m) => !m.isNucleus).sort((a, b) => score(a) - score(b))
   if (narrow) {
     for (const id of pickKeyLabels(
-      ordered.map((n) => ({
-        id: n.dataset.nodeId ?? '',
-        kind: n.dataset.nodeKind ?? '',
-        selected: n.classList.contains('is-selected'),
+      ordered.map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        selected: m.isSelected,
         nucleus: false,
-        hasFindings: n.dataset.hasFindings === 'true',
-        highHotspot: n.dataset.hotspotBand === 'high',
-        links: Number(n.dataset.links ?? 0) || 0
+        hasFindings: m.hasFindings,
+        highHotspot: m.hotspotBand === 'high',
+        links: m.links
       }))
-    )) keyIds.add(id)
+    )) {
+      keyIds.add(id)
+    }
     ordered.sort((a, b) => score(a) - score(b))
   }
 
-  // Narrow panes get a third, tighter label: a short name with an ellipsis and no side captions
-  // ("COMPONENTS · Show files", "N inside"); the full name stays on hover / focus and in the drawer.
-  // A fourth narrow-only level (mini) drops the name a size and trims it further before hiding.
-  const apply = (n: HTMLElement, place: Place, nudge: number, compact: boolean, tight = false, mini = false) => {
-    n.setAttribute('data-label-flip', place)
-    if (mini) n.setAttribute('data-label-mini', 'true')
-    else n.removeAttribute('data-label-mini')
-    if (compact) n.setAttribute('data-label-compact', 'true')
-    else n.removeAttribute('data-label-compact')
-    if (tight) n.setAttribute('data-label-tight', 'true')
-    else n.removeAttribute('data-label-tight')
-    if (place === 'above' || place === 'below') {
-      n.style.setProperty('--label-nudge-x', `${nudge}px`)
-      n.style.removeProperty('--label-nudge-y')
-    } else {
-      n.style.setProperty('--label-nudge-y', `${nudge}px`)
-      n.style.removeProperty('--label-nudge-x')
-    }
+  // Precompute per-node candidate directions, nudges, and level specs once.
+  interface NodeSearchSpec {
+    places: Place[]
+    nudges: number[]
+    levels: [boolean, boolean, boolean][]
+    toward: Place
   }
-
-  type Choice = { place: Place; nudge: number; compact: boolean; tight: boolean; mini: boolean; hidden: boolean; cost: number }
-  const reset = (n: HTMLElement) => {
-    n.removeAttribute('data-label-flip')
-    n.removeAttribute('data-label-compact')
-    n.removeAttribute('data-label-tight')
-    n.removeAttribute('data-label-mini')
-    n.removeAttribute('data-label-hidden')
-    n.style.removeProperty('--label-nudge-x')
-    n.style.removeProperty('--label-nudge-y')
-  }
-
-  const placeOne = (n: HTMLElement): Choice | null => {
-    const aside = asideOf(n)
-    if (!aside) return null
-    n.removeAttribute('data-label-hidden')
-    const disc = discOf(n)
-    const dx = (disc.left + disc.right) / 2 - cx
-    const dy = (disc.top + disc.bottom) / 2 - cy
+  const specs = new Map<string, NodeSearchSpec>()
+  for (const m of ordered) {
+    const dx = (m.discRect.left + m.discRect.right) / 2 - cx
+    const dy = (m.discRect.top + m.discRect.bottom) / 2 - cy
     const len = Math.hypot(dx, dy) || 1
     const cos = dx / len
     const sin = dy / len
@@ -748,199 +935,254 @@ function declutterEmbedded(canvas: HTMLElement, nodes: HTMLElement[]) {
     const inSide: Place = cos >= 0 ? 'start' : 'end'
     const outVert: Place = sin >= 0 ? 'below' : 'above'
     const inVert: Place = sin >= 0 ? 'above' : 'below'
-    // An expanded group's files fan out on its outward side: keep its own label above / below it,
-    // shifted toward the centre, so the fan of edges does not run through the text.
-    const openGroup = n.dataset.nbhGroup === 'true' && n.dataset.expanded === 'true'
-    const places: Place[] = openGroup
+    const places: Place[] = m.isOpenGroup
       ? [inVert, outVert, inSide]
       : Math.abs(cos) >= 0.4
         ? [outSide, outVert, inVert, inSide]
         : [outVert, outSide, inSide, inVert]
-    const toward = cos >= 0 ? -1 : 1
-    const nudges = openGroup
-      ? [38, 26, 16, 8, 0].map((v) => v * toward)
-      : narrow && isMust(n)
+    const towardSign = cos >= 0 ? -1 : 1
+    const nudges = m.isOpenGroup
+      ? [38, 26, 16, 8, 0].map((v) => v * towardSign)
+      : narrow && isMust(m)
         ? [0, -8, 8, -16, 16, -26, 26, -38, 38, -50, 50, -64, 64, -80, 80, -96, 96]
         : [0, -8, 8, -16, 16, -26, 26, -38, 38]
-    let best: Choice | null = null
-    // Key names never take the mini level: it shrinks the type below 11.5px.
     const levels: [boolean, boolean, boolean][] = narrow
-      ? [[false, false, false], [true, false, false], [true, true, false], ...(keyIds.has(n.dataset.nodeId ?? '') ? [] : [[true, true, true] as [boolean, boolean, boolean]])]
-      : [[false, false, false], [true, false, false]]
-    search: for (const [compact, tight, mini] of levels) {
-      for (const place of places) {
-        for (const nudge of nudges) {
-          apply(n, place, nudge, compact, tight, mini)
-          const c = cost(n, aside.getBoundingClientRect())
-          if (!best || c < best.cost - 0.5) best = { place, nudge, compact, tight, mini, hidden: false, cost: c }
-          if (c <= 0) break search
+      ? [
+          [false, false, false],
+          [true, false, false],
+          [true, true, false],
+          ...(keyIds.has(m.id) ? [] : [[true, true, true] as [boolean, boolean, boolean]])
+        ]
+      : [
+          [false, false, false],
+          [true, false, false]
+        ]
+    specs.set(m.id, { places, nudges, levels, toward: (m.discRect.left + m.discRect.right) / 2 >= cx ? 'start' : 'end' })
+  }
+
+  const candidateRect = (
+    m: MeasuredNode,
+    place: Place,
+    nudge: number,
+    compact: boolean,
+    tight: boolean,
+    mini: boolean
+  ): Rect => {
+    const { width, height } = estimateAsideSize(m.metrics, place, compact, tight, mini, markScale, zoom)
+    return computeLabelRect({
+      nodeRect: m.nodeRect,
+      width,
+      height,
+      place,
+      nudgeFlowPx: nudge,
+      zoom,
+      asideGapScreen: asideGap,
+      asideGapVScreen: asideGapV,
+      rtl
+    })
+  }
+
+  type Choice = {
+    place: Place
+    nudge: number
+    compact: boolean
+    tight: boolean
+    mini: boolean
+    hidden: boolean
+    cost: number
+    rect: Rect
+  }
+
+  const runGreedy = (order: MeasuredNode[]) => {
+    const placed: { id: string; box: Rect; pad: number }[] = []
+    const choices = new Map<string, Choice>()
+    const stuck: MeasuredNode[] = []
+    let total = 0
+
+    const evalCost = (ownId: string, r: Rect) => {
+      let c = clipPenalty(r)
+      for (const o of fixed) if (o.id !== ownId) c += overlapArea(r, o.box, o.pad)
+      for (const o of placed) c += overlapArea(r, o.box, o.pad)
+      return c
+    }
+
+    for (const m of order) {
+      const spec = specs.get(m.id)!
+      let best: Choice | null = null
+      search: for (const [compact, tight, mini] of spec.levels) {
+        for (const place of spec.places) {
+          for (const nudge of spec.nudges) {
+            const r = candidateRect(m, place, nudge, compact, tight, mini)
+            const c = evalCost(m.id, r)
+            if (!best || c < best.cost - 0.5) {
+              best = { place, nudge, compact, tight, mini, hidden: false, cost: c, rect: r }
+            }
+            if (c <= 0) break search
+          }
+        }
+      }
+      if (!best) continue
+      if (best.cost > 0 && !isMust(m)) {
+        choices.set(m.id, { ...best, hidden: true })
+        total += 5000
+      } else {
+        choices.set(m.id, best)
+        placed.push({ id: `${m.id}::label`, box: best.rect, pad: labelPad })
+        if (best.cost > 0) {
+          total += best.cost
+          stuck.push(m)
         }
       }
     }
-    if (!best) return null
-    if (best.cost > 0 && !isMust(n)) {
-      reset(n)
-      n.setAttribute('data-label-hidden', 'true')
-      return { ...best, hidden: true }
-    }
-    apply(n, best.place, best.nudge, best.compact, best.tight, best.mini)
-    placed.push({ id: `${n.dataset.nodeId}::label`, box: aside.getBoundingClientRect(), pad: labelPad })
-    return best
+    return { choices, placed, stuck, total }
   }
 
-  // Greedy in priority order; when a kept label still overlaps, retry with the stuck labels placed
-  // first (they have the fewest options) and keep the pass with the least overlap / fewest hidden.
+  // 2. Greedy in priority order; retry up to 6 times with stuck labels promoted first (pure JS).
   let order = ordered
-  let bestRun: { order: HTMLElement[]; score: number } | null = null
+  let bestRun: ReturnType<typeof runGreedy> | null = null
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    placed.length = 0
-    for (const n of order) reset(n)
-    const stuck: HTMLElement[] = []
-    let total = 0
-    for (const n of order) {
-      const choice = placeOne(n)
-      if (!choice) continue
-      if (choice.hidden) total += 5000
-      else if (choice.cost > 0) {
-        total += choice.cost
-        stuck.push(n)
-      }
-    }
-    if (!bestRun || total < bestRun.score) bestRun = { order, score: total }
-    if (total <= 0 || stuck.length === 0) break
-    order = [...stuck, ...order.filter((n) => !stuck.includes(n))]
+    const run = runGreedy(order)
+    if (!bestRun || run.total < bestRun.total) bestRun = run
+    if (run.total <= 0 || run.stuck.length === 0) break
+    order = [...run.stuck, ...order.filter((m) => !run.stuck.includes(m))]
   }
-  if (bestRun && bestRun.order !== order) {
-    placed.length = 0
-    for (const n of bestRun.order) reset(n)
-    for (const n of bestRun.order) placeOne(n)
-  }
-  // Hidden names show on hover / focus: keep that reveal inside the pane by anchoring toward the centre when the
-  // default side would run off the edge (a faded name used to be cut off at the right edge).
-  for (const n of ordered) {
-    const aside = asideOf(n)
-    if (!aside || !n.hasAttribute('data-label-hidden')) continue
-    const out = (r: Rect) => cost(n, r)
-    n.removeAttribute('data-label-flip')
-    n.style.removeProperty('--label-nudge-x')
-    n.style.removeProperty('--label-nudge-y')
-    if (out(aside.getBoundingClientRect()) <= 0) continue
-    const disc = discOf(n)
-    const toward: Place = (disc.left + disc.right) / 2 >= cx ? 'start' : 'end'
-    let bestP: { place: Place; nudge: number } | null = null
-    let bestOut = out(aside.getBoundingClientRect())
-    const setFlip = (place: Place, nudge: number) => {
-      n.setAttribute('data-label-flip', place)
-      n.style.removeProperty('--label-nudge-x')
-      n.style.removeProperty('--label-nudge-y')
-      if (place === 'above' || place === 'below') n.style.setProperty('--label-nudge-x', `${nudge}px`)
-      else if (nudge !== 0) n.style.setProperty('--label-nudge-y', `${nudge}px`)
+
+  const finalChoices = bestRun!.choices
+  const finalPlaced = bestRun!.placed
+  for (const m of ordered) {
+    const ch = finalChoices.get(m.id)
+    if (!ch) continue
+    const st = states.get(m.id)!
+    if (ch.hidden) {
+      st.hidden = true
+      placedRects.set(m.id, m.asideRect)
+    } else {
+      st.flip = ch.place
+      st.compact = ch.compact
+      st.tight = ch.tight
+      st.mini = ch.mini
+      st.nudgeX = ch.place === 'above' || ch.place === 'below' ? ch.nudge : null
+      st.nudgeY = ch.place === 'above' || ch.place === 'below' ? null : ch.nudge
+      placedRects.set(m.id, ch.rect)
     }
-    search: for (const place of [toward, 'above', 'below'] as Place[]) {
+  }
+
+  // 3. Hidden names show on hover / focus: keep reveal inside pane by anchoring toward centre in pure JS.
+  const evalFinalCost = (ownId: string, r: Rect) => {
+    let c = clipPenalty(r)
+    for (const o of fixed) if (o.id !== ownId) c += overlapArea(r, o.box, o.pad)
+    for (const o of finalPlaced) c += overlapArea(r, o.box, o.pad)
+    return c
+  }
+  for (const m of ordered) {
+    const st = states.get(m.id)!
+    if (!st.hidden) continue
+    const defaultCost = evalFinalCost(m.id, m.asideRect)
+    if (defaultCost <= 0) continue
+    const spec = specs.get(m.id)!
+    let bestP: { place: Place; nudge: number; rect: Rect } | null = null
+    let bestOut = defaultCost
+    search: for (const place of [spec.toward, 'above', 'below'] as Place[]) {
       for (const nudge of [0, -24, 24, -48, 48]) {
-        setFlip(place, nudge)
-        const o = out(aside.getBoundingClientRect())
+        const r = candidateRect(m, place, nudge, false, false, false)
+        const o = evalFinalCost(m.id, r)
         if (o < bestOut - 0.5) {
           bestOut = o
-          bestP = { place, nudge }
+          bestP = { place, nudge, rect: r }
           if (o <= 0) break search
         }
       }
     }
-    if (bestP) setFlip(bestP.place, bestP.nudge)
-    else {
-      n.removeAttribute('data-label-flip')
-      n.style.removeProperty('--label-nudge-x')
-      n.style.removeProperty('--label-nudge-y')
+    if (bestP) {
+      st.flip = bestP.place
+      st.nudgeX = bestP.place === 'above' || bestP.place === 'below' ? bestP.nudge : null
+      st.nudgeY = bestP.place === 'above' || bestP.place === 'below' ? null : bestP.nudge
+      placedRects.set(m.id, bestP.rect)
     }
   }
-  // Faded hover-only names yield to solid labels: after every solid label, caption and plate is placed,
-  // a hidden name (shown faintly while it fades, and in full on hover) that would sit on a solid label,
-  // caption, plate or an already kept faded name moves to a clear side, or stays fully hidden at rest
-  // (data-label-quiet) when no side is clear. It still shows in full on hover / focus / selection.
+
+  // 4. Faded hover-only names yield to solid labels (pure JS).
   {
-    const solids: Rect[] = []
-    for (const n of nodes) {
-      const aside = asideOf(n)
-      if (aside && !n.hasAttribute('data-label-hidden')) solids.push(aside.getBoundingClientRect())
+    const solids: Rect[] = [...captionPlateRects]
+    for (const m of measured) {
+      const st = states.get(m.id)!
+      if (!st.hidden) {
+        const r = placedRects.get(m.id) ?? m.asideRect
+        solids.push(r)
+      }
     }
-    canvas.querySelectorAll<SVGElement | HTMLElement>('.half-caption, .half-caption-plate, [data-half-caption]').forEach((el) => {
-      const r = el.getBoundingClientRect()
-      if (r.width > 0 && r.height > 0) solids.push(r)
-    })
     const hitsAny = (r: Rect, list: Rect[]) => list.some((b) => overlapArea(r, b, 2) > 0)
     const keptFaded: Rect[] = []
-    for (const n of ordered) {
-      const aside = asideOf(n)
-      n.removeAttribute('data-label-quiet')
-      if (!aside || !n.hasAttribute('data-label-hidden')) continue
+    for (const m of ordered) {
+      const st = states.get(m.id)!
+      if (!st.hidden) continue
+      const curRect = placedRects.get(m.id) ?? m.asideRect
       const bad = (r: Rect) => clipPenalty(r) > 0 || hitsAny(r, solids) || hitsAny(r, keptFaded)
-      if (bad(aside.getBoundingClientRect())) {
-        const saved = {
-          flip: n.getAttribute('data-label-flip'),
-          nx: n.style.getPropertyValue('--label-nudge-x'),
-          ny: n.style.getPropertyValue('--label-nudge-y')
-        }
-        const setFlip = (place: Place, nudge: number) => {
-          n.setAttribute('data-label-flip', place)
-          n.style.removeProperty('--label-nudge-x')
-          n.style.removeProperty('--label-nudge-y')
-          if (place === 'above' || place === 'below') n.style.setProperty('--label-nudge-x', `${nudge}px`)
-          else if (nudge !== 0) n.style.setProperty('--label-nudge-y', `${nudge}px`)
-        }
-        let found = false
+      if (bad(curRect)) {
+        let found: { place: Place; nudge: number; rect: Rect } | null = null
         search: for (const place of ['start', 'end', 'above', 'below'] as Place[]) {
           for (const nudge of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
-            setFlip(place, nudge)
-            if (!bad(aside.getBoundingClientRect())) { found = true; break search }
+            const r = candidateRect(m, place, nudge, false, false, false)
+            if (!bad(r)) {
+              found = { place, nudge, rect: r }
+              break search
+            }
           }
         }
-        if (!found) {
-          if (saved.flip) n.setAttribute('data-label-flip', saved.flip)
-          else n.removeAttribute('data-label-flip')
-          n.style.removeProperty('--label-nudge-x')
-          n.style.removeProperty('--label-nudge-y')
-          if (saved.nx) n.style.setProperty('--label-nudge-x', saved.nx)
-          if (saved.ny) n.style.setProperty('--label-nudge-y', saved.ny)
-          n.setAttribute('data-label-quiet', 'true')
-          continue
+        if (found) {
+          st.flip = found.place
+          st.nudgeX = found.place === 'above' || found.place === 'below' ? found.nudge : null
+          st.nudgeY = found.place === 'above' || found.place === 'below' ? null : found.nudge
+          placedRects.set(m.id, found.rect)
+          keptFaded.push(found.rect)
+        } else {
+          st.quiet = true
         }
+      } else {
+        keptFaded.push(curRect)
       }
-      keptFaded.push(aside.getBoundingClientRect())
     }
   }
-  // Labels draw above circles: a shown name lifts its node over every node whose circle it crosses.
-  // Levels are small integers (CSS maps 1–6 to z-index); a node never ends up below one it covers.
-  const shown = nodes.filter((n) => !n.hasAttribute('data-label-hidden') && asideOf(n))
-  const level = new Map<HTMLElement, number>(shown.map((n) => [n, n.classList.contains('is-nucleus') ? 2 : 1]))
+
+  // 5. Labels draw above circles: lift any shown label over nodes whose disc it crosses (pure JS).
+  const shown = measured.filter((m) => !states.get(m.id)!.hidden)
+  const level = new Map<string, number>(shown.map((m) => [m.id, m.isNucleus ? 2 : 1]))
   for (let pass = 0; pass < 5; pass++) {
     let changed = false
-    for (const n of shown) {
-      const r = asideOf(n)!.getBoundingClientRect()
-      for (const m of nodes) {
-        if (m === n) continue
-        if (overlapArea(r, discOf(m), 0) > 0 && (level.get(m) ?? 0) >= (level.get(n) ?? 1) && (level.get(n) ?? 1) < 6) {
-          level.set(n, (level.get(m) ?? 0) + 1)
+    for (const m of shown) {
+      const r = placedRects.get(m.id) ?? m.asideRect
+      const curLv = level.get(m.id) ?? 1
+      for (const other of measured) {
+        if (other.id === m.id) continue
+        const otherLv = level.get(other.id) ?? 0
+        if (overlapArea(r, other.discRect, 0) > 0 && otherLv >= curLv && curLv < 6) {
+          level.set(m.id, otherLv + 1)
           changed = true
         }
       }
     }
     if (!changed) break
   }
-  for (const n of nodes) {
-    const lv = level.get(n)
-    if (lv) n.setAttribute('data-label-lift', String(Math.min(6, lv)))
-    else n.removeAttribute('data-label-lift')
+  for (const m of measured) {
+    states.get(m.id)!.lift = level.get(m.id) ?? null
   }
-  // A name that still runs past its box would end in a CSS "…" and lose the extension: swap in the
-  // middle-truncated form ("ScanGra…w.vue") instead. It is never wider, so placements stay valid.
-  for (const n of ordered) {
-    n.removeAttribute('data-label-mid')
-    if (n.hasAttribute('data-label-hidden') || n.hasAttribute('data-label-tight') || n.hasAttribute('data-label-mini')) continue
-    const shown = [...n.querySelectorAll<HTMLElement>(':scope > .aside > .label')].find((el) => el.offsetParent !== null)
-    if (shown && shown.scrollWidth > shown.clientWidth + 1 && n.querySelector(':scope > .aside > .label--midw')) {
-      n.setAttribute('data-label-mid', 'true')
+
+  // Phase 3: single batch-write of all final attributes & CSS vars.
+  applyStatesBatch(measured, states)
+
+  // Phase 4: middle-truncation check (batch-read scrollWidth/clientWidth, then batch-write data-label-mid).
+  const toMid: HTMLElement[] = []
+  for (const m of ordered) {
+    const st = states.get(m.id)!
+    if (st.hidden || st.tight || st.mini) continue
+    if (!m.aside.querySelector(':scope > .label--midw')) continue
+    const shownLabel = [...m.aside.querySelectorAll<HTMLElement>(':scope > .label')].find((el) => el.offsetParent !== null)
+    if (shownLabel && shownLabel.scrollWidth > shownLabel.clientWidth + 1) {
+      toMid.push(m.el)
     }
+  }
+  for (const el of toMid) {
+    el.setAttribute('data-label-mid', 'true')
   }
 }
 
@@ -980,88 +1222,98 @@ watch(
 )
 
 async function fit(opts: { duration?: number } = {}) {
-  settledSignature = ''
-  const gen = ++fitGen
-  const startCanvas = flow.vueFlowRef.value
-  const startSize = startCanvas ? { width: startCanvas.clientWidth, height: startCanvas.clientHeight } : { width: 0, height: 0 }
-  const stale = () => gen !== fitGen
-  const restore = props.restore
-  if (restore && restore.token !== restoredToken && restore.viewport) {
-    // Consumed only once applied: a fit that starts meanwhile (nodes initialised) takes this branch too.
-    const viewport = restore.viewport
-    await frame(); await frame()
-    if (stale()) return
-    restoredToken = restore.token
-    await flow.setViewport(viewport, { duration: 0 })
-    settledSignature = props.signature
-    lastFit = null
-    await frame(); await frame()
-    if (stale()) return
-    declutter()
-    return
-  }
-  const anchor = anchorBefore
-  if (anchor && props.keepView?.token === anchor.token && anchor.token !== keptToken) {
-    await frame(); await frame()
-    if (stale()) return
-    keptToken = anchor.token
-    anchorBefore = null
-    const now = markScreenPoint(anchor.id)
-    if (now) {
-      const vp = flow.viewport.value
-      await flow.setViewport({ zoom: vp.zoom, x: vp.x + anchor.point.x - now.x, y: vp.y + anchor.point.y - now.y }, { duration: 0 })
+  cancelPendingSettle()
+  isFitting = true
+  try {
+    settledSignature = ''
+    const gen = ++fitGen
+    const startCanvas = flow.vueFlowRef.value
+    const startSize = startCanvas ? { width: startCanvas.clientWidth, height: startCanvas.clientHeight } : { width: 0, height: 0 }
+    const stale = () => gen !== fitGen
+    const restore = props.restore
+    if (restore && restore.token !== restoredToken && restore.viewport) {
+      // Consumed only once applied: a fit that starts meanwhile (nodes initialised) takes this branch too.
+      const viewport = restore.viewport
+      await frame(); await frame()
+      if (stale()) return
+      restoredToken = restore.token
+      await flow.setViewport(viewport, { duration: 0 })
+      const el = flow.vueFlowRef.value
+      if (el) applyMarkScaleNow(el, viewport.zoom)
       settledSignature = props.signature
+      lastFit = null
       await frame(); await frame()
       if (stale()) return
       declutter()
       return
     }
-  }
-  const firstDuration = opts.duration ?? props.duration ?? 0
-  if (!fitOnce(firstDuration)) {
-    // Unreserved VueFlow fitView ignores the toolbar reserve and would slide discs under it.
-    // Only use it as a last resort in the web app, never in the embedded viewer.
-    if (!props.reserveZoomPad && !stale()) {
-      void flow.fitView({ duration: 0, padding: props.padding ?? 0.2, maxZoom: 1.15 })
+    const anchor = anchorBefore
+    if (anchor && props.keepView?.token === anchor.token && anchor.token !== keptToken) {
+      await frame(); await frame()
+      if (stale()) return
+      keptToken = anchor.token
+      anchorBefore = null
+      const now = markScreenPoint(anchor.id)
+      if (now) {
+        const vp = flow.viewport.value
+        await flow.setViewport({ zoom: vp.zoom, x: vp.x + anchor.point.x - now.x, y: vp.y + anchor.point.y - now.y }, { duration: 0 })
+        const el = flow.vueFlowRef.value
+        if (el) applyMarkScaleNow(el, vp.zoom)
+        settledSignature = props.signature
+        await frame(); await frame()
+        if (stale()) return
+        declutter()
+        return
+      }
     }
-  }
-  if (firstDuration > 0) await new Promise((done) => window.setTimeout(done, firstDuration))
-  await frame(); await frame()
-  if (stale()) return
-  fitOnce()
-  await frame(); await frame()
-  if (stale()) return
-  fitOnce()
-  await frame(); await frame()
-  if (stale()) return
-  declutter()
-  // Second pass: fit the ring bounds plus only the labels that stay visible, then re-place labels.
-  await frame()
-  if (stale()) return
-  fitOnce()
-  await frame(); await frame()
-  if (stale()) return
-  declutter()
-  // From a far zoom-out (zoom pad − pressed several times) the labels start hidden, and each pass
-  // re-measures with more of them back, so a few passes may not settle: Fit then landed ~7% closer
-  // than a Fit from a fitted view. Keep fitting until the zoom stops moving (ext-g2 item 6).
-  for (let extra = 0; extra < 4; extra += 1) {
-    const before = flow.viewport.value.zoom
+    const firstDuration = opts.duration ?? props.duration ?? 0
+    if (!fitOnce(firstDuration)) {
+      // Unreserved VueFlow fitView ignores the toolbar reserve and would slide discs under it.
+      // Only use it as a last resort in the web app, never in the embedded viewer.
+      if (!props.reserveZoomPad && !stale()) {
+        void flow.fitView({ duration: 0, padding: props.padding ?? 0.2, maxZoom: 1.15 })
+      }
+    }
+    if (firstDuration > 0) await new Promise((done) => window.setTimeout(done, firstDuration))
+    await frame(); await frame()
+    if (stale()) return
+    fitOnce()
+    await frame(); await frame()
+    if (stale()) return
+    fitOnce()
+    await frame(); await frame()
+    if (stale()) return
+    declutter()
+    // Second pass: fit the ring bounds plus only the labels that stay visible, then re-place labels.
     await frame()
     if (stale()) return
     fitOnce()
     await frame(); await frame()
     if (stale()) return
     declutter()
-    if (Math.abs(flow.viewport.value.zoom - before) <= before * 0.005) break
-  }
-  lastFit = { ...flow.viewport.value }
-  const canvas = flow.vueFlowRef.value
-  rememberFitSize(canvas)
-  attachCanvasObserver()
-  // The pane changed while this fit was running: go again with the real size.
-  if (canvas && canvas.clientWidth > 0 && (Math.abs(canvas.clientWidth - startSize.width) >= 2 || Math.abs(canvas.clientHeight - startSize.height) >= 2)) {
-    queueFit()
+    // From a far zoom-out (zoom pad − pressed several times) the labels start hidden, and each pass
+    // re-measures with more of them back, so a few passes may not settle: Fit then landed ~7% closer
+    // than a Fit from a fitted view. Keep fitting until the zoom stops moving (ext-g2 item 6).
+    for (let extra = 0; extra < 4; extra += 1) {
+      const before = flow.viewport.value.zoom
+      await frame()
+      if (stale()) return
+      fitOnce()
+      await frame(); await frame()
+      if (stale()) return
+      declutter()
+      if (Math.abs(flow.viewport.value.zoom - before) <= before * 0.005) break
+    }
+    lastFit = { ...flow.viewport.value }
+    const canvas = flow.vueFlowRef.value
+    rememberFitSize(canvas)
+    attachCanvasObserver()
+    // The pane changed while this fit was running: go again with the real size.
+    if (canvas && canvas.clientWidth > 0 && (Math.abs(canvas.clientWidth - startSize.width) >= 2 || Math.abs(canvas.clientHeight - startSize.height) >= 2)) {
+      queueFit()
+    }
+  } finally {
+    isFitting = false
   }
 }
 
@@ -1113,13 +1365,14 @@ watch(
   (zoom) => {
     const el = flow.vueFlowRef.value
     if (!el || !(zoom > 0)) return
-    // Phone raises the mark-scale cap so labels stay ≈11px / discs ≥20px; desktop unchanged (a3695cd).
-    const phone = isPhoneCanvas(el.clientWidth)
-    const { mark, disc } = markScaleForZoom(zoom, phone, props.reserveZoomPad ? EMBEDDED_MAX_MARK_SCALE : undefined)
-    el.style.setProperty('--graph-mark-scale', mark.toFixed(3))
-    el.style.setProperty('--graph-disc-scale', disc.toFixed(3))
-    if (discScaleRef) discScaleRef.value = Number(disc.toFixed(3))
-    scheduleDeclutter()
+    // Initial mount & programmatic fit apply mark/disc scale immediately for crisp first paint.
+    // Interactive wheel/pinch/button zoom stays purely GPU-composited and settles once zoom pauses.
+    if (!scaleInitialized || isFitting) {
+      applyMarkScaleNow(el, zoom)
+      if (!isFitting) scheduleDeclutter()
+      return
+    }
+    scheduleZoomSettle()
   },
   { immediate: true }
 )
@@ -1160,7 +1413,7 @@ onBeforeUnmount(() => {
   fonts?.removeEventListener?.('loadingdone', onFontsDone)
   canvasObserver?.disconnect()
   canvasObserver = null
-  window.clearTimeout(declutterTimer)
+  cancelPendingSettle()
 })
 defineExpose({ fit, getViewport })
 </script>
