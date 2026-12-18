@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Scan } from '../../api/scans'
 import { createGitScan, createUploadScan } from '../../api/scans'
@@ -13,6 +13,7 @@ import { useToast } from '../../composables/useToast'
 import { formatByteSize } from '../../viewer/text'
 import { isScanInFlight } from '../../services/scan-step-display'
 import ErrorState from '../ui/ErrorState.vue'
+import NoticeDialog from '../ui/NoticeDialog.vue'
 import ScanStepper from '../ui/ScanStepper.vue'
 import OpenFolderSource from './open/OpenFolderSource.vue'
 import OpenZipSource from './open/OpenZipSource.vue'
@@ -122,7 +123,23 @@ async function onZipFile(file: File) {
   await runAfterCreate(async () => createUploadScan(props.workspaceId, file, file.name))
 }
 
-async function onFolderFiles(files: FileList) {
+const EMPTY_FOLDER_ERROR = 'No files were included.'
+
+/** Maps the English empty-folder error from folder-zip to the page language. */
+function folderErrorText(message: string): string {
+  return message.startsWith(EMPTY_FOLDER_ERROR) ? messages.value.folderNothingToScan : message
+}
+
+const problemOpen = ref(false)
+const problemText = ref('')
+
+watch(error, (message) => {
+  if (!message) return
+  problemText.value = folderErrorText(message)
+  problemOpen.value = true
+})
+
+async function onFolderFiles(files: File[]) {
   let archive: File | undefined
   await runWithPrepare(
     async () => {
@@ -154,7 +171,8 @@ async function pickDirectoryHandle() {
     )
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'AbortError') return
-    error.value = cause instanceof Error ? cause.message : messages.value.scanFailed
+    const message = cause instanceof Error ? cause.message : messages.value.scanFailed
+    error.value = folderErrorText(message)
   }
 }
 
@@ -268,6 +286,14 @@ function onRetry() {
         @retry="onRetry"
       />
     </div>
+
+    <NoticeDialog
+      :open="problemOpen"
+      :title="messages.scanProblemTitle"
+      :body="problemText"
+      :close-label="messages.scanProblemClose"
+      @close="problemOpen = false"
+    />
 
     <ErrorState
       v-if="error && !showStepper"

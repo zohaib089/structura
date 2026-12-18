@@ -50,24 +50,31 @@ describe('Save to workspace on the browser scan result bar', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('offers the action to a signed-in user without loading workspaces until they ask', () => {
+  it('offers the manual action to a signed-in user when the automatic save cannot find a workspace', async () => {
     signIn()
+    vi.mocked(fetch).mockResolvedValueOnce(json(500, { success: false }))
     const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
     expect(wrapper.get('[data-testid="save-open"]').text()).toBe(en.localScanSave)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('posts the graph bytes to the chosen workspace and links to its scans', async () => {
     signIn()
+    // Automatic save fails first, so the manual Save to workspace action stays available.
     vi.mocked(fetch)
+      .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+      .mockResolvedValueOnce(json(500, { success: false }))
       .mockResolvedValueOnce(json(200, { success: true, workspaces }))
       .mockResolvedValueOnce(json(201, { success: true, scan: { id: 'scan-9', source: 'browser' } }))
     const wrapper = mountSave()
+    await flushPromises()
     await openAndPick(wrapper, 'ws-2')
-    expect(fetch).toHaveBeenNthCalledWith(1, '/api/workspaces', expect.objectContaining({ method: 'GET' }))
+    expect(fetch).toHaveBeenNthCalledWith(3, '/api/workspaces', expect.objectContaining({ method: 'GET' }))
     await wrapper.get('[data-testid="save-form"]').trigger('submit')
     await flushPromises()
-    const [url, init] = vi.mocked(fetch).mock.calls[1] as [string, RequestInit]
+    const [url, init] = vi.mocked(fetch).mock.calls[3] as [string, RequestInit]
     expect(url).toBe('/api/workspaces/ws-2/scans/browser')
     expect(init.method).toBe('POST')
     expect(init.body).toBe(bytes)
@@ -79,12 +86,13 @@ describe('Save to workspace on the browser scan result bar', () => {
 
   it('explains when the user has no workspace', async () => {
     signIn()
-    vi.mocked(fetch).mockResolvedValueOnce(json(200, { success: true, workspaces: [] }))
+    vi.mocked(fetch).mockImplementation(async () => json(200, { success: true, workspaces: [] }))
     const wrapper = mountSave()
+    await flushPromises()
     await wrapper.get('[data-testid="save-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="save-empty"]').text()).toContain(en.localScanSaveNoWorkspaces)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   const cases: Array<[number, string]> = [
@@ -98,8 +106,11 @@ describe('Save to workspace on the browser scan result bar', () => {
       signIn()
       vi.mocked(fetch)
         .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+        .mockResolvedValueOnce(json(500, { success: false }))
+        .mockResolvedValueOnce(json(200, { success: true, workspaces }))
         .mockResolvedValueOnce(json(status, { success: false, message: 'server text' }, status === 429 ? { 'retry-after': '120' } : {}))
       const wrapper = mountSave()
+      await flushPromises()
       await openAndPick(wrapper)
       await wrapper.get('[data-testid="save-form"]').trigger('submit')
       await flushPromises()
@@ -107,6 +118,76 @@ describe('Save to workspace on the browser scan result bar', () => {
       expect(wrapper.find('[data-testid="save-success"]').exists()).toBe(false)
     })
   }
+
+  it('automatically saves a finished scan for a signed-in user with a workspace', async () => {
+    signIn()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+      .mockResolvedValueOnce(json(201, { success: true, scan: { id: 'scan-1', source: 'browser' } }))
+    const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
+    const [url, init] = vi.mocked(fetch).mock.calls[1] as [string, RequestInit]
+    expect(url).toBe('/api/workspaces/ws-1/scans/browser')
+    expect(init.body).toBe(bytes)
+    expect(wrapper.get('[data-testid="auto-save-success"]').text()).toContain('Saved to your workspace')
+    expect(wrapper.get('[data-testid="auto-save-open-link"]').attributes('href')).toBe('/en/w/ws-1/scans')
+    // Another workspace exists, so saving a copy elsewhere stays possible.
+    expect(wrapper.get('[data-testid="save-open"]').text()).toBe(en.localScanSaveAnother)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('saves automatically to the last workspace opened in the dashboard', async () => {
+    signIn()
+    localStorage.setItem('atlasmith-last-workspace-id', 'ws-2')
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+      .mockResolvedValueOnce(json(201, { success: true, scan: { id: 'scan-2' } }))
+      .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+    const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
+    expect((vi.mocked(fetch).mock.calls[1] as [string])[0]).toBe('/api/workspaces/ws-2/scans/browser')
+    // Another workspace exists, so the user can still save a copy elsewhere, but not to the same one again.
+    await wrapper.get('[data-testid="save-open"]').trigger('click')
+    await flushPromises()
+    const options = wrapper.findAll('[data-testid="save-workspace"] option').map((option) => option.attributes('value'))
+    expect(options).toEqual(['ws-1'])
+  })
+
+  it('hides the manual save after an automatic save when there is only one workspace', async () => {
+    signIn()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(json(200, { success: true, workspaces: [workspaces[0]] }))
+      .mockResolvedValueOnce(json(201, { success: true, scan: { id: 'scan-3' } }))
+    const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auto-save-success"]').text()).toContain('Core team')
+    expect(wrapper.find('[data-testid="save-open"]').exists()).toBe(false)
+  })
+
+  it('does not upload automatically when the signed-in user has no workspace', async () => {
+    signIn()
+    vi.mocked(fetch).mockImplementation(async () => json(200, { success: true, workspaces: [] }))
+    const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="auto-save-success"]').exists()).toBe(false)
+  })
+
+  it('shows the automatic save failure and keeps the manual action', async () => {
+    signIn()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(json(200, { success: true, workspaces }))
+      .mockResolvedValueOnce(json(413, { success: false }))
+    const wrapper = mountSave()
+    await flushPromises()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="auto-save-failed"]').text()).toContain(en.localScanSaveErrTooLarge)
+    expect(wrapper.get('[data-testid="save-open"]').text()).toBe(en.localScanSave)
+  })
 
   it('uses the Urdu text for Urdu', () => {
     signIn()

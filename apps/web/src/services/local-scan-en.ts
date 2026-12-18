@@ -46,4 +46,9 @@ export const localScanEn = {
   localScanSaveErrTooMany: 'You have saved too many scans in the last hour. Try again later.',
   localScanSaveErrGone: 'This workspace is not available to you anymore.',
   localScanSaveErrFailed: 'We could not save this scan. Try again.',
+  localScanErrorClose: 'Close',
+  localScanAutoSaving: 'Saving to {workspace}…',
+  localScanAutoSaved: 'Saved to your workspace {workspace}.',
+  localScanAutoSaveFailed: 'Not saved to your workspace automatically.',
+  localScanSaveAnother: 'Save to another workspace',
 }

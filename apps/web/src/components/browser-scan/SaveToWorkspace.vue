@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { BRAND } from '../../../../../packages/brand/src/brand'
 import { isolate } from '../../browser-scan/format'
 import { isSignedIn, loadSaveWorkspaces, saveBrowserScan, type SaveScanResult } from '../../services/browser-scan-save'
-import { workspaceScansPath } from '../../services/dashboard-routes'
+import { readLastWorkspaceId, workspaceScansPath } from '../../services/dashboard-routes'
 import { fillLocalScanText, localScanMessages } from '../../services/local-scan-messages'
 import { localizedPath, type WebLocale } from '../../services/locale'
 import type { Workspace } from '../../services/workspaces'
@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 
 type State = 'closed' | 'loading' | 'choose' | 'empty' | 'saving' | 'saved' | 'error'
+type AutoState = 'none' | 'saving' | 'saved' | 'failed'
 
 const messages = computed(() => localScanMessages(props.locale))
 // Read once per mount: the result bar only exists after a scan, and anonymous visitors never load workspaces.
@@ -23,6 +24,55 @@ const workspaces = ref<Workspace[]>([])
 const selected = ref('')
 const errorText = ref('')
 const savedWorkspace = ref<Workspace | null>(null)
+/** After an automatic save, the manual picker only offers the other workspaces, so the same scan is not saved twice. */
+const choosableWorkspaces = computed(() =>
+  auto.value === 'saved' && autoWorkspace.value
+    ? workspaces.value.filter((workspace) => workspace.id !== autoWorkspace.value!.id)
+    : workspaces.value
+)
+const auto = ref<AutoState>('none')
+const autoWorkspace = ref<Workspace | null>(null)
+const autoFailure = ref('')
+
+const autoText = computed(() => {
+  const workspace = isolate(autoWorkspace.value?.name ?? '')
+  if (auto.value === 'saving') return fillLocalScanText(messages.value.localScanAutoSaving, { workspace })
+  if (auto.value === 'saved') return fillLocalScanText(messages.value.localScanAutoSaved, { workspace })
+  return ''
+})
+const autoLink = computed(() => (autoWorkspace.value ? workspaceScansPath(props.locale, autoWorkspace.value.id) : ''))
+
+/**
+ * Signed-in visitors with a workspace get the finished scan stored on the backend automatically.
+ * Uses the last workspace opened in the dashboard when the user still belongs to it, otherwise the first one.
+ * Signed-out visitors never load workspaces and nothing is uploaded.
+ */
+async function autoSave() {
+  if (!signedIn.value || !props.graphBytes) return
+  const result = await loadSaveWorkspaces()
+  if (!result.ok || result.workspaces.length === 0) return
+  workspaces.value = result.workspaces
+  const remembered = readLastWorkspaceId()
+  const target = result.workspaces.find((workspace) => workspace.id === remembered) ?? result.workspaces[0]!
+  autoWorkspace.value = target
+  auto.value = 'saving'
+  let saved: SaveScanResult
+  try {
+    saved = await saveBrowserScan(target.id, props.graphBytes)
+  } catch {
+    saved = { ok: false, reason: 'failed' }
+  }
+  if (saved.ok) {
+    auto.value = 'saved'
+    return
+  }
+  autoFailure.value = failureText(saved)
+  auto.value = 'failed'
+}
+
+onMounted(() => {
+  void autoSave()
+})
 
 const savedText = computed(() =>
   fillLocalScanText(messages.value.localScanSaved, { workspace: isolate(savedWorkspace.value?.name ?? '') })
@@ -53,7 +103,9 @@ async function open() {
     state.value = 'empty'
     return
   }
-  if (!result.workspaces.some((workspace) => workspace.id === selected.value)) selected.value = result.workspaces[0]!.id
+  if (!choosableWorkspaces.value.some((workspace) => workspace.id === selected.value)) {
+    selected.value = choosableWorkspaces.value[0]?.id ?? ''
+  }
   state.value = 'choose'
 }
 
@@ -78,24 +130,32 @@ function close() {
 
 <template>
   <div v-if="signedIn" class="save" data-testid="save-to-workspace">
+    <p v-if="auto === 'saving'" class="save-status" role="status" data-testid="auto-save-saving">{{ autoText }}</p>
+    <p v-else-if="auto === 'saved' && state !== 'saved'" class="save-status" role="status" data-testid="auto-save-success">
+      {{ autoText }}
+      <a v-if="autoLink" :href="autoLink" data-testid="auto-save-open-link">{{ messages.localScanSavedLink }}</a>
+    </p>
+    <p v-else-if="auto === 'failed'" class="save-status save-error" role="status" data-testid="auto-save-failed">
+      {{ messages.localScanAutoSaveFailed }} {{ autoFailure }}
+    </p>
     <p v-if="state === 'saved'" class="save-status" role="status" data-testid="save-success">
       {{ savedText }}
       <a v-if="savedLink" :href="savedLink" data-testid="save-open-link">{{ messages.localScanSavedLink }}</a>
     </p>
     <template v-else>
       <button
-        v-if="state === 'closed' || state === 'loading'"
+        v-if="(state === 'closed' || state === 'loading') && auto !== 'saving' && !(auto === 'saved' && workspaces.length < 2)"
         type="button"
         class="secondary-button"
         data-testid="save-open"
         :disabled="state === 'loading' || !graphBytes"
         @click="open"
-      >{{ messages.localScanSave }}</button>
+      >{{ auto === 'saved' ? messages.localScanSaveAnother : messages.localScanSave }}</button>
 
       <form v-if="state === 'choose' || state === 'saving'" class="save-form" data-testid="save-form" @submit.prevent="save">
         <label class="save-label" for="save-workspace-select">{{ messages.localScanSaveWorkspaceLabel }}</label>
         <select id="save-workspace-select" v-model="selected" class="save-select" data-testid="save-workspace" :disabled="state === 'saving'">
-          <option v-for="workspace in workspaces" :key="workspace.id" :value="workspace.id">{{ workspace.name }}</option>
+          <option v-for="workspace in choosableWorkspaces" :key="workspace.id" :value="workspace.id">{{ workspace.name }}</option>
         </select>
         <button type="submit" class="secondary-button" data-testid="save-confirm" :disabled="state === 'saving'">
           {{ state === 'saving' ? messages.localScanSaving : messages.localScanSaveConfirm }}

@@ -68,6 +68,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'Envio de pasta', 'Git remoto')
     },
     scanFailed: 'A análise falhou',
+    scanProblemTitle: 'Não foi possível analisar este projeto',
+    scanProblemClose: 'Fechar',
+    folderNothingToScan: 'Não há ficheiros para analisar nesta pasta. Pastas como node_modules e .git são ignoradas.',
     scanStepPrepare: 'Preparar',
     scanStepUpload: 'Enviar',
     scanStepQueued: 'A sua análise está na fila — normalmente menos de um minuto.',
@@ -147,6 +150,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'Caricamento cartella', 'Git remoto')
     },
     scanFailed: 'Scansione non riuscita',
+    scanProblemTitle: 'Non è stato possibile analizzare questo progetto',
+    scanProblemClose: 'Chiudi',
+    folderNothingToScan: 'In questa cartella non ci sono file da analizzare. Le cartelle come node_modules e .git vengono ignorate.',
     scanStepPrepare: 'Preparazione',
     scanStepUpload: 'Caricamento',
     scanStepQueued: 'La scansione è in coda — di solito meno di un minuto.',
@@ -226,6 +232,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'Dossier envoyé', 'Dépôt Git')
     },
     scanFailed: 'L’analyse a échoué',
+    scanProblemTitle: 'Nous n’avons pas pu analyser ce projet',
+    scanProblemClose: 'Fermer',
+    folderNothingToScan: 'Ce dossier ne contient aucun fichier à analyser. Les dossiers comme node_modules et .git sont ignorés.',
     scanStepPrepare: 'Préparation',
     scanStepUpload: 'Envoi',
     scanStepQueued: 'Votre analyse est en file d’attente — en général moins d’une minute.',
@@ -305,6 +314,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'Map-upload', 'Git-remote')
     },
     scanFailed: 'Analyse mislukt',
+    scanProblemTitle: 'We konden dit project niet scannen',
+    scanProblemClose: 'Sluiten',
+    folderNothingToScan: 'Deze map bevat geen bestanden om te scannen. Mappen zoals node_modules en .git worden overgeslagen.',
     scanStepPrepare: 'Voorbereiden',
     scanStepUpload: 'Uploaden',
     scanStepQueued: 'Je analyse staat in de wachtrij — meestal binnen een minuut.',
@@ -384,6 +396,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'Carpeta subida', 'Git remoto')
     },
     scanFailed: 'El análisis ha fallado',
+    scanProblemTitle: 'No pudimos analizar este proyecto',
+    scanProblemClose: 'Cerrar',
+    folderNothingToScan: 'Esta carpeta no tiene archivos para analizar. Se omiten carpetas como node_modules y .git.',
     scanStepPrepare: 'Preparar',
     scanStepUpload: 'Enviar',
     scanStepQueued: 'Tu análisis está en cola; suele tardar menos de un minuto.',
@@ -463,6 +478,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'フォルダーのアップロード', 'Git リモート')
     },
     scanFailed: 'スキャンに失敗しました',
+    scanProblemTitle: 'このプロジェクトをスキャンできませんでした',
+    scanProblemClose: '閉じる',
+    folderNothingToScan: 'このフォルダーにはスキャンできるファイルがありません。node_modules や .git などのフォルダーはスキップされます。',
     scanStepPrepare: '準備',
     scanStepUpload: 'アップロード',
     scanStepQueued: 'スキャンは待機中です。通常は 1 分以内です。',
@@ -541,6 +559,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, '文件夹上传', 'Git 远程仓库')
     },
     scanFailed: '扫描失败',
+    scanProblemTitle: '无法扫描此项目',
+    scanProblemClose: '关闭',
+    folderNothingToScan: '此文件夹中没有可扫描的文件。node_modules 和 .git 等文件夹会被跳过。',
     scanStepPrepare: '准备',
     scanStepUpload: '上传',
     scanStepQueued: '你的扫描正在排队，通常不到一分钟。',
@@ -620,6 +641,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'फ़ोल्डर अपलोड', 'Git रिमोट')
     },
     scanFailed: 'स्कैन विफल रहा',
+    scanProblemTitle: 'हम इस प्रोजेक्ट को स्कैन नहीं कर सके',
+    scanProblemClose: 'बंद करें',
+    folderNothingToScan: 'इस फ़ोल्डर में स्कैन करने के लिए कोई फ़ाइल नहीं है। node_modules और .git जैसे फ़ोल्डर छोड़ दिए जाते हैं।',
     scanStepPrepare: 'तैयारी',
     scanStepUpload: 'अपलोड',
     scanStepQueued: 'आपका स्कैन कतार में है — आमतौर पर एक मिनट से कम।',
@@ -699,6 +723,9 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
       return sourceLabel(scan, 'فولڈر اپ لوڈ', 'Git ریموٹ')
     },
     scanFailed: 'اسکین ناکام رہا',
+    scanProblemTitle: 'ہم اس پروجیکٹ کو اسکین نہیں کر سکے',
+    scanProblemClose: 'بند کریں',
+    folderNothingToScan: 'اس فولڈر میں اسکین کرنے کے لیے کوئی فائل نہیں ہے۔ node_modules اور .git جیسے فولڈر چھوڑ دیے جاتے ہیں۔',
     scanStepPrepare: 'تیاری',
     scanStepUpload: 'اپ لوڈ',
     scanStepQueued: 'آپ کا اسکین قطار میں ہے — عام طور پر ایک منٹ سے کم۔',
