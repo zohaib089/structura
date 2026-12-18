@@ -23,6 +23,8 @@ export interface BrowserScanUploadLimits {
   maxEdges: number
   /** Uploads allowed per user per window. */
   maxPerUser: number
+  /** Uploads allowed per workspace per window. */
+  maxPerWorkspace?: number
   windowMs: number
 }
 
@@ -31,6 +33,7 @@ export const DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS: BrowserScanUploadLimits = {
   maxNodes: 250_000,
   maxEdges: 1_000_000,
   maxPerUser: 20,
+  maxPerWorkspace: 60,
   windowMs: 60 * 60 * 1000
 }
 
@@ -45,11 +48,60 @@ export function browserScanUploadLimitsFromEnv(env: NodeJS.ProcessEnv = process.
     maxNodes: positiveInt(env.BROWSER_SCAN_MAX_NODES, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxNodes),
     maxEdges: positiveInt(env.BROWSER_SCAN_MAX_EDGES, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxEdges),
     maxPerUser: positiveInt(env.BROWSER_SCAN_MAX_UPLOADS_PER_HOUR, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxPerUser),
+    maxPerWorkspace: positiveInt(
+      env.BROWSER_SCAN_MAX_WORKSPACE_UPLOADS_PER_HOUR,
+      DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxPerWorkspace ?? 60
+    ),
     windowMs: DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.windowMs
   }
 }
 
-/** Fixed-window counter per user, bounded in size. Per process, like the auth rate limiter. */
+/** Strips arbitrary `extensions` bags from uploaded graphs so unattested uploads cannot store arbitrary JSON. */
+export function omitExtensions(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    for (const item of value) omitExtensions(item)
+    return value
+  }
+  if (value !== null && typeof value === 'object') {
+    delete (value as Record<string, unknown>).extensions
+    for (const child of Object.values(value as Record<string, unknown>)) omitExtensions(child)
+  }
+  return value
+}
+
+const IDEMPOTENCY_KEY_RE = /^[!-~]{1,128}$/
+
+/** Bounded in-process cache for optional `Idempotency-Key` replays on browser scan uploads. */
+export class BrowserScanIdempotencyCache {
+  private readonly entries = new Map<string, { scan: ReturnType<typeof serializeScan>; expiresAt: number }>()
+
+  constructor(
+    private readonly ttlMs = 15 * 60 * 1000,
+    private readonly now: () => number = Date.now,
+    private readonly maxEntries = 10_000
+  ) {}
+
+  get(key: string): ReturnType<typeof serializeScan> | null {
+    const entry = this.entries.get(key)
+    if (!entry) return null
+    if (entry.expiresAt <= this.now()) {
+      this.entries.delete(key)
+      return null
+    }
+    return entry.scan
+  }
+
+  set(key: string, scan: ReturnType<typeof serializeScan>): void {
+    const now = this.now()
+    if (this.entries.size >= this.maxEntries) {
+      for (const [k, v] of this.entries) if (v.expiresAt <= now) this.entries.delete(k)
+      if (this.entries.size >= this.maxEntries) this.entries.delete(this.entries.keys().next().value as string)
+    }
+    this.entries.set(key, { scan, expiresAt: now + this.ttlMs })
+  }
+}
+
+/** Fixed-window counter per key, bounded in size. Per process, like the auth rate limiter. */
 export class UserRateLimiter {
   private readonly buckets = new Map<string, { count: number; resetAt: number }>()
 
@@ -121,7 +173,9 @@ export function registerBrowserScanRoutes(
   app: FastifyInstance,
   database: WorkspaceDatabase,
   limits: BrowserScanUploadLimits = browserScanUploadLimitsFromEnv(),
-  limiter: UserRateLimiter = new UserRateLimiter(limits.maxPerUser, limits.windowMs)
+  limiter: UserRateLimiter = new UserRateLimiter(limits.maxPerUser, limits.windowMs),
+  workspaceLimiter: UserRateLimiter = new UserRateLimiter(limits.maxPerWorkspace ?? 60, limits.windowMs),
+  idempotencyCache: BrowserScanIdempotencyCache = new BrowserScanIdempotencyCache()
 ): void {
   // Keep the body as text inside this plugin only, so the engine reader parses it itself (depth limit,
   // forbidden keys such as __proto__) instead of Fastify's JSON parser.
@@ -140,16 +194,37 @@ export function registerBrowserScanRoutes(
         if (!userId) return fail(reply, 401, 'Authentication required.')
         const role = await membershipRole(database, request.params.workspaceId, userId)
         if (!role) return fail(reply, 404, 'Workspace not found.')
+        const rawIdempotencyKey = request.headers['idempotency-key']
+        let idempotencyKey: string | undefined
+        if (rawIdempotencyKey !== undefined) {
+          if (typeof rawIdempotencyKey !== 'string' || !IDEMPOTENCY_KEY_RE.test(rawIdempotencyKey)) {
+            return fail(reply, 400, 'Idempotency-Key must be 1 to 128 printable ASCII characters.')
+          }
+          idempotencyKey = `${request.params.workspaceId}:${userId}:${rawIdempotencyKey}`
+          const cached = idempotencyCache.get(idempotencyKey)
+          if (cached) return reply.code(201).send({ success: true, scan: cached })
+        }
         const decision = limiter.consume(userId)
         if (!decision.allowed) {
           void reply.header('retry-after', String(decision.retryAfterSeconds))
           return fail(reply, 429, 'Too many browser scan uploads. Try again later.')
         }
-        ;(request as FastifyRequest & { browserScanUser?: { userId: string; role: string } }).browserScanUser = { userId, role }
+        const workspaceDecision = workspaceLimiter.consume(request.params.workspaceId)
+        if (!workspaceDecision.allowed) {
+          void reply.header('retry-after', String(workspaceDecision.retryAfterSeconds))
+          return fail(reply, 429, 'Too many browser scan uploads for this workspace. Try again later.')
+        }
+        ;(request as FastifyRequest & { browserScanUser?: { userId: string; role: string; idempotencyKey?: string } }).browserScanUser = {
+          userId,
+          role,
+          idempotencyKey
+        }
       }
     },
     async (request, reply) => {
-      const { userId, role } = (request as FastifyRequest & { browserScanUser: { userId: string; role: string } }).browserScanUser
+      const { userId, role, idempotencyKey } = (
+        request as FastifyRequest & { browserScanUser: { userId: string; role: string; idempotencyKey?: string } }
+      ).browserScanUser
       const workspaceId = request.params.workspaceId
       const text = request.body
       if (typeof text !== 'string') return fail(reply, 415, 'Send the graph.json document as application/json.')
@@ -177,8 +252,8 @@ export function registerBrowserScanRoutes(
       const id = randomUUID()
       const finishedAt = new Date()
       // Store the canonical serialization, so the stored graph is exactly what the engine would write.
-      // Same privacy rule as hosted scans: docSummary (source-comment text) is never stored.
-      const stored = omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown)
+      // Same privacy rule as hosted scans: docSummary (source-comment text) and arbitrary extensions are never stored.
+      const stored = omitExtensions(omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown))
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
         const cap = await checkSavedBrowserScanCap(query, workspaceId)
@@ -193,7 +268,9 @@ export function registerBrowserScanRoutes(
       })
       if (!inserted) return fail(reply, 404, 'Project not found.')
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
-      return reply.code(201).send({ success: true, scan: serializeScan(inserted.rows[0] as never) })
+      const scan = serializeScan(inserted.rows[0] as never)
+      if (idempotencyKey) idempotencyCache.set(idempotencyKey, scan)
+      return reply.code(201).send({ success: true, scan })
     }
   )
   })

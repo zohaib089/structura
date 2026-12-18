@@ -180,3 +180,88 @@ test('browser uploads never store docSummary, like hosted scans', async () => {
     await api.app.close()
   }
 })
+
+test('browser uploads strip arbitrary extensions from graph, nodes, and edges', async () => {
+  const api = createApi()
+  try {
+    const graph = JSON.parse(GRAPH) as {
+      extensions?: Record<string, unknown>
+      nodes: Array<Record<string, unknown>>
+      edges: Array<Record<string, unknown>>
+    }
+    graph.extensions = { 'custom:untrusted': { nested: [1, 2, 3] } }
+    graph.nodes[0]!.extensions = { 'custom:node': 'blob' }
+    if (graph.edges[0]) graph.edges[0].extensions = { 'custom:edge': true }
+    const response = await api.app.inject({ method: 'POST', url: URL_, headers: auth(), payload: JSON.stringify(graph) })
+    assert.equal(response.statusCode, 201, response.body)
+    const stored = [...api.scans.values()][0]!.graph_json as {
+      extensions?: unknown
+      nodes: Array<Record<string, unknown>>
+      edges: Array<Record<string, unknown>>
+    }
+    assert.equal('extensions' in stored, false)
+    assert.equal(stored.nodes.some(node => 'extensions' in node), false)
+    assert.equal(stored.edges.some(edge => 'extensions' in edge), false)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('uploads are rate limited per workspace across users', async () => {
+  const api = createApi({ maxPerUser: 10, maxPerWorkspace: 2 })
+  try {
+    assert.equal((await api.app.inject({ method: 'POST', url: URL_, headers: auth('valid-session'), payload: GRAPH })).statusCode, 201)
+    assert.equal((await api.app.inject({ method: 'POST', url: URL_, headers: auth('second-session'), payload: GRAPH })).statusCode, 201)
+    const limited = await api.app.inject({ method: 'POST', url: URL_, headers: auth('second-session'), payload: GRAPH })
+    assert.equal(limited.statusCode, 429)
+    assert.ok(Number(limited.headers['retry-after']) > 0)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('optional Idempotency-Key deduplicates retries and rejects invalid keys', async () => {
+  const api = createApi()
+  try {
+    const first = await api.app.inject({
+      method: 'POST',
+      url: URL_,
+      headers: { ...auth('valid-session'), 'idempotency-key': 'upload-key-1' },
+      payload: GRAPH
+    })
+    assert.equal(first.statusCode, 201, first.body)
+    const replay = await api.app.inject({
+      method: 'POST',
+      url: URL_,
+      headers: { ...auth('valid-session'), 'idempotency-key': 'upload-key-1' },
+      payload: GRAPH
+    })
+    assert.equal(replay.statusCode, 201, replay.body)
+    assert.equal(replay.json().scan.id, first.json().scan.id)
+    assert.equal(api.scans.size, 1)
+
+    // Different user with the same key creates their own scan.
+    const otherUser = await api.app.inject({
+      method: 'POST',
+      url: URL_,
+      headers: { ...auth('second-session'), 'idempotency-key': 'upload-key-1' },
+      payload: GRAPH
+    })
+    assert.equal(otherUser.statusCode, 201, otherUser.body)
+    assert.notEqual(otherUser.json().scan.id, first.json().scan.id)
+    assert.equal(api.scans.size, 2)
+
+    // Invalid keys (empty, spaces, >128 chars) are rejected.
+    for (const bad of ['', 'bad key with spaces', 'a'.repeat(129)]) {
+      const rejected = await api.app.inject({
+        method: 'POST',
+        url: URL_,
+        headers: { ...auth('valid-session'), 'idempotency-key': bad },
+        payload: GRAPH
+      })
+      assert.equal(rejected.statusCode, 400, `expected 400 for key ${JSON.stringify(bad)}`)
+    }
+  } finally {
+    await api.app.close()
+  }
+})
