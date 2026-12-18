@@ -37,6 +37,10 @@ export interface ScanMessages {
   scanStatus: (status: ScanStatus) => string
   scanSourceLabel: (scan: Scan) => string
   scanFailed: string
+  /** Title of the popup that shows a scan failure, an empty folder, or a limit error. */
+  scanProblemTitle: string
+  scanProblemClose: string
+  folderNothingToScan: string
   scanStepPrepare: string
   scanStepUpload: string
   scanStepQueued: string
@@ -114,6 +118,9 @@ const en: ScanMessages = {
     return `${scan.url ?? 'Git remote'}${branch}`
   },
   scanFailed: 'Scan failed',
+  scanProblemTitle: 'We could not scan this project',
+  scanProblemClose: 'Close',
+  folderNothingToScan: 'There are no files to scan in this folder. Folders like node_modules and .git are skipped.',
   scanStepPrepare: 'Prepare',
   scanStepUpload: 'Upload',
   scanStepQueued: 'Your scan is in line — usually under a minute.',

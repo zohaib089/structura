@@ -12,21 +12,39 @@ defineProps<{
 
 const emit = defineEmits<{
   pickDirectory: []
-  folderFiles: [files: FileList]
+  folderFiles: [files: File[]]
 }>()
 
 const folderInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
 
+function hasDirectoryPicker() {
+  return typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function'
+}
+
+/** Opens the hidden folder input. Used only where the File System Access picker is missing. */
 function openBrowse() {
   folderInput.value?.click()
 }
 
+/**
+ * Browse prefers the File System Access picker (no browser "Upload N files to this site?" prompt)
+ * and falls back to the folder input elsewhere.
+ */
+function onBrowse() {
+  if (hasDirectoryPicker()) {
+    emit('pickDirectory')
+    return
+  }
+  openBrowse()
+}
+
 function onFolderInput(event: Event) {
   const input = event.target as HTMLInputElement
-  const files = input.files
+  // Copy first: clearing input.value empties the live FileList, which made the pick do nothing.
+  const files = [...(input.files ?? [])]
   input.value = ''
-  if (!files?.length) return
+  if (files.length === 0) return
   emit('folderFiles', files)
 }
 
@@ -86,7 +104,8 @@ defineExpose({ openBrowse })
           size="sm"
           type="button"
           :disabled="disabled"
-          @click.stop="openBrowse"
+          data-testid="open-folder-browse"
+          @click.stop="onBrowse"
         >
           {{ browseLabel }}
         </Button>

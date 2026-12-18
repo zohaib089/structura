@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { BRAND } from '../../../../packages/brand/src/brand'
 import { inputErrorText } from '../browser-scan/error-text'
@@ -9,6 +9,7 @@ import { browserScanLimits } from '../browser-scan/limits'
 import type { ScanPhase, ScanStats } from '../browser-scan/protocol'
 import { startScan } from '../browser-scan/scan-client'
 import SaveToWorkspace from '../components/browser-scan/SaveToWorkspace.vue'
+import NoticeDialog from '../components/ui/NoticeDialog.vue'
 import BrandMark from '../components/brand/BrandMark.vue'
 import LocaleSwitcher from '../components/layout/LocaleSwitcher.vue'
 import ThemeToggle from '../components/layout/ThemeToggle.vue'
@@ -80,6 +81,11 @@ const viewerLabel = computed(() => fillLocalScanText(messages.value.localScanVie
 const homeLabel = computed(() => fillLocalScanText(messages.value.localScanHome, { name: BRAND.name }))
 const introText = computed(() => fillLocalScanText(messages.value.localScanIntro, { name: BRAND.name }))
 const busy = computed(() => status.value === 'working')
+const errorDialogOpen = ref(false)
+// Scan failures, empty selections and limit errors open in a styled popup instead of only an inline note.
+watch(status, (next) => {
+  if (next === 'error') errorDialogOpen.value = true
+})
 
 async function run(request: Parameters<typeof startScan>[0]) {
   status.value = 'working'
@@ -221,6 +227,7 @@ onBeforeUnmount(() => cancelScan?.())
         </div>
       </section>
 
+
       <template v-else>
         <div class="result-bar" role="status">
           <div class="result-text">
@@ -236,6 +243,14 @@ onBeforeUnmount(() => cancelScan?.())
           <ViewerApp embedded :panel-prefs="localViewerPanelPrefs" :locale="locale" :shell-theme="theme" :graph-document="graph" />
         </section>
       </template>
+
+      <NoticeDialog
+        :open="errorDialogOpen && status === 'error'"
+        :title="messages.localScanErrorTitle"
+        :body="errorText"
+        :close-label="messages.localScanErrorClose"
+        @close="errorDialogOpen = false"
+      />
     </main>
   </div>
 </template>
