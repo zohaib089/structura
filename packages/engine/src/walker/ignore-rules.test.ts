@@ -45,3 +45,13 @@ test('directory-only patterns do not match files of the same name', () => {
   assert.equal(stack.test('build', true).ignored, true)
   assert.equal(stack.test('build', false).ignored, false)
 })
+
+test('default list ignores macOS __MACOSX directories and AppleDouble ._* files', () => {
+  const stack = IgnoreStack.create()
+  assert.equal(stack.test('__MACOSX', true).ignored, true)
+  assert.equal(stack.test('__MACOSX/frontend/._app.ts', false).ignored, true)
+  assert.equal(stack.test('._index.ts', false).ignored, true)
+  assert.equal(stack.test('src/._App.vue', false).ignored, true)
+  assert.equal(stack.test('.gitignore', false).ignored, false)
+  assert.equal(stack.test('src/app.ts', false).ignored, false)
+})

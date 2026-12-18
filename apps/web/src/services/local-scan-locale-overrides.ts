@@ -56,6 +56,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'Guardado no seu espaço de trabalho {workspace}.',
     localScanAutoSaveFailed: 'Não foi guardado automaticamente no seu espaço de trabalho.',
     localScanSaveAnother: 'Guardar noutro espaço de trabalho',
+    localScanSaveErrPlanLimit: 'Este espaço atingiu o limite do plano Gratuito de {limit} análises guardadas. Atualize o plano para guardar mais.',
+    localScanSaveUpgrade: 'Ver planos',
   },
   it: {
     localScanNavLink: 'Analizza nel browser',
@@ -109,6 +111,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'Salvata nel tuo spazio di lavoro {workspace}.',
     localScanAutoSaveFailed: 'Non è stata salvata automaticamente nel tuo spazio di lavoro.',
     localScanSaveAnother: 'Salva in un altro spazio di lavoro',
+    localScanSaveErrPlanLimit: 'Questo spazio ha raggiunto il limite del piano Gratuito di {limit} analisi salvate. Passa a un piano superiore per salvarne altre.',
+    localScanSaveUpgrade: 'Vedi i piani',
   },
   fr: {
     localScanNavLink: 'Analyser dans le navigateur',
@@ -162,6 +166,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'Enregistrée dans votre espace de travail {workspace}.',
     localScanAutoSaveFailed: 'Elle n’a pas été enregistrée automatiquement dans votre espace de travail.',
     localScanSaveAnother: 'Enregistrer dans un autre espace de travail',
+    localScanSaveErrPlanLimit: 'Cet espace a atteint la limite du forfait Gratuit de {limit} analyses enregistrées. Passez à un forfait supérieur pour en enregistrer davantage.',
+    localScanSaveUpgrade: 'Voir les forfaits',
   },
   nl: {
     localScanNavLink: 'Scannen in de browser',
@@ -215,6 +221,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'Opgeslagen in je werkruimte {workspace}.',
     localScanAutoSaveFailed: 'Niet automatisch opgeslagen in je werkruimte.',
     localScanSaveAnother: 'Opslaan in een andere werkruimte',
+    localScanSaveErrPlanLimit: 'Deze werkruimte heeft de limiet van het Gratis-plan van {limit} opgeslagen scans bereikt. Upgrade om meer scans op te slaan.',
+    localScanSaveUpgrade: 'Bekijk plannen',
   },
   es: {
     localScanNavLink: 'Analizar en el navegador',
@@ -268,6 +276,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'Guardado en tu espacio de trabajo {workspace}.',
     localScanAutoSaveFailed: 'No se guardó automáticamente en tu espacio de trabajo.',
     localScanSaveAnother: 'Guardar en otro espacio de trabajo',
+    localScanSaveErrPlanLimit: 'Este espacio alcanzó el límite del plan Gratuito de {limit} análisis guardados. Mejora tu plan para guardar más.',
+    localScanSaveUpgrade: 'Ver planes',
   },
   ja: {
     localScanNavLink: 'ブラウザーでスキャン',
@@ -321,6 +331,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'ワークスペース {workspace} に保存しました。',
     localScanAutoSaveFailed: 'ワークスペースには自動保存されませんでした。',
     localScanSaveAnother: '別のワークスペースに保存',
+    localScanSaveErrPlanLimit: 'このワークスペースは無料プランの上限（保存スキャン {limit} 件）に達しました。さらに保存するにはアップグレードしてください。',
+    localScanSaveUpgrade: 'プランを見る',
   },
   'zh-Hans': {
     localScanNavLink: '在浏览器中扫描',
@@ -374,6 +386,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: '已保存到你的工作区 {workspace}。',
     localScanAutoSaveFailed: '未能自动保存到你的工作区。',
     localScanSaveAnother: '保存到其他工作区',
+    localScanSaveErrPlanLimit: '此工作区已达到免费版最多保存 {limit} 次扫描的上限。升级方案以保存更多扫描。',
+    localScanSaveUpgrade: '查看方案',
   },
   hi: {
     localScanNavLink: 'ब्राउज़र में स्कैन करें',
@@ -427,6 +441,8 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'आपके वर्कस्पेस {workspace} में सहेजा गया।',
     localScanAutoSaveFailed: 'आपके वर्कस्पेस में अपने आप सहेजा नहीं गया।',
     localScanSaveAnother: 'दूसरे वर्कस्पेस में सहेजें',
+    localScanSaveErrPlanLimit: 'यह कार्यक्षेत्र मुफ़्त योजना की {limit} सहेजे गए स्कैन की सीमा तक पहुँच गया है। अधिक स्कैन सहेजने के लिए अपग्रेड करें।',
+    localScanSaveUpgrade: 'योजनाएँ देखें',
   },
   ur: {
     localScanNavLink: 'براؤزر میں اسکین کریں',
@@ -480,5 +496,7 @@ export const localScanLocaleOverrides: Record<Exclude<WebLocale, 'en'>, Messages
     localScanAutoSaved: 'آپ کے ورک اسپیس {workspace} میں محفوظ ہو گیا۔',
     localScanAutoSaveFailed: 'آپ کے ورک اسپیس میں خودکار طور پر محفوظ نہیں ہوا۔',
     localScanSaveAnother: 'کسی دوسرے ورک اسپیس میں محفوظ کریں',
+    localScanSaveErrPlanLimit: 'یہ ورک اسپیس مفت پلان کی {limit} محفوظ اسکینز کی حد تک پہنچ گئی ہے۔ مزید اسکین محفوظ کرنے کے لیے اپ گریڈ کریں۔',
+    localScanSaveUpgrade: 'پلان دیکھیں',
   }
 }

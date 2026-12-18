@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { BRAND } from '../../../../../packages/brand/src/brand'
 import { isolate } from '../../browser-scan/format'
+import { FREE_LIMITS } from '../../config/pricing'
 import { isSignedIn, loadSaveWorkspaces, saveBrowserScan, type SaveScanResult } from '../../services/browser-scan-save'
 import { readLastWorkspaceId, workspaceScansPath } from '../../services/dashboard-routes'
 import { fillLocalScanText, localScanMessages } from '../../services/local-scan-messages'
@@ -85,6 +86,9 @@ function failureText(result: Extract<SaveScanResult, { ok: false }>): string {
   if (result.reason === 'signed-out') return m.localScanSaveErrSignIn
   if (result.reason === 'too-large') return fillLocalScanText(m.localScanSaveErrTooLarge, { name: BRAND.name })
   if (result.reason === 'too-many') return m.localScanSaveErrTooMany
+  if (result.reason === 'plan-limit') {
+    return fillLocalScanText(m.localScanSaveErrPlanLimit, { limit: new Intl.NumberFormat(props.locale).format(result.limit ?? FREE_LIMITS.savedScans) })
+  }
   if (result.reason === 'gone') return m.localScanSaveErrGone
   return m.localScanSaveErrFailed
 }

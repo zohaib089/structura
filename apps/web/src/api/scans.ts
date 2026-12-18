@@ -4,7 +4,7 @@ import { readGraph } from '../viewer/read-graph'
 
 export type ScanStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type ScanStep = 'fetching' | 'scanning' | 'analysing' | 'saving'
-export type ScanSource = 'git' | 'upload'
+export type ScanSource = 'git' | 'upload' | 'browser'
 
 const SCAN_STEPS: ScanStep[] = ['fetching', 'scanning', 'analysing', 'saving']
 
@@ -54,7 +54,7 @@ function parseScan(value: unknown): Scan {
     value.id.trim() !== value.id ||
     !isNonEmptyString(value.workspaceId) ||
     !isNonEmptyString(value.requestedBy) ||
-    (value.source !== 'git' && value.source !== 'upload') ||
+    (value.source !== 'git' && value.source !== 'upload' && value.source !== 'browser') ||
     (value.url !== null && typeof value.url !== 'string') ||
     (value.branch !== null && typeof value.branch !== 'string') ||
     (value.status !== 'queued' &&

@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import type { Scan } from '../../api/scans'
 import { createGitScan, createUploadScan } from '../../api/scans'
+import { inputErrorText } from '../../browser-scan/error-text'
+import type { ScanPhase, ScanReply, ScanRequest } from '../../browser-scan/protocol'
+import { startScan } from '../../browser-scan/scan-client'
+import { FREE_LIMITS } from '../../config/pricing'
+import { saveBrowserScan, type SaveScanResult } from '../../services/browser-scan-save'
+import { useEntitlements } from '../../services/entitlements'
 import { zipBrowserFiles, zipDirectoryHandle } from '../../services/folder-zip'
 import { validateZipUpload } from '../../services/upload-archive'
 import { scanMessages } from '../../services/scan-messages'
+import { fillLocalScanText, localScanMessages } from '../../services/local-scan-messages'
 import { dashboardMessages } from '../../services/dashboard-messages'
-import { scanReportPath } from '../../services/dashboard-routes'
+import { scanReportPath, workspaceScansPath } from '../../services/dashboard-routes'
+import { localizedPath, type WebLocale } from '../../services/locale'
 import { useScanRun } from '../../composables/useScanRun'
 import { useToast } from '../../composables/useToast'
-import { formatByteSize } from '../../viewer/text'
 import { isScanInFlight } from '../../services/scan-step-display'
 import ErrorState from '../ui/ErrorState.vue'
 import NoticeDialog from '../ui/NoticeDialog.vue'
@@ -18,7 +25,6 @@ import ScanStepper from '../ui/ScanStepper.vue'
 import OpenFolderSource from './open/OpenFolderSource.vue'
 import OpenZipSource from './open/OpenZipSource.vue'
 import OpenGitSource from './open/OpenGitSource.vue'
-import type { WebLocale } from '../../services/locale'
 
 const props = defineProps<{
   workspaceId: string
@@ -35,13 +41,46 @@ const emit = defineEmits<{
 }>()
 
 type SourceTab = 'folder' | 'zip' | 'git'
+type LocalScanStage = 'idle' | 'scanning' | 'saving'
 
 const router = useRouter()
 const toast = useToast()
+const entitlements = useEntitlements()
 const messages = computed(() => scanMessages(props.locale))
+const localMessages = computed(() => localScanMessages(props.locale))
 const sharedMessages = computed(() => dashboardMessages(props.locale))
 const tab = ref<SourceTab>('folder')
 const folderSource = ref<{ openBrowse: () => void } | null>(null)
+
+const localStage = ref<LocalScanStage>('idle')
+const localProgress = ref<{ phase: ScanPhase; read: number; total: number }>({
+  phase: 'listing',
+  read: 0,
+  total: 0
+})
+let activeLocalScan: { cancel: () => void } | null = null
+
+const isPaidWorkspace = computed(
+  () => entitlements.value.scope === 'hosted' && entitlements.value.plan !== 'free'
+)
+
+function finishAndNavigate(scan: Scan | null, scanId: string | null) {
+  if (scan) emit('scanFinished', scan)
+  const projectId = props.projectId?.trim() || 'default'
+  const destination = scanId
+    ? scanReportPath(props.locale, props.workspaceId, projectId, scanId)
+    : workspaceScansPath(props.locale, props.workspaceId)
+  toast.success(messages.value.scanCompleteToast, {
+    action: {
+      label: messages.value.viewReportAction,
+      onAction: () => {
+        void router.push(destination)
+      }
+    },
+    focusAction: true
+  })
+  void router.push(destination)
+}
 
 const {
   activeScan,
@@ -60,26 +99,17 @@ const {
   workspaceId: toRef(props, 'workspaceId'),
   scanFailedMessage: messages.value.scanFailed,
   onFinished(scan) {
-    emit('scanFinished', scan)
     if (scan.status === 'succeeded') {
-      const projectId = props.projectId?.trim() || 'default'
-      const reportPath = scanReportPath(props.locale, props.workspaceId, projectId, scan.id)
-      toast.success(messages.value.scanCompleteToast, {
-        action: {
-          label: messages.value.viewReportAction,
-          onAction: () => {
-            void router.push(reportPath)
-          }
-        },
-        focusAction: true
-      })
-      void router.push(reportPath)
+      finishAndNavigate(scan, scan.id)
+    } else {
+      emit('scanFinished', scan)
     }
   }
 })
 
 const busy = computed(
   () =>
+    localStage.value !== 'idle' ||
     preparing.value ||
     localPhase.value !== 'idle' ||
     cancelling.value ||
@@ -102,26 +132,29 @@ const statusLines = computed(() => {
 
 const zipHint = computed(() => messages.value.zipHint(messages.value.archiveLimitLabel))
 
-async function startGitScan(payload: { url: string; branch?: string }) {
-  await runAfterCreate(async () => createGitScan(props.workspaceId, payload.url, payload.branch))
-}
-
-async function onZipFile(file: File) {
-  const issue = validateZipUpload(file)
-  if (issue === 'invalid') {
-    error.value = messages.value.invalidZipUpload
-    return
+const localProgressText = computed(() => {
+  if (localStage.value === 'saving') return localMessages.value.localScanSaving
+  if (localProgress.value.phase === 'listing') return localMessages.value.localScanListing
+  if (localProgress.value.phase === 'reading') {
+    const format = new Intl.NumberFormat(props.locale)
+    return fillLocalScanText(localMessages.value.localScanReading, {
+      read: format.format(localProgress.value.read),
+      total: format.format(localProgress.value.total)
+    })
   }
-  if (issue === 'too-large') {
-    error.value = messages.value.zipUploadTooLarge(
-      formatByteSize(file.size, props.locale),
-      messages.value.archiveLimitLabel
-    )
-    return
-  }
+  return localMessages.value.localScanBuilding
+})
 
-  await runAfterCreate(async () => createUploadScan(props.workspaceId, file, file.name))
-}
+const localProgressPercent = computed<number | null>(() => {
+  if (
+    localStage.value === 'scanning' &&
+    localProgress.value.phase === 'reading' &&
+    localProgress.value.total > 0
+  ) {
+    return Math.min(100, Math.round((localProgress.value.read / localProgress.value.total) * 100))
+  }
+  return null
+})
 
 const EMPTY_FOLDER_ERROR = 'No files were included.'
 
@@ -132,21 +165,161 @@ function folderErrorText(message: string): string {
 
 const problemOpen = ref(false)
 const problemText = ref('')
+const problemUpgradePath = ref<string | null>(null)
+
+function openProblem(message: string, upgradePath: string | null = null) {
+  problemText.value = message
+  problemUpgradePath.value = upgradePath
+  problemOpen.value = true
+}
+
+function closeProblem() {
+  problemOpen.value = false
+  problemUpgradePath.value = null
+}
 
 watch(error, (message) => {
   if (!message) return
-  problemText.value = folderErrorText(message)
-  problemOpen.value = true
+  openProblem(folderErrorText(message))
 })
 
-async function onFolderFiles(files: File[]) {
-  let archive: File | undefined
-  await runWithPrepare(
-    async () => {
-      archive = await zipBrowserFiles(files)
-    },
-    async () => createUploadScan(props.workspaceId, archive!, archive!.name)
+function isBrowserLimitError(reply: Extract<ScanReply, { type: 'input-error' }>): boolean {
+  return (
+    reply.code === 'too-many-files' ||
+    reply.code === 'too-large' ||
+    reply.code === 'zip-too-large' ||
+    reply.code === 'zip-too-many-entries'
   )
+}
+
+function saveFailureNotice(result: Extract<SaveScanResult, { ok: false }>): {
+  text: string
+  upgradePath: string | null
+} {
+  switch (result.reason) {
+    case 'plan-limit': {
+      const limit = result.limit ?? FREE_LIMITS.savedScans
+      return {
+        text: fillLocalScanText(localMessages.value.localScanSaveErrPlanLimit, {
+          limit: new Intl.NumberFormat(props.locale).format(limit)
+        }),
+        upgradePath: localizedPath(props.locale, '/pricing')
+      }
+    }
+    case 'signed-out':
+      return { text: localMessages.value.localScanSaveErrSignIn, upgradePath: null }
+    case 'too-large':
+      return { text: localMessages.value.localScanSaveErrTooLarge, upgradePath: null }
+    case 'too-many':
+      return { text: localMessages.value.localScanSaveErrTooMany, upgradePath: null }
+    case 'gone':
+      return { text: localMessages.value.localScanSaveErrGone, upgradePath: null }
+    case 'failed':
+      return { text: localMessages.value.localScanSaveErrFailed, upgradePath: null }
+  }
+}
+
+function cancelLocalScan() {
+  activeLocalScan?.cancel()
+  activeLocalScan = null
+  localStage.value = 'idle'
+}
+
+async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<void>) {
+  error.value = ''
+  closeProblem()
+  localStage.value = 'scanning'
+  localProgress.value = { phase: 'listing', read: 0, total: 0 }
+
+  const handle = startScan(request, (progress) => {
+    localProgress.value = { phase: progress.phase, read: progress.read, total: progress.total }
+  })
+  activeLocalScan = handle
+
+  let reply: Exclude<ScanReply, { type: 'progress' }> | null
+  try {
+    reply = await handle.promise
+  } finally {
+    if (activeLocalScan === handle) activeLocalScan = null
+  }
+
+  if (!reply) {
+    localStage.value = 'idle'
+    return
+  }
+
+  if (reply.type === 'input-error') {
+    localStage.value = 'idle'
+    if (isBrowserLimitError(reply) && isPaidWorkspace.value && paidFallback) {
+      await paidFallback()
+      return
+    }
+    openProblem(inputErrorText(reply, localMessages.value, props.locale))
+    return
+  }
+
+  if (reply.type === 'graph-too-large') {
+    localStage.value = 'idle'
+    if (isPaidWorkspace.value && paidFallback) {
+      await paidFallback()
+      return
+    }
+    openProblem(localMessages.value.localScanErrGraphTooLarge)
+    return
+  }
+
+  if (reply.type === 'failed') {
+    localStage.value = 'idle'
+    openProblem(fillLocalScanText(localMessages.value.localScanErrFailed, { detail: reply.message }))
+    return
+  }
+
+  localStage.value = 'saving'
+  const saved = await saveBrowserScan(props.workspaceId, reply.graphBytes, {
+    projectId: props.projectId
+  })
+  localStage.value = 'idle'
+
+  if (!saved.ok) {
+    const notice = saveFailureNotice(saved)
+    openProblem(notice.text, notice.upgradePath)
+    return
+  }
+
+  finishAndNavigate(saved.scan ?? null, saved.scanId)
+}
+
+async function startGitScan(payload: { url: string; branch?: string }) {
+  await runAfterCreate(async () => createGitScan(props.workspaceId, payload.url, payload.branch))
+}
+
+async function onZipFile(file: File) {
+  const issue = validateZipUpload(file)
+  if (issue === 'invalid') {
+    openProblem(messages.value.invalidZipUpload)
+    return
+  }
+
+  const paidFallback =
+    issue === null
+      ? async () => {
+          await runAfterCreate(async () => createUploadScan(props.workspaceId, file, file.name))
+        }
+      : undefined
+
+  await runLocalScan({ kind: 'zip', file }, paidFallback)
+}
+
+async function onFolderFiles(files: File[]) {
+  await runLocalScan({ kind: 'files', files }, async () => {
+    let archive: File | undefined
+    await runWithPrepare(
+      async () => {
+        archive = await zipBrowserFiles(files)
+      },
+      async () => createUploadScan(props.workspaceId, archive!, archive!.name)
+    )
+  })
 }
 
 async function pickDirectoryHandle() {
@@ -161,18 +334,20 @@ async function pickDirectoryHandle() {
       return
     }
     const handle = await picker.call(window)
-    let archive: File | undefined
-    await runWithPrepare(
-      async () => {
-        archive = await zipDirectoryHandle(handle, handle.name || 'project')
-      },
-      async () => createUploadScan(props.workspaceId, archive!, archive!.name),
-      `Zipping ${handle.name || 'folder'}…`
-    )
+    await runLocalScan({ kind: 'directory', handle }, async () => {
+      let archive: File | undefined
+      await runWithPrepare(
+        async () => {
+          archive = await zipDirectoryHandle(handle, handle.name || 'project')
+        },
+        async () => createUploadScan(props.workspaceId, archive!, archive!.name),
+        `Zipping ${handle.name || 'folder'}…`
+      )
+    })
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'AbortError') return
     const message = cause instanceof Error ? cause.message : messages.value.scanFailed
-    error.value = folderErrorText(message)
+    openProblem(folderErrorText(message))
   }
 }
 
@@ -181,6 +356,10 @@ function onRetry() {
   retryLastRun()
 }
 
+onBeforeUnmount(() => {
+  activeLocalScan?.cancel()
+  activeLocalScan = null
+})
 </script>
 
 <template>
@@ -265,6 +444,41 @@ function onRetry() {
       />
     </div>
 
+    <div
+      v-if="localStage !== 'idle'"
+      class="open-project__local-progress"
+      role="status"
+      aria-live="polite"
+      data-testid="open-project-local-progress"
+    >
+      <div class="open-project__local-progress-head">
+        <span class="open-project__local-progress-text">{{ localProgressText }}</span>
+        <button
+          v-if="localStage === 'scanning'"
+          type="button"
+          class="open-project__local-cancel"
+          data-testid="open-project-local-cancel"
+          @click="cancelLocalScan"
+        >
+          {{ localMessages.localScanCancel }}
+        </button>
+      </div>
+      <div
+        class="open-project__local-bar"
+        role="progressbar"
+        :aria-label="localMessages.localScanProgressLabel"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="localProgressPercent ?? undefined"
+      >
+        <div
+          class="open-project__local-fill"
+          :class="{ 'open-project__local-fill--indeterminate': localProgressPercent === null }"
+          :style="localProgressPercent !== null ? { width: `${localProgressPercent}%` } : undefined"
+        />
+      </div>
+    </div>
+
     <div v-if="showStepper" class="open-project__progress">
       <h2 class="open-project__progress-title">{{ messages.progressHeading }}</h2>
       <ScanStepper
@@ -292,8 +506,19 @@ function onRetry() {
       :title="messages.scanProblemTitle"
       :body="problemText"
       :close-label="messages.scanProblemClose"
-      @close="problemOpen = false"
-    />
+      @close="closeProblem"
+    >
+      <template v-if="problemUpgradePath" #actions>
+        <RouterLink
+          :to="problemUpgradePath"
+          class="open-project__upgrade-link"
+          data-testid="notice-dialog-upgrade"
+          @click="closeProblem"
+        >
+          {{ localMessages.localScanSaveUpgrade }}
+        </RouterLink>
+      </template>
+    </NoticeDialog>
 
     <ErrorState
       v-if="error && !showStepper"
@@ -381,6 +606,82 @@ function onRetry() {
   width: 100%;
 }
 
+.open-project__local-progress {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md, 10px);
+  background: var(--color-surface-raised);
+}
+
+.open-project__local-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.open-project__local-progress-text {
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.open-project__local-cancel {
+  min-block-size: 32px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm, 8px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-13);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.open-project__local-cancel:hover {
+  color: var(--color-text-primary);
+  background: var(--gray-3);
+}
+
+.open-project__local-cancel:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.open-project__local-bar {
+  position: relative;
+  inline-size: 100%;
+  block-size: 6px;
+  border-radius: 999px;
+  background: var(--gray-3, color-mix(in srgb, var(--color-text-primary) 10%, transparent));
+  overflow: hidden;
+}
+
+.open-project__local-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--color-accent-primary);
+  transition: width 120ms ease;
+}
+
+.open-project__local-fill--indeterminate {
+  inline-size: 38%;
+  animation: open-project-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes open-project-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
 .open-project__progress {
   display: grid;
   gap: var(--space-3);
@@ -393,5 +694,30 @@ function onRetry() {
   line-height: var(--text-13-lh);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-secondary);
+}
+
+.open-project__upgrade-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 36px;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm, 8px);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+}
+
+.open-project__upgrade-link:hover {
+  background: var(--gray-3);
+}
+
+.open-project__upgrade-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 </style>

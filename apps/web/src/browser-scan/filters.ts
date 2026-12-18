@@ -12,11 +12,13 @@ export const DEFAULT_IGNORED_DIRECTORIES: readonly string[] = [
   '.venv', 'venv', '__pycache__', '.pytest_cache', '.mypy_cache', '.tox', '.idea', '.vscode', 'test-results', 'playwright-report',
   // Installed libraries and dependency folders.
   'site-packages', 'dist-packages', '__pypackages__', '.eggs', 'bower_components', 'jspm_packages', '.pnpm-store', '.yarn',
-  'Pods', 'Carthage', '.bundle', '.gradle', '.m2', '.cargo', 'elm-stuff', '.dart_tool', '.pub-cache', '.stack-work', '_build'
+  'Pods', 'Carthage', '.bundle', '.gradle', '.m2', '.cargo', 'elm-stuff', '.dart_tool', '.pub-cache', '.stack-work', '_build',
+  '__MACOSX'
 ]
 /** Folder-name suffixes that are never entered (engine pattern `*.egg-info/`). */
 export const DEFAULT_IGNORED_DIRECTORY_SUFFIXES: readonly string[] = ['.egg-info']
 export const DEFAULT_IGNORED_FILE_NAMES: readonly string[] = ['.DS_Store', 'Thumbs.db', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml']
+export const DEFAULT_IGNORED_PREFIXES: readonly string[] = ['._']
 export const DEFAULT_IGNORED_SUFFIXES: readonly string[] = ['.tsbuildinfo', '.min.js', '.map']
 
 const SENSITIVE_EXACT = new Set(['.env', '.npmrc', '.pypirc', '.netrc', '.htpasswd', '.git-credentials', 'credentials', 'credentials.json', 'secrets.json', 'service-account.json'])
@@ -51,6 +53,6 @@ export function skipReason(path: string): SkipReason | null {
   // Go/PHP/Ruby vendored dependencies live in a top-level `vendor/`; a nested `vendor` can be source (e.g. Lua `lua/vendor`).
   if (segments[0] === 'vendor' && segments.length > 1) return 'default-ignore'
   if (isSensitiveFileName(name)) return 'sensitive-file'
-  if (fileNameSet.has(name) || DEFAULT_IGNORED_SUFFIXES.some(suffix => name.endsWith(suffix))) return 'default-ignore'
+  if (fileNameSet.has(name) || DEFAULT_IGNORED_PREFIXES.some(prefix => name.startsWith(prefix)) || DEFAULT_IGNORED_SUFFIXES.some(suffix => name.endsWith(suffix))) return 'default-ignore'
   return null
 }

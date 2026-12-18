@@ -48,8 +48,12 @@ export function readZip(bytes: Uint8Array, limits: ZipLimits = BROWSER_SCAN_LIMI
     if (info.name.endsWith('/') || info.name.endsWith('\\')) return false
     if (info.compression !== 0 && info.compression !== 8) throw new ScanInputError('zip-unsupported', { path: checked.path })
     const slash = checked.path.indexOf('/')
-    if (slash === -1) hasTopLevelFile = true
-    else topFolders.add(checked.path.slice(0, slash))
+    if (slash === -1) {
+      if (!skipReason(checked.path)) hasTopLevelFile = true
+    } else {
+      const top = checked.path.slice(0, slash)
+      if (top !== '__MACOSX') topFolders.add(top)
+    }
     return true
   }
 
@@ -73,7 +77,13 @@ export function readZip(bytes: Uint8Array, limits: ZipLimits = BROWSER_SCAN_LIMI
 
   const strip = !hasTopLevelFile && topFolders.size === 1 ? ([...topFolders][0] as string) : null
   for (const entry of names) {
-    const path = strip ? entry.path.slice(strip.length + 1) : entry.path
+    const preReason = skipReason(entry.path)
+    if (preReason) {
+      skipped[preReason === 'sensitive-file' ? 'sensitive' : 'ignored'] += 1
+      skipped.total += 1
+      continue
+    }
+    const path = strip && entry.path.startsWith(`${strip}/`) ? entry.path.slice(strip.length + 1) : entry.path
     if (!path) continue
     const reason = skipReason(path)
     if (reason) {

@@ -113,7 +113,7 @@ const en: ScanMessages = {
     })[status]
   },
   scanSourceLabel(scan) {
-    if (scan.source === 'upload') return 'Folder upload'
+    if (scan.source === 'upload' || scan.source === 'browser') return 'Folder upload'
     const branch = scan.branch ? `@${scan.branch}` : ''
     return `${scan.url ?? 'Git remote'}${branch}`
   },
