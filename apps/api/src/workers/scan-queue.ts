@@ -143,7 +143,11 @@ export async function closePendingScanJob(query: WorkspaceQuery, scanId: string)
   await query(
     `UPDATE workspace_scan_jobs
      SET state = 'done', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
-     WHERE scan_id = $1 AND state = 'pending'`,
+     WHERE scan_id = (
+       SELECT scan_id FROM workspace_scan_jobs
+       WHERE scan_id = $1 AND state = 'pending'
+       FOR UPDATE SKIP LOCKED
+     )`,
     [scanId]
   )
 }

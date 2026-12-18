@@ -117,11 +117,12 @@ test('owners can change a member role and remove a member', async () => {
   }
 })
 
-test('admins can change and remove members and admins but cannot manage owners or promote to owner', async () => {
+test('admins can change members/admins and remove members, but cannot remove admins or owners', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
     { userId: 'admin-1', role: 'admin' },
-    { userId: 'member-1', role: 'member' }
+    { userId: 'member-1', role: 'member' },
+    { userId: 'member-3', role: 'member' }
   ])
   try {
     const headers = { authorization: 'Bearer admin-session' }
@@ -134,13 +135,22 @@ test('admins can change and remove members and admins but cannot manage owners o
     assert.equal(changed.statusCode, 200)
     assert.equal(changed.json().member.role, 'admin')
 
-    const removed = await api.app.inject({
+    const removeAdmin = await api.app.inject({
       method: 'DELETE',
       url: `${workspaceMembers}/member-1`,
       headers
     })
+    assert.equal(removeAdmin.statusCode, 403)
+    assert.equal(removeAdmin.json().message, 'Only a workspace owner can remove an admin.')
+    assert.equal(api.memberships.get('workspace-1:member-1'), 'admin')
+
+    const removed = await api.app.inject({
+      method: 'DELETE',
+      url: `${workspaceMembers}/member-3`,
+      headers
+    })
     assert.equal(removed.statusCode, 200)
-    assert.equal(api.memberships.has('workspace-1:member-1'), false)
+    assert.equal(api.memberships.has('workspace-1:member-3'), false)
 
     const changeOwner = await api.app.inject({
       method: 'PATCH',
@@ -326,8 +336,8 @@ test('blocks demoting, removing, or leaving as the last owner', async () => {
       url: `${workspaceMembers}/owner-1`,
       headers
     })
-    assert.equal(removed.statusCode, 409)
-    assert.equal(removed.json().message, 'A workspace must keep at least one owner.')
+    assert.equal(removed.statusCode, 403)
+    assert.equal(removed.json().message, 'Workspace owners cannot be removed. Transfer ownership first.')
     assert.equal(api.memberships.get('workspace-1:owner-1'), 'owner')
   } finally {
     await api.app.close()
@@ -415,40 +425,80 @@ test('an admin can leave a workspace', async () => {
   }
 })
 
-test('a non-last owner can leave a workspace', async () => {
+test('owners cannot be removed by anyone, including themselves, even when another owner exists', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
-    { userId: 'owner-2', role: 'owner' }
+    { userId: 'owner-2', role: 'owner' },
+    { userId: 'admin-1', role: 'admin' },
+    { userId: 'member-1', role: 'member' }
   ])
   try {
-    const left = await api.app.inject({
-      method: 'DELETE',
-      url: `${workspaceMembers}/owner-1`,
-      headers: { authorization: 'Bearer owner-session' }
-    })
-    assert.equal(left.statusCode, 200)
-    assert.deepEqual(left.json(), { success: true })
-    assert.equal(api.memberships.has('workspace-1:owner-1'), false)
-    assert.equal(api.memberships.get('workspace-1:owner-2'), 'owner')
+    for (const [token, target] of [
+      ['owner-session', 'owner-1'],
+      ['owner-session', 'owner-2'],
+      ['admin-session', 'owner-1'],
+      ['member-session', 'owner-1']
+    ] as const) {
+      const response = await api.app.inject({
+        method: 'DELETE',
+        url: `${workspaceMembers}/${target}`,
+        headers: { authorization: `Bearer ${token}` }
+      })
+      assert.equal(response.statusCode, 403, `${token} -> ${target}`)
+      assert.equal(response.json().message, 'Workspace owners cannot be removed. Transfer ownership first.')
+      assert.equal(api.memberships.get(`workspace-1:${target}`), 'owner')
+    }
   } finally {
     await api.app.close()
   }
 })
 
-test('the last owner cannot leave a workspace', async () => {
+test('member removal role matrix: owner removes admin/member, admin removes member only, member cannot remove others', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
-    { userId: 'admin-1', role: 'admin' }
+    { userId: 'admin-1', role: 'admin' },
+    { userId: 'admin-2', role: 'admin' },
+    { userId: 'member-1', role: 'member' },
+    { userId: 'member-2', role: 'member' }
   ])
   try {
-    const left = await api.app.inject({
+    // Member cannot remove another member or an admin.
+    for (const target of ['member-2', 'admin-1']) {
+      const res = await api.app.inject({
+        method: 'DELETE',
+        url: `${workspaceMembers}/${target}`,
+        headers: { authorization: 'Bearer member-session' }
+      })
+      assert.equal(res.statusCode, 403)
+      assert.equal(api.memberships.has(`workspace-1:${target}`), true)
+    }
+
+    // Admin cannot remove another admin, but can remove a member.
+    const adminOnAdmin = await api.app.inject({
       method: 'DELETE',
-      url: `${workspaceMembers}/owner-1`,
+      url: `${workspaceMembers}/admin-2`,
+      headers: { authorization: 'Bearer admin-session' }
+    })
+    assert.equal(adminOnAdmin.statusCode, 403)
+    assert.equal(adminOnAdmin.json().message, 'Only a workspace owner can remove an admin.')
+    assert.equal(api.memberships.get('workspace-1:admin-2'), 'admin')
+
+    const adminOnMember = await api.app.inject({
+      method: 'DELETE',
+      url: `${workspaceMembers}/member-2`,
+      headers: { authorization: 'Bearer admin-session' }
+    })
+    assert.equal(adminOnMember.statusCode, 200)
+    assert.equal(api.memberships.has('workspace-1:member-2'), false)
+
+    // Owner can remove an admin.
+    const ownerOnAdmin = await api.app.inject({
+      method: 'DELETE',
+      url: `${workspaceMembers}/admin-2`,
       headers: { authorization: 'Bearer owner-session' }
     })
-    assert.equal(left.statusCode, 409)
-    assert.equal(left.json().message, 'A workspace must keep at least one owner.')
-    assert.equal(api.memberships.get('workspace-1:owner-1'), 'owner')
+    assert.equal(ownerOnAdmin.statusCode, 200)
+    assert.equal(api.memberships.has('workspace-1:admin-2'), false)
   } finally {
     await api.app.close()
   }

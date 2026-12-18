@@ -95,6 +95,29 @@ function canManageWorkspaceMember(
   return true
 }
 
+/**
+ * Member-removal rule:
+ * - Owners cannot be removed by anyone (including themselves); transfer ownership first.
+ * - Non-owner members (admin or member) may remove themselves (leave).
+ * - Only owners can remove admins; owners and admins can remove members.
+ */
+function canRemoveWorkspaceMember(
+  actorRole: WorkspaceRole,
+  targetRole: WorkspaceRole,
+  isSelf: boolean
+): { allowed: true } | { allowed: false; message: string } {
+  if (targetRole === 'owner') {
+    return { allowed: false, message: 'Workspace owners cannot be removed. Transfer ownership first.' }
+  }
+  if (isSelf) return { allowed: true }
+  if (actorRole === 'owner') return { allowed: true }
+  if (actorRole === 'admin' && targetRole === 'member') return { allowed: true }
+  if (actorRole === 'admin' && targetRole === 'admin') {
+    return { allowed: false, message: 'Only a workspace owner can remove an admin.' }
+  }
+  return { allowed: false, message: "You don't have permission to remove members." }
+}
+
 function memberRoleOf(rows: Array<Record<string, unknown>>, userId: string): WorkspaceRole | null {
   const role = rows.find(row => row.user_id === userId)?.role
   return isWorkspaceRole(role) ? role : null
@@ -642,25 +665,9 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         if (!targetRole) {
           return { status: 404 as const, message: 'Member not found.' }
         }
-        // Self-leave: any member, including admins and owners, may remove
-        // themselves via DELETE /api/workspaces/:workspaceId/members/:memberId
-        // when memberId equals their own user id. This bypasses the role
-        // permission check but keeps last-owner protection in this same
-        // locked transaction. A separate /leave route is unnecessary.
-        if (
-          request.params.memberId !== userId &&
-          !canManageWorkspaceMember(actorRole, targetRole)
-        ) {
-          return {
-            status: 403 as const,
-            message: "You don't have permission to manage members."
-          }
-        }
-        if (targetRole === 'owner') {
-          const ownerCount = locked.rows.filter(row => row.role === 'owner').length
-          if (ownerCount <= 1) {
-            return { status: 409 as const, message: 'A workspace must keep at least one owner.' }
-          }
+        const decision = canRemoveWorkspaceMember(actorRole, targetRole, request.params.memberId === userId)
+        if (!decision.allowed) {
+          return { status: 403 as const, message: decision.message }
         }
 
         const removed = await query(
