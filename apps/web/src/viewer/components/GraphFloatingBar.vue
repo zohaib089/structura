@@ -216,8 +216,7 @@ const entryTitle = computed(() => {
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 32%, var(--color-border));
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--color-brand-navy) 28%, var(--color-surface-raised) 72%);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-brand-navy) 28%, var(--color-surface-raised) 72%) 94%, transparent);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--color-brand-navy) 35%, transparent);
   transform: translateX(-50%);
   /* Size to the controls (never wider than the pane), so the last button stays inside the border. */

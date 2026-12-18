@@ -24,19 +24,20 @@ function radiusAt(x: number, y: number): number {
   const nucleus = Math.hypot(x - c.x, y - c.y) < 1
   return (nucleus ? NUCLEUS_RADIUS_PX : DISC_RADIUS_PX) * discScale.value
 }
-const path = computed(() =>
-  props.data?.linear
-    ? linearEdgePath(props.sourceX, props.sourceY, props.targetX, props.targetY, props.data.linear)
-    : trimmedRadialEdgePath(fromX.value, fromY.value, toX.value, toY.value, centre.value, role.value, radiusAt(fromX.value, fromY.value), radiusAt(toX.value, toY.value))
-)
-/** Skip-column / back edges in the linear layout stay quiet until their file is selected or hovered. */
-const quiet = computed(() => props.data?.linear?.route === 'around' && !props.data?.emphasized && !props.selected)
-const markerId = computed(() => `marker-${props.id}`)
-const flowing = computed(() => Boolean(props.data?.flowing) && visual.value !== 'unresolved')
 const revealed = computed(
   () => Boolean(props.data?.emphasized) || Boolean(props.data?.showAllCross) || props.selected
 )
 const hiddenCross = computed(() => role.value === 'cross' && !revealed.value)
+const path = computed(() => {
+  if (hiddenCross.value) return null
+  return props.data?.linear
+    ? linearEdgePath(props.sourceX, props.sourceY, props.targetX, props.targetY, props.data.linear)
+    : trimmedRadialEdgePath(fromX.value, fromY.value, toX.value, toY.value, centre.value, role.value, radiusAt(fromX.value, fromY.value), radiusAt(toX.value, toY.value))
+})
+/** Skip-column / back edges in the linear layout stay quiet until their file is selected or hovered. */
+const quiet = computed(() => props.data?.linear?.route === 'around' && !props.data?.emphasized && !props.selected)
+const markerId = computed(() => `marker-${props.id}`)
+const flowing = computed(() => Boolean(props.data?.flowing) && visual.value !== 'unresolved')
 const style = computed(() => ({
   stroke: edgeStroke(visual.value),
   strokeWidth: `calc(${edgeWidth(visual.value)} * ${quiet.value ? 0.7 : 1} * var(--graph-disc-scale, 1) * 1px)`,
@@ -60,19 +61,20 @@ const style = computed(() => ({
     :data-route="data?.linear?.route"
     :data-cross-hidden="hiddenCross ? 'true' : 'false'"
   >
-    <defs v-if="visual === 'unresolved'">
+    <defs v-if="!hiddenCross && visual === 'unresolved'">
       <marker :id="markerId" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
         <circle cx="4" cy="4" r="2.2" fill="none" :stroke="edgeStroke(visual)" />
       </marker>
     </defs>
     <BaseEdge
+      v-if="!hiddenCross && path"
       :id="id"
       :path="path.path"
       :label-x="path.labelX"
       :label-y="path.labelY"
-      :label="hiddenCross ? '' : (data?.label ?? '')"
+      :label="data?.label ?? ''"
       :style="style"
-      :marker-end="visual === 'unresolved' && !hiddenCross ? `url(#${markerId})` : undefined"
+      :marker-end="visual === 'unresolved' ? `url(#${markerId})` : undefined"
     />
   </g>
 </template>

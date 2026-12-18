@@ -223,7 +223,7 @@ const uniqueLabels = computed(() => disambiguatedLabels(props.nodes.map((n) => (
 // Phone discs keep the short name (room); the files list below always carries the folder.
 const labelOverrides = computed(() => (isPhoneCanvas(rootWidth.value) ? new Map<string, string>() : uniqueLabels.value))
 
-const flowNodes = () => {
+const flowNodes = computed(() => {
   const guide =
     props.ringCount && props.ringCount > 0
       ? [{
@@ -263,7 +263,7 @@ const flowNodes = () => {
       } as Node['domAttributes']
     }))
   ]
-}
+})
 
 const radialCentre = computed(() => discCentre(props.positions.get(props.nucleusId ?? '')))
 
@@ -302,7 +302,7 @@ function onFocusOut() {
   focusedId.value = null
 }
 
-const flowEdges = () => props.edges.filter((edge) => !foldedIds.value.has(edge.source) && !foldedIds.value.has(edge.target)).map((edge): Edge<OverviewEdgeModel> => ({
+const flowEdges = computed(() => props.edges.filter((edge) => !foldedIds.value.has(edge.source) && !foldedIds.value.has(edge.target)).map((edge): Edge<OverviewEdgeModel> => ({
   id: edge.id,
   type: FLOW_EDGE_TYPE,
   source: edge.source,
@@ -329,7 +329,7 @@ const flowEdges = () => props.edges.filter((edge) => !foldedIds.value.has(edge.s
         'data-resolved': edge.resolved ? 'true' : 'false',
         'data-weight': String(edge.weight)
       } as Edge['domAttributes']
-    }))
+    })))
 
 function onNodeClick(payload: { node: { id: string } }) {
   if (!isSelectableNodeId(payload.node.id)) return
@@ -387,8 +387,8 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
     :data-aggregated-clusters="clusterCount"
   >
     <VueFlow
-      :nodes="flowNodes()"
-      :edges="flowEdges()"
+      :nodes="flowNodes"
+      :edges="flowEdges"
       :nodes-connectable="false"
       :nodes-draggable="false"
       :elements-selectable="true"
