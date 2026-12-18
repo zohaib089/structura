@@ -4,7 +4,9 @@ export const DEFAULT_UPLOAD_ARCHIVE_MAX_BYTES = 200 * 1024 * 1024
 const ALLOWED_ZIP_MIME_TYPES = new Set([
   'application/zip',
   'application/x-zip-compressed',
-  'application/x-zip'
+  'application/x-zip',
+  'application/octet-stream',
+  'multipart/x-zip'
 ])
 
 export type ZipUploadValidationIssue = 'invalid' | 'too-large'

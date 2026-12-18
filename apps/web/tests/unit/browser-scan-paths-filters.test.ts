@@ -5,6 +5,7 @@ import {
   DEFAULT_IGNORED_DIRECTORIES,
   DEFAULT_IGNORED_DIRECTORY_SUFFIXES,
   DEFAULT_IGNORED_FILE_NAMES,
+  DEFAULT_IGNORED_PREFIXES,
   DEFAULT_IGNORED_SUFFIXES,
   HARD_EXCLUDED_NAMES,
   isIgnoredDirectoryName,
@@ -81,6 +82,7 @@ describe('the lists match the engine', () => {
       '/vendor/',
       ...DEFAULT_IGNORED_DIRECTORY_SUFFIXES.map(suffix => '*' + suffix + '/'),
       ...DEFAULT_IGNORED_FILE_NAMES,
+      ...DEFAULT_IGNORED_PREFIXES.map(prefix => prefix + '*'),
       ...DEFAULT_IGNORED_SUFFIXES.map(suffix => '*' + suffix)
     ])
     expect([...ours].sort()).toEqual([...fromEngine].sort())
@@ -104,5 +106,15 @@ describe('the lists match the engine', () => {
     expect(isIgnoredDirectoryName('.egg-info')).toBe(false)
     for (const path of ['site-packages.ts', 'src/vendor.ts', 'src/deps/a.ex', 'env/a.py']) expect(skipReason(path), path).toBe(null)
     for (const path of ['.env', 'config/.env.production', 'keys/id_rsa', 'certs/server.pem']) expect(skipReason(path), path).toBe('sensitive-file')
+  })
+
+  it('skips macOS __MACOSX folders and AppleDouble ._* files', () => {
+    expect(isIgnoredDirectoryName('__MACOSX')).toBe(true)
+    expect(skipReason('__MACOSX/frontend/src/a.ts')).toBe('default-ignore')
+    expect(skipReason('nested/__MACOSX/x.ts')).toBe('default-ignore')
+    expect(skipReason('._index.ts')).toBe('default-ignore')
+    expect(skipReason('src/._App.vue')).toBe('default-ignore')
+    expect(skipReason('.gitignore')).toBe(null)
+    expect(skipReason('src/app.ts')).toBe(null)
   })
 })

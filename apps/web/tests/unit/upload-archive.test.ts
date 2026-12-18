@@ -12,6 +12,18 @@ describe('validateZipUpload', () => {
     expect(validateZipUpload(file)).toBeNull()
   })
 
+  it('accepts application/octet-stream and multipart/x-zip when the filename ends in .zip', () => {
+    expect(
+      validateZipUpload(new File([new Uint8Array([1, 2, 3])], 'frontend.zip', { type: 'application/octet-stream' }))
+    ).toBeNull()
+    expect(
+      validateZipUpload(new File([new Uint8Array([1, 2, 3])], 'FRONTEND.ZIP', { type: 'multipart/x-zip' }))
+    ).toBeNull()
+    expect(
+      validateZipUpload(new File([new Uint8Array([1, 2, 3])], 'frontend.bin', { type: 'application/octet-stream' }))
+    ).toBe('invalid')
+  })
+
   it('rejects non-zip names, wrong mime types, and oversize archives', () => {
     expect(
       validateZipUpload(new File([new Uint8Array([1])], 'project.tar.gz', { type: 'application/gzip' }))

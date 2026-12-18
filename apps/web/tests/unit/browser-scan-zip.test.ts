@@ -161,6 +161,23 @@ describe('readZip', () => {
     const error = failure(() => readZip(bytes, { ...limits, maxSourceBytes: 4000 }))
     expect(error.code).toBe('zip-bomb')
   })
+
+  it('ignores macOS __MACOSX and AppleDouble ._* entries and still strips a single root folder', () => {
+    const bytes = zip({
+      '__MACOSX/frontend/._package.json': text('mac metadata'),
+      '__MACOSX/frontend/src/._main.ts': text('mac metadata'),
+      '._frontend': text('root appledouble'),
+      'frontend/.DS_Store': text('finder'),
+      'frontend/package.json': text('{"name":"frontend"}'),
+      'frontend/src/._helper.ts': text('appledouble inside root'),
+      'frontend/src/main.ts': text('export const ok = true\n')
+    })
+    const result = readZip(bytes)
+    expect(result.rootFolder).toBe('frontend')
+    expect(result.files.map(file => file.path).sort()).toEqual(['package.json', 'src/main.ts'])
+    expect(result.files.some(file => file.path.includes('__MACOSX') || file.path.includes('._'))).toBe(false)
+    expect(result.skipped.ignored).toBe(5)
+  })
 })
 
 /** Rewrites the uncompressed size of the n-th central directory header. */

@@ -13,7 +13,7 @@ function sourceLabel(
   folderUpload: string,
   gitRemote: string
 ): string {
-  if (scan.source === 'upload') return folderUpload
+  if (scan.source === 'upload' || scan.source === 'browser') return folderUpload
   const branch = scan.branch ? `@${scan.branch}` : ''
   return `${scan.url ?? gitRemote}${branch}`
 }

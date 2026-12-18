@@ -51,4 +51,6 @@ export const localScanEn = {
   localScanAutoSaved: 'Saved to your workspace {workspace}.',
   localScanAutoSaveFailed: 'Not saved to your workspace automatically.',
   localScanSaveAnother: 'Save to another workspace',
+  localScanSaveErrPlanLimit: 'This workspace reached the Free plan limit of {limit} saved scans. Upgrade to save more scans.',
+  localScanSaveUpgrade: 'View plans',
 }
