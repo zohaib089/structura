@@ -17,6 +17,22 @@ function createWorkspaceApi(initialMemberships: Record<string, string> = {}) {
       return { rows: [{ user_id: 'user-1' }] }
     }
 
+    if (text.includes('SELECT w.id, w.name, wm.role, w.plan, w.billing_status, w.seat_limit')) {
+      const row = (workspaceId: string, role: string) => ({
+        id: workspaceId, name: `Name ${workspaceId}`, role, plan: 'pro', billing_status: 'active', seat_limit: 1,
+        created_at: '2026-10-20T00:00:00.000Z', updated_at: '2026-10-20T00:00:00.000Z'
+      })
+      if (text.includes('wm.workspace_id = $1')) {
+        const role = memberships.get(`${String(params[0])}:${String(params[1])}`)
+        return { rows: role ? [row(String(params[0]), role)] : [] }
+      }
+      return {
+        rows: [...memberships.entries()]
+          .filter(([key]) => key.endsWith(`:${String(params[0])}`))
+          .map(([key, role]) => row(key.split(':')[0]!, role))
+      }
+    }
+
     if (text.startsWith('SELECT role FROM workspace_members')) {
       const key = `${String(params[0])}:${String(params[1])}`
       const role = memberships.get(key)
@@ -145,6 +161,41 @@ test('creates a workspace and makes its creator the owner atomically', async () 
     assert.equal(result.workspace.role, 'owner')
     assert.equal(api.created.length, 1)
     assert.equal(api.memberships.get(`${result.workspace.id}:user-1`), 'owner')
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('GET /api/workspaces includes plan, billing_status and seat_limit', async () => {
+  const api = createWorkspaceApi({ 'workspace-1:user-1': 'owner' })
+  try {
+    const response = await api.app.inject({ method: 'GET', url: '/api/workspaces', headers: { authorization: 'Bearer valid-session' } })
+    assert.equal(response.statusCode, 200)
+    const [workspace] = response.json().workspaces
+    assert.equal(workspace.plan, 'pro')
+    assert.equal(workspace.billing_status, 'active')
+    assert.equal(workspace.seat_limit, 1)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('GET /api/workspaces/:workspaceId: 200 for members, 404 for non-members, 401 without a session', async () => {
+  const api = createWorkspaceApi({ 'workspace-1:user-1': 'member' })
+  try {
+    const ok = await api.app.inject({ method: 'GET', url: '/api/workspaces/workspace-1', headers: { authorization: 'Bearer valid-session' } })
+    assert.equal(ok.statusCode, 200)
+    assert.deepEqual(ok.json(), {
+      success: true,
+      workspace: {
+        id: 'workspace-1', name: 'Name workspace-1', role: 'member', plan: 'pro', billing_status: 'active', seat_limit: 1,
+        created_at: '2026-10-20T00:00:00.000Z', updated_at: '2026-10-20T00:00:00.000Z'
+      }
+    })
+    const other = await api.app.inject({ method: 'GET', url: '/api/workspaces/workspace-2', headers: { authorization: 'Bearer valid-session' } })
+    assert.equal(other.statusCode, 404)
+    const anonymous = await api.app.inject({ method: 'GET', url: '/api/workspaces/workspace-1' })
+    assert.equal(anonymous.statusCode, 401)
   } finally {
     await api.app.close()
   }

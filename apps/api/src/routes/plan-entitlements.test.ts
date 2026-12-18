@@ -6,7 +6,7 @@ import test from 'node:test'
 import Fastify from 'fastify'
 import multipart from '@fastify/multipart'
 import { registerBrowserScanRoutes } from './browser-scan-routes.js'
-import { registerPlanRoutes } from './plan-routes.js'
+import { devPlanOverrideEnabled, registerPlanRoutes } from './plan-routes.js'
 import { registerWorkspaceScanRoutes } from './scan-routes.js'
 import { registerWorkspaceRoutes } from './workspace-routes.js'
 import { monthlyServerScanLimit, PLAN_CONFIG, utcMonth } from '../config/plans.js'
@@ -20,13 +20,15 @@ const auth = (token = 'owner-session') => ({ authorization: `Bearer ${token}` })
 interface ScanRow extends Record<string, unknown> { id: string; workspace_id: string; source: string }
 
 /** In-memory database that models plans, seats, monthly usage and saved browser scans. */
-function createApi(options: { plan?: string; members?: string[]; now?: Date } = {}) {
+function createApi(options: { plan?: string; members?: string[]; now?: Date; devOverride?: boolean } = {}) {
   const workspaces = new Map([[WS, { plan: options.plan ?? 'free' }]])
   const members = new Map<string, string>([['workspace-1:user-owner', 'owner']])
+  if (options.devOverride !== undefined) members.set(`${WS}:user-admin`, 'admin')
   for (const userId of options.members ?? []) members.set(`${WS}:${userId}`, 'member')
   const sessions = new Map([
     [hash('owner-session'), 'user-owner'],
-    [hash('outsider-session'), 'user-outsider']
+    [hash('outsider-session'), 'user-outsider'],
+    [hash('admin-session'), 'user-admin']
   ])
   const scans = new Map<string, ScanRow>()
   const usage = new Map<string, number>()
@@ -57,6 +59,13 @@ function createApi(options: { plan?: string; members?: string[]; now?: Date } = 
       usage.set(key, (usage.get(key) ?? 0) + 1)
       return { rows: [] }
     }
+    if (sql.startsWith('UPDATE workspaces SET plan = $2')) {
+      const workspace = workspaces.get(String(params[0])) as { plan: string; seat_limit?: unknown } | undefined
+      if (!workspace) return { rows: [] }
+      workspace.plan = String(params[1])
+      if (params.length > 2) workspace.seat_limit = params[2]
+      return { rows: [{ id: params[0], plan: workspace.plan, billing_status: null, seat_limit: workspace.seat_limit ?? null }] }
+    }
     if (sql.startsWith('SELECT COUNT(*)::int AS saved FROM workspace_scans')) {
       return { rows: [{ saved: [...scans.values()].filter(s => s.workspace_id === params[0] && s.source === 'browser').length }] }
     }
@@ -85,10 +94,10 @@ function createApi(options: { plan?: string; members?: string[]; now?: Date } = 
   registerWorkspaceRoutes(app, database)
   registerWorkspaceScanRoutes(app, database)
   registerBrowserScanRoutes(app, database)
-  registerPlanRoutes(app, database, () => now)
+  registerPlanRoutes(app, database, () => now, { configured: false }, options.devOverride ?? false)
   const setUsed = (month: string, count: number) => usage.set(`${WS}:${month}`, count)
   const used = (month: string) => usage.get(`${WS}:${month}`) ?? 0
-  return { app, scans, usage, setUsed, used, now }
+  return { app, scans, usage, setUsed, used, now, workspaces }
 }
 
 const gitScan = (app: ReturnType<typeof Fastify>, token = 'owner-session') => app.inject({
@@ -164,8 +173,8 @@ test('GET plan returns plan, limits, usage and features for each tier', async ()
       })
       assert.deepEqual(body.usage, { month: '2026-12', serverScans: 7, savedBrowserScans: 1, seats })
       assert.deepEqual(body.features, plan === 'team'
-        ? { rbac: true, auditLog: true, prChecks: true, receipts: true }
-        : { rbac: false, auditLog: false, prChecks: false, receipts: false })
+        ? { rbac: true, auditLog: true, prChecks: true, receipts: true, archDiff: true }
+        : { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: plan === 'pro' })
     } finally {
       await api.app.close()
     }
@@ -298,5 +307,112 @@ test('team-only features: audit log, project access, role changes and receipts',
     } finally {
       await api.app.close()
     }
+  }
+})
+
+test('diff: Free answers 403 PLAN_UPGRADE_REQUIRED, Pro and Team get the diff', async () => {
+  for (const plan of ['free', 'pro', 'team']) {
+    const api = createApi({ plan })
+    for (const id of ['scan-base', 'scan-head']) {
+      api.scans.set(id, {
+        id, workspace_id: WS, source: 'git', status: 'succeeded', project_id: 'project-1', graph_json: JSON.parse(GRAPH),
+        created_at: '2026-12-01T00:00:00.000Z'
+      })
+    }
+    try {
+      const response = await api.app.inject({
+        method: 'GET', url: `/api/workspaces/${WS}/scans/scan-head/diff?base=scan-base`, headers: auth()
+      })
+      if (plan === 'free') {
+        assert.equal(response.statusCode, 403, response.body)
+        assert.equal(response.json().code, 'PLAN_UPGRADE_REQUIRED')
+        assert.equal(response.json().feature, 'archDiff')
+      } else {
+        assert.equal(response.statusCode, 200, `${plan}: ${response.body}`)
+        assert.equal(response.json().success, true)
+      }
+    } finally {
+      await api.app.close()
+    }
+  }
+})
+
+test('report and ask stay open on Free', async () => {
+  const api = createApi({ plan: 'free' })
+  api.scans.set('scan-1', {
+    id: 'scan-1', workspace_id: WS, source: 'git', status: 'succeeded', project_id: null,
+    report_json: { summary: 'ok' }, graph_json: JSON.parse(GRAPH)
+  })
+  try {
+    const report = await api.app.inject({ method: 'GET', url: `/api/workspaces/${WS}/scans/scan-1/report`, headers: auth() })
+    assert.notEqual(report.json().code, 'PLAN_UPGRADE_REQUIRED', report.body)
+    const ask = await api.app.inject({
+      method: 'POST', url: `/api/workspaces/${WS}/scans/scan-1/ask`, headers: auth(), payload: { question: 'what imports what?' }
+    })
+    assert.notEqual(ask.statusCode, 403, ask.body)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('dev plan override: 404 unless enabled; enabled only with flag=1 outside production', async () => {
+  const off = createApi()
+  try {
+    const response = await off.app.inject({ method: 'PUT', url: `/api/workspaces/${WS}/plan`, headers: auth(), payload: { plan: 'pro' } })
+    assert.equal(response.statusCode, 404)
+  } finally {
+    await off.app.close()
+  }
+  assert.equal(devPlanOverrideEnabled({}), false)
+  assert.equal(devPlanOverrideEnabled({ ALLOW_DEV_PLAN_OVERRIDE: '1', NODE_ENV: 'production' }), false)
+  assert.equal(devPlanOverrideEnabled({ ALLOW_DEV_PLAN_OVERRIDE: 'true', NODE_ENV: 'development' }), false)
+  assert.equal(devPlanOverrideEnabled({ ALLOW_DEV_PLAN_OVERRIDE: '1', NODE_ENV: 'development' }), true)
+  assert.equal(devPlanOverrideEnabled({ ALLOW_DEV_PLAN_OVERRIDE: '1' }), true)
+
+  // Production with the flag set registers nothing, so the route answers 404.
+  const previous = { flag: process.env.ALLOW_DEV_PLAN_OVERRIDE, env: process.env.NODE_ENV }
+  process.env.ALLOW_DEV_PLAN_OVERRIDE = '1'
+  process.env.NODE_ENV = 'production'
+  const prod = createApi({ devOverride: devPlanOverrideEnabled() })
+  try {
+    const response = await prod.app.inject({ method: 'PUT', url: `/api/workspaces/${WS}/plan`, headers: auth(), payload: { plan: 'pro' } })
+    assert.equal(response.statusCode, 404)
+  } finally {
+    await prod.app.close()
+    if (previous.flag === undefined) delete process.env.ALLOW_DEV_PLAN_OVERRIDE
+    else process.env.ALLOW_DEV_PLAN_OVERRIDE = previous.flag
+    if (previous.env === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = previous.env
+  }
+})
+
+test('dev plan override: owner only, strict validation, updates plan and seat_limit', async () => {
+  const api = createApi({ devOverride: true, members: ['user-member'] })
+  const put = (payload: unknown, token?: string) => api.app.inject({
+    method: 'PUT', url: `/api/workspaces/${WS}/plan`, headers: token ? auth(token) : {}, payload: payload as never
+  })
+  try {
+    assert.equal((await put({ plan: 'pro' })).statusCode, 401)
+    assert.equal((await put({ plan: 'pro' }, 'outsider-session')).statusCode, 404)
+    assert.equal((await put({ plan: 'pro' }, 'admin-session')).statusCode, 403)
+    for (const bad of [{}, { plan: 'enterprise' }, { plan: 'team', seat_limit: 0 }, { plan: 'team', seat_limit: 1.5 },
+      { plan: 'team', seat_limit: '3' }, { plan: 'pro', extra: true }]) {
+      assert.equal((await put(bad, 'owner-session')).statusCode, 400, JSON.stringify(bad))
+    }
+    assert.equal(api.workspaces.get(WS)!.plan, 'free')
+
+    const team = await put({ plan: 'team', seat_limit: 5 }, 'owner-session')
+    assert.equal(team.statusCode, 200, team.body)
+    assert.deepEqual(team.json(), { success: true, workspace: { id: WS, plan: 'team', billing_status: null, seat_limit: 5 } })
+    const plan = await getPlan(api.app, 'owner-session')
+    assert.equal(plan.json().plan, 'team')
+
+    const pro = await put({ plan: 'pro', seat_limit: null }, 'owner-session')
+    assert.equal(pro.statusCode, 200)
+    assert.deepEqual(pro.json().workspace, { id: WS, plan: 'pro', billing_status: null, seat_limit: null })
+    const keep = await put({ plan: 'free' }, 'owner-session')
+    assert.equal(keep.json().workspace.plan, 'free')
+  } finally {
+    await api.app.close()
   }
 })

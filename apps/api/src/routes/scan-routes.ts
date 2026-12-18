@@ -430,6 +430,8 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
       if (!membership) {
         return reply.code(404).send({ success: false, message: 'Workspace not found.' })
       }
+      const diffFeature = await checkFeature(database.query, request.params.workspaceId, 'archDiff')
+      if (!diffFeature.ok) return reply.code(403).send(diffFeature.error)
 
       const baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
       if (!baseId) {
