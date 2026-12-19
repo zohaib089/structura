@@ -12,7 +12,7 @@ export const MINIMAL_START_REACH = 2
 export const DEFAULT_REACH_MAX_DEPTH = 6
 
 /** Folders whose files are poor default entry points even when they link to many nodes. */
-const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|docs?|e2e|specs?)\//i
+const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|samples?|demos?|benches?|benchmarks?|tools?|docs?|e2e|specs?)\//i
 
 /** Python / Django architectural hub filenames preferred over tiny `__main__.py` wrappers. */
 const PYTHON_HUB_NAMES = new Set([
@@ -75,8 +75,17 @@ export function isPythonDunderMainPath(path: string): boolean {
   return baseName(path) === '__main__.py'
 }
 
-function isPythonHubName(path: string): boolean {
-  return PYTHON_HUB_NAMES.has(baseName(path))
+const GO_HUB_ENTRY = /^(?:main\.go|(?:[^/]+\/)*cmd\/[^/]+\/main\.go)$/
+const RUST_HUB_ENTRY = /^(?:.+\/)?src\/(?:main|lib)\.rs$/
+const JVM_HUB_ENTRY = /(?:^|\/)src\/main\/(?:java|kotlin)\/(?:.+\/)?(?:Main|[A-Z][A-Za-z0-9_]*Application)\.(?:java|kt)$/
+
+function isArchitecturalHubPath(path: string): boolean {
+  return (
+    PYTHON_HUB_NAMES.has(baseName(path)) ||
+    GO_HUB_ENTRY.test(path) ||
+    RUST_HUB_ENTRY.test(path) ||
+    JVM_HUB_ENTRY.test(path)
+  )
 }
 
 function entryConfidenceOf(file: FileNode): number {
@@ -197,8 +206,8 @@ function compareDunderVsArchitectural(a: RankedEntryCandidate, b: RankedEntryCan
   // wrapper (<= 3 files) compared against a connected architectural hub (manage.py, wsgi.py, etc.).
   const otherWins =
     other.internalFileReach >= dunder.internalFileReach ||
-    (dunder.isEffectiveDeadEnd && isPythonHubName(other.path)) ||
-    (dunder.internalFileReach <= 3 && isPythonHubName(other.path) && other.internalFileReach >= 2)
+    (dunder.isEffectiveDeadEnd && isArchitecturalHubPath(other.path)) ||
+    (dunder.internalFileReach <= 3 && isArchitecturalHubPath(other.path) && other.internalFileReach >= 2)
   if (!otherWins) return 0
   return a.isPythonDunderMain ? 1 : -1
 }
@@ -223,8 +232,8 @@ function compareFallbackHubs(a: RankedEntryCandidate, b: RankedEntryCandidate): 
   if (a.isSideFile !== b.isSideFile) return a.isSideFile ? 1 : -1
   if (a.internalFileReach !== b.internalFileReach) return b.internalFileReach - a.internalFileReach
   if (a.internalReach !== b.internalReach) return b.internalReach - a.internalReach
-  const aHub = isPythonHubName(a.path)
-  const bHub = isPythonHubName(b.path)
+  const aHub = isArchitecturalHubPath(a.path)
+  const bHub = isArchitecturalHubPath(b.path)
   if (aHub !== bHub) return aHub ? -1 : 1
   if (a.isPythonDunderMain !== b.isPythonDunderMain) return a.isPythonDunderMain ? 1 : -1
   if (a.inDegree !== b.inDegree) return b.inDegree - a.inDegree

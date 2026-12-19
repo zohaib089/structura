@@ -3,7 +3,11 @@
   "summary": {
     "nodes": 12,
     "edges": 15,
-    "files": 5
+    "files": 5,
+    "entryCandidates": {
+      "files": 1,
+      "candidates": 1
+    }
   },
   "coverage": {
     "files": {
@@ -109,6 +113,20 @@
       "parse": {
         "status": "parsed"
       },
+      "entryCandidate": {
+        "reason": "conventional-name",
+        "provenance": "INFERRED"
+      },
+      "entryCandidates": [
+        {
+          "reason": "conventional-name",
+          "evidence": {
+            "source": "main.go",
+            "pointer": "main.go#/conventional"
+          },
+          "confidence": 0.65
+        }
+      ],
       "hotspot": {
         "score": 50
       }

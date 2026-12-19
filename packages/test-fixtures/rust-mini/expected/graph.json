@@ -3,7 +3,11 @@
   "summary": {
     "nodes": 11,
     "edges": 22,
-    "files": 5
+    "files": 5,
+    "entryCandidates": {
+      "files": 1,
+      "candidates": 1
+    }
   },
   "coverage": {
     "files": {
@@ -131,6 +135,20 @@
       "parse": {
         "status": "parsed"
       },
+      "entryCandidate": {
+        "reason": "conventional-name",
+        "provenance": "INFERRED"
+      },
+      "entryCandidates": [
+        {
+          "reason": "conventional-name",
+          "evidence": {
+            "source": "src/main.rs",
+            "pointer": "src/main.rs#/conventional"
+          },
+          "confidence": 0.65
+        }
+      ],
       "hotspot": {
         "score": 50
       }

@@ -95,3 +95,65 @@ test('findEntryCandidates recognizes Python and Django framework entry points ou
   assert.equal(result.get('tests/wsgi.py'), undefined)
   assert.equal(result.get('tests/urls.py'), undefined)
 })
+
+test('findEntryCandidates recognizes Go, Rust, and Java/Kotlin entry points outside side folders', () => {
+  const polyFiles = new Set([
+    // Go
+    'main.go',
+    'cmd/server/main.go',
+    'cmd/worker/main.go',
+    'pkg/service/handler.go',
+    'examples/hello/main.go',
+    'tools/codegen/main.go',
+    // Rust
+    'src/main.rs',
+    'src/lib.rs',
+    'crates/api/src/main.rs',
+    'crates/core/src/lib.rs',
+    'examples/demo.rs',
+    'examples/sample/src/main.rs',
+    'benches/perf.rs',
+    'benches/suite/src/main.rs',
+    'tests/integration.rs',
+    // Java / Kotlin
+    'src/main/java/com/acme/OrderServiceApplication.java',
+    'src/main/java/com/acme/Main.java',
+    'src/main/java/com/acme/util/Helper.java',
+    'src/test/java/com/acme/OrderServiceApplication.java',
+    'src/main/kotlin/com/acme/AppApplication.kt',
+    'src/main/kotlin/com/acme/Main.kt',
+    'src/test/kotlin/com/acme/Main.kt',
+    'examples/demo/src/main/java/com/acme/Main.java'
+  ])
+
+  const result = findEntryCandidates(polyFiles, () => undefined, () => undefined)
+
+  // Go
+  assert.equal(result.get('main.go')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('cmd/server/main.go')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('cmd/worker/main.go')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('pkg/service/handler.go'), undefined)
+  assert.equal(result.get('examples/hello/main.go'), undefined)
+  assert.equal(result.get('tools/codegen/main.go'), undefined)
+
+  // Rust
+  assert.equal(result.get('src/main.rs')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('src/lib.rs')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('crates/api/src/main.rs')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('crates/core/src/lib.rs')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('examples/demo.rs'), undefined)
+  assert.equal(result.get('examples/sample/src/main.rs'), undefined)
+  assert.equal(result.get('benches/perf.rs'), undefined)
+  assert.equal(result.get('benches/suite/src/main.rs'), undefined)
+  assert.equal(result.get('tests/integration.rs'), undefined)
+
+  // Java / Kotlin
+  assert.equal(result.get('src/main/java/com/acme/OrderServiceApplication.java')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('src/main/java/com/acme/Main.java')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('src/main/kotlin/com/acme/AppApplication.kt')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('src/main/kotlin/com/acme/Main.kt')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('src/main/java/com/acme/util/Helper.java'), undefined)
+  assert.equal(result.get('src/test/java/com/acme/OrderServiceApplication.java'), undefined)
+  assert.equal(result.get('src/test/kotlin/com/acme/Main.kt'), undefined)
+  assert.equal(result.get('examples/demo/src/main/java/com/acme/Main.java'), undefined)
+})
