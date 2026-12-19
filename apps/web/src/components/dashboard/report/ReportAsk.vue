@@ -17,6 +17,7 @@ import {
   type MessageCodeContext
 } from '../../../viewer/graph-message-codes'
 import { pricingMessages } from '../../../services/pricing-messages'
+import { billingMessages } from '../../../services/billing-messages'
 import Button from '../../ui/Button.vue'
 import Input from '../../ui/Input.vue'
 import ProUpgradePrompt from '../ProUpgradePrompt.vue'
@@ -53,6 +54,7 @@ const emit = defineEmits<{
 const limited = computed(() => typeof props.questionsLeft === 'number')
 const outOfQuestions = computed(() => limited.value && (props.questionsLeft ?? 0) <= 0)
 const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
+const upgradeLabel = computed(() => billingMessages(props.locale ?? 'en').upgradeToPro)
 
 const visible = computed(() => hasHostedAskContext(props.workspaceId, props.scanId))
 
@@ -174,6 +176,8 @@ function onStarter(text: string) {
       :locale="locale ?? 'en'"
       :title="gateCopy.gateQaLimitTitle"
       :body="gateCopy.gateQaLimitBody(questionsMax ?? 0)"
+      :cta-label="upgradeLabel"
+      :workspace-id="workspaceId"
     />
     <div v-else class="card">
       <p v-if="limited" class="quota" data-testid="ask-quota">

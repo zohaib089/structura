@@ -123,6 +123,10 @@ describe('Free-tier gating in the scan report summary', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="ask-form"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="ask-limit"]').text()).toContain('Free includes 3 plain-English questions per session')
+    const upgrade = wrapper.get('[data-testid="ask-limit"] [data-testid="pro-upgrade-link"]')
+    expect(upgrade.text()).toBe('Upgrade to Pro')
+    expect(upgrade.attributes('href')).toMatch(/^\/en\/pricing\?workspace=/)
+    expect(sessionStorage.getItem('atlasmith.freeQaQuestionsUsed')).toBe('3')
     // The last answer stays readable.
     expect(wrapper.find('[data-testid="ask-answer"]').exists()).toBe(true)
   })
