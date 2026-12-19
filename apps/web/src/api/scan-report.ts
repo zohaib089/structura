@@ -31,6 +31,11 @@ function reportPath(workspaceId: string, scanId: string): string {
   return `/workspaces/${encodeURIComponent(workspaceId)}/scans/${encodeURIComponent(scanId)}/report`
 }
 
+/** The scan exists but has no report (e.g. a browser scan that only saved a graph). */
+export class ScanReportUnavailableError extends Error {
+  readonly status = 404
+}
+
 export async function getScanReport(workspaceId: string, scanId: string): Promise<ScanReportV1> {
   const session = getCurrentSession()
   if (!session) throw new Error('Your session has expired. Please sign in again.')
@@ -40,6 +45,9 @@ export async function getScanReport(workspaceId: string, scanId: string): Promis
   })
   const result = await readJsonResponse(response)
 
+  if (response.status === 404) {
+    throw new ScanReportUnavailableError(apiFailureMessage(result, response.status))
+  }
   if (response.status === 409) {
     throw new Error(apiFailureMessage(result, response.status))
   }

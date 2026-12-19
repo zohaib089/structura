@@ -8,6 +8,7 @@ import {
   rememberLastWorkspaceId,
   resolveDashboardEntryPath,
   scanGraphPath,
+  scanOpenPath,
   scanReportPath,
   workspaceActivityPath,
   workspaceMembersPath,
@@ -46,5 +47,13 @@ describe('dashboard routes', () => {
     expect(resolveDashboardEntryPath('en', ['ws-other', 'ws-remembered'])).toBe('/en/w/ws-remembered')
     expect(resolveDashboardEntryPath('en', ['ws-only'])).toBe('/en/w/ws-only')
     expect(resolveDashboardEntryPath('en', [])).toBe('/en/w/pending')
+  })
+
+  it('opens browser scans on the graph and other scans on the report', () => {
+    expect(scanOpenPath('en', 'ws-1', 'default', { id: 'scan-b', source: 'browser' })).toBe(
+      '/en/w/ws-1/projects/default/scans/scan-b/graph'
+    )
+    expect(scanOpenPath('pt', 'ws-1', 'p-1', { id: 'scan-g', source: 'git' })).toBe('/pt/w/ws-1/projects/p-1/scans/scan-g')
+    expect(scanOpenPath('en', 'ws-1', 'default', { id: 'scan-u' })).toBe('/en/w/ws-1/projects/default/scans/scan-u')
   })
 })

@@ -18,6 +18,7 @@ function makeMacOsFixtureZip(): { name: string; mimeType: string; buffer: Buffer
 }
 
 interface SavedState {
+  reportMissing?: boolean
   savedGraph: { nodes: Array<{ id?: string; path?: string; kind?: string }>; edges: Array<unknown> } | null
   savedScan: Record<string, unknown> | null
 }
@@ -116,6 +117,7 @@ async function setupDashboard(page: Page, options: { hitLimit?: boolean } = {}):
       return json({ success: true, graph: state.savedGraph })
     }
     if (path === '/api/workspaces/workspace-1/scans/scan-browser-1/report') {
+      if (state.reportMissing) return json({ success: false, message: 'Report is not available for this scan.' }, 404)
       return json({
         success: true,
         report: {
@@ -182,6 +184,22 @@ test.describe('dashboard local Folder & Zip scan on Free workspace', () => {
         fileNodes: fileNodes.length, sample: fileNodes.slice(0, 6).map(n => n.path)
       }))
     }
+  })
+
+  test('browser scan report URL with no report (404) redirects to the graph without the connection error', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const state = await setupDashboard(page)
+    await page.goto('/en/w/workspace-1/new', { waitUntil: 'networkidle' })
+    await page.getByRole('tab', { name: /zip/i }).click()
+    await page.locator('[data-testid="open-zip-source"] input[type="file"]').setInputFiles(makeMacOsFixtureZip())
+    await page.waitForURL(/\/scans\/scan-browser-1\/graph/, { timeout: 60000 })
+    state.reportMissing = true
+    await page.goto('/en/w/workspace-1/projects/default/scans/scan-browser-1', { waitUntil: 'networkidle' })
+    await page.waitForURL(/\/scans\/scan-browser-1\/graph$/, { timeout: 15000 })
+    await expect(page.getByText('We could not load this report')).toHaveCount(0)
+    await expect(page.getByTestId('graph-level-toggle')).toBeVisible({ timeout: 15000 })
+    await page.waitForTimeout(2000)
+    await page.screenshot({ path: '/workspace/graph-visual/browser-scan-report-fix/report-404-redirected-graph.png' })
   })
 
   test('shows NoticeDialog with upgrade link on 403 PLAN_LIMIT_REACHED (desktop and mobile)', async ({ page }) => {

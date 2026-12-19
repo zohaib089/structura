@@ -16,7 +16,7 @@ import {
   openProjectPath,
   projectAccessPath,
   projectGraphPath,
-  scanReportPath,
+  scanOpenPath,
   workspaceScansPath
 } from '../../services/dashboard-routes'
 import Button from '../ui/Button.vue'
@@ -284,7 +284,7 @@ onMounted(() => {
         <li v-for="scan in recentScans" :key="scan.id">
           <RouterLink
             class="projects-home__strip-item"
-            :to="scanReportPath(locale, workspaceId, 'default', scan.id)"
+            :to="scanOpenPath(locale, workspaceId, 'default', scan)"
           >
             <span class="projects-home__strip-title">{{ scanCopy.scanSourceLabel(scan) }}</span>
             <span class="projects-home__strip-meta">
