@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * ToastStack - renders the useToast() queue. Mount once per app (App.vue, standalone viewer).
- * Bottom-right on desktop (16px inset), top-centre full width under 640px. Newest on top,
+ * Bottom-right on desktop (16px inset), full width under 640px, below the mobile top bar. Newest on top,
  * max 3 visible then a "+N more" chip. Flat surface, 1px border, left accent bar.
  * The region (aria-label "Notifications") stays in the DOM so live announcements fire.
  */
@@ -269,7 +269,8 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
 
 @media (max-width: 639px) {
   .toast-stack {
-    inset-block-start: var(--space-4);
+    /* Below the mobile top bar (and notch), so it never covers the menu or header controls. */
+    inset-block-start: calc(env(safe-area-inset-top, 0px) + var(--shell-topbar-height, 56px) + var(--space-2));
     inset-block-end: auto;
     inset-inline: var(--space-4);
     inline-size: auto;

@@ -2491,6 +2491,9 @@ button:disabled { opacity: var(--alpha-40); }
   cursor: pointer;
 }
 .tour-chip.has-tips { inset-block-end: calc(var(--space-3) + 2.25rem + var(--space-2)); }
+/* Embedded: the footer overlays the stage, so lift the chip above it instead of over the edge legend. */
+.viewer.viewer-radial.viewer-embedded .tour-chip { inset-block-end: calc(var(--viewer-statusbar-height, 0px) + var(--space-3)); }
+.viewer.viewer-radial.viewer-embedded .tour-chip.has-tips { inset-block-end: calc(var(--viewer-statusbar-height, 0px) + var(--space-3) + 2.25rem + var(--space-2)); }
 .tour-chip[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .tour-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 640px) {
