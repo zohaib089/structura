@@ -18,12 +18,20 @@ const props = withDefaults(
     /** Smaller padding, for menus and tight cards. */
     compact?: boolean
     headingLevel?: 'h3' | 'h4' | 'p'
+    /** Overrides the default "See plans" link text. */
+    ctaLabel?: string
+    /** Keeps the workspace on the pricing link (?workspace=<id>). */
+    workspaceId?: string | null
   }>(),
   { compact: false, headingLevel: 'h4' }
 )
 
 const copy = computed(() => pricingMessages(props.locale))
-const pricingHref = computed(() => localizedPath(props.locale, '/pricing'))
+const pricingHref = computed(() => {
+  const base = localizedPath(props.locale, '/pricing')
+  const id = props.workspaceId?.trim()
+  return id ? base + '?workspace=' + encodeURIComponent(id) : base
+})
 </script>
 
 <template>
@@ -34,7 +42,7 @@ const pricingHref = computed(() => localizedPath(props.locale, '/pricing'))
     </div>
     <p class="pro-prompt__body">{{ body }}</p>
     <RouterLink class="pro-prompt__link" :to="pricingHref" data-testid="pro-upgrade-link">
-      <span>{{ copy.gateSeePlans }}</span>
+      <span>{{ ctaLabel || copy.gateSeePlans }}</span>
       <ArrowRight class="pro-prompt__arrow" :size="14" aria-hidden="true" />
     </RouterLink>
   </div>
