@@ -4,7 +4,8 @@ import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { GraphTooLargeError, getScanGraph, listScans } from '../../api/scans'
+import { GraphTooLargeError, ModuleNotFoundError, getScanGraph, getScanModuleSubgraph, listScans } from '../../api/scans'
+import { modulePathFromNodeId, type ModuleSubgraphSummary } from '../../services/module-graph'
 import { getScanFileMeta } from '../../api/scan-file-meta'
 import { getScanReport } from '../../api/scan-report'
 import { resolveGraphFindings, resolvePathSeverityCounts } from '../../viewer/project-findings'
@@ -47,7 +48,22 @@ const graphDocument = ref<GraphDocument | null>(null)
 const resolvedScanId = ref<string | null>(null)
 const MODULE_DEPTHS = [1, 2, 3] as const
 type ModuleDepth = (typeof MODULE_DEPTHS)[number]
-const graphLevel = ref<'full' | 'module'>('full')
+const graphLevel = ref<'full' | 'module' | 'subgraph'>('full')
+/** Module overview node the user picked (path), offered as "Open module". */
+const selectedModulePath = ref<string | null>(null)
+/** Summary of the module subgraph being shown (level 'subgraph'). */
+const activeModule = ref<ModuleSubgraphSummary | null>(null)
+const moduleNotice = ref('')
+const isRtl = computed(() => locale.value === 'ur')
+const activeModuleSummary = computed(() => {
+  const active = activeModule.value
+  if (!active) return ''
+  const prefix = active.module.replace(/\/+$/, '') + '/'
+  const files = graphDocument.value?.nodes.filter(n => { const path = 'path' in n && typeof n.path === 'string' ? n.path : ''; return n.kind === 'file' && (path === active.module || path.startsWith(prefix)) }).length ?? active.internalNodeCount
+  return scanCopy.value.moduleSubgraphSummary
+    .replace('{files}', String(files))
+    .replace('{neighbors}', String(active.boundaryNodeCount))
+})
 const moduleDepth = ref<ModuleDepth>(2)
 const fellBack = ref(false)
 
@@ -86,6 +102,9 @@ async function resolveScanId(): Promise<string | null> {
 
 async function loadGraph() {
   if (!props.workspaceId) return
+  if (graphLevel.value === 'subgraph') graphLevel.value = 'module'
+  activeModule.value = null
+  selectedModulePath.value = null
   if (props.prefetchedGraph && props.scanId && graphLevel.value === 'full') {
     graphDocument.value = props.prefetchedGraph
     resolvedScanId.value = props.scanId
@@ -131,6 +150,42 @@ function setLevel(level: 'full' | 'module') {
   if (graphLevel.value === level || loading.value) return
   graphLevel.value = level
   fellBack.value = false
+  moduleNotice.value = ''
+  void loadGraph()
+}
+
+function onSelectNode(id: string | null) {
+  selectedModulePath.value = graphLevel.value === 'module' ? modulePathFromNodeId(id) : null
+}
+
+async function openModule(path: string | null = selectedModulePath.value) {
+  const scanId = resolvedScanId.value
+  if (!path || !scanId || loading.value || graphLevel.value !== 'module') return
+  loading.value = true
+  moduleNotice.value = ''
+  fellBack.value = false
+  try {
+    const result = await getScanModuleSubgraph(props.workspaceId, scanId, path)
+    graphDocument.value = result.graph
+    activeModule.value = result.subgraph
+    graphLevel.value = 'subgraph'
+    selectedModulePath.value = null
+  } catch (cause) {
+    moduleNotice.value =
+      cause instanceof ModuleNotFoundError
+        ? scanCopy.value.moduleNotFoundNotice
+        : cause instanceof GraphTooLargeError
+          ? scanCopy.value.moduleTooLargeNotice
+          : cause instanceof Error ? cause.message : scanCopy.value.loadScanGraphError
+  } finally {
+    loading.value = false
+  }
+}
+
+function backToModuleOverview() {
+  if (loading.value) return
+  graphLevel.value = 'module'
+  moduleNotice.value = ''
   void loadGraph()
 }
 
@@ -146,6 +201,7 @@ watch(
     graphLevel.value = 'full'
     moduleDepth.value = 2
     fellBack.value = false
+    moduleNotice.value = ''
     void loadGraph()
   },
   { immediate: true }
@@ -180,6 +236,24 @@ watch(
           >{{ depth }}</button>
         </div>
       </div>
+      <button
+        v-if="graphLevel === 'module' && selectedModulePath"
+        type="button"
+        class="graph-open-module"
+        data-testid="graph-open-module"
+        :disabled="loading"
+        @click="openModule()"
+      >{{ scanCopy.openModule }} <bdi class="graph-module-path">{{ selectedModulePath }}</bdi></button>
+      <div v-if="graphLevel === 'subgraph' && activeModule" class="graph-module-crumb" data-testid="graph-module-breadcrumb">
+        <button type="button" class="graph-crumb-back" data-testid="graph-back-to-modules" :disabled="loading" @click="backToModuleOverview">
+          <span aria-hidden="true">{{ isRtl ? '→' : '←' }}</span> {{ scanCopy.backToModuleOverview }}
+        </button>
+        <span class="graph-module-chip" data-testid="graph-module-chip" :title="activeModule.module">
+          <span class="sr-only">{{ scanCopy.activeModuleLabel }}: </span><bdi class="graph-module-path">{{ activeModule.module }}</bdi>
+          <span class="graph-module-chip-meta">· {{ activeModuleSummary }}</span>
+        </span>
+      </div>
+      <p v-if="moduleNotice" class="graph-level-notice" role="status" data-testid="graph-module-notice">{{ moduleNotice }}</p>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
     </div>
     <div v-if="loading" class="state-card" role="status">{{ scanCopy.loadingScanGraph }}</div>
@@ -193,12 +267,13 @@ watch(
       :panel-prefs="localViewerPanelPrefs"
       :locale="locale"
       :shell-theme="shellTheme"
-      :key="`${graphLevel}:${graphLevel === 'module' ? moduleDepth : 'full'}`"
+      :key="`${graphLevel}:${graphLevel === 'module' ? moduleDepth : graphLevel === 'subgraph' ? activeModule?.module : 'full'}`"
       :graph-document="graphDocument"
       :focus-path="focusPath"
       :path-severity-counts="severityCounts"
       :scan-findings="findings"
       :load-file-summary="loadFileSummary"
+      @select-node="onSelectNode"
     />
   </div>
 </template>
@@ -280,6 +355,71 @@ watch(
 .graph-depth-buttons button[aria-pressed='true'] {
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
+}
+.graph-open-module,
+.graph-crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--button-primary-border);
+  border-radius: var(--r-sm);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.graph-crumb-back {
+  border-color: var(--color-border);
+  background: transparent;
+  color: inherit;
+}
+.graph-module-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 22ch;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+.graph-module-crumb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.graph-module-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.graph-module-chip .graph-module-path {
+  display: inline-block;
+  max-inline-size: 28ch;
+}
+.graph-module-chip-meta {
+  color: var(--color-text-muted, inherit);
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .graph-level-notice {
   margin: 0;

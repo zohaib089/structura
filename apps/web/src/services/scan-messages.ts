@@ -70,6 +70,12 @@ export interface ScanMessages {
   moduleFallbackNotice: string
   moduleDepthLabel: string
   moduleDepthShort: string
+  openModule: string
+  backToModuleOverview: string
+  moduleSubgraphSummary: string
+  moduleNotFoundNotice: string
+  moduleTooLargeNotice: string
+  activeModuleLabel: string
   archiveLimitLabel: string
 }
 
@@ -178,7 +184,13 @@ const en: ScanMessages = {
   fullGraph: 'Full graph',
   moduleFallbackNotice: 'This graph is too large to show in full, so Atlasmith opened the Module overview instead.',
   moduleDepthLabel: 'Module depth',
-  moduleDepthShort: 'Depth'
+  moduleDepthShort: 'Depth',
+  openModule: "Open module",
+  backToModuleOverview: "Module overview",
+  moduleSubgraphSummary: "{files} files, {neighbors} neighbors",
+  moduleNotFoundNotice: "Atlasmith couldn't find that module in this scan, so you're still in the Module overview.",
+  moduleTooLargeNotice: "That module is too large to open on its own, so you're still in the Module overview.",
+  activeModuleLabel: "Active module"
 }
 
 export function scanMessages(locale: WebLocale): ScanMessages {
