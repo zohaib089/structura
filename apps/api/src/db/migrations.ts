@@ -398,6 +398,23 @@ const migrations: Migration[] = [
         processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `
+  },
+  {
+    version: '018_browser_scan_durability',
+    sql: `
+      CREATE INDEX IF NOT EXISTS workspace_scans_browser_workspace_created_idx
+        ON workspace_scans (workspace_id, created_at DESC)
+        WHERE source = 'browser';
+      CREATE TABLE IF NOT EXISTS browser_scan_idempotency_keys (
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        idempotency_key TEXT NOT NULL,
+        scan_id TEXT NOT NULL REFERENCES workspace_scans(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (workspace_id, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS browser_scan_idempotency_keys_created_idx
+        ON browser_scan_idempotency_keys (created_at);
+    `
   }
 ]
 

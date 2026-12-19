@@ -265,3 +265,88 @@ test('optional Idempotency-Key deduplicates retries and rejects invalid keys', a
     await api.app.close()
   }
 })
+
+test('durable mode uses DB-backed workspace rate limit and idempotency keys across app instances', async () => {
+  const scans = new Map<string, Record<string, unknown>>()
+  const idempotency = new Map<string, { scanId: string; createdAt: number }>()
+  const memberships = new Map([['workspace-1:user-1', 'member']])
+  const sessions = new Map([[hash('valid-session'), 'user-1']])
+  const query: WorkspaceQuery = async (text, params = []) => {
+    if (text.startsWith('SELECT user_id FROM auth_sessions')) {
+      const userId = sessions.get(String(params[0]))
+      return { rows: userId ? [{ user_id: userId }] : [] }
+    }
+    if (text.startsWith('SELECT role FROM workspace_members')) {
+      const role = memberships.get(`${String(params[0])}:${String(params[1])}`)
+      return { rows: role ? [{ role }] : [] }
+    }
+    if (text.includes('FROM browser_scan_idempotency_keys k')) {
+      const entry = idempotency.get(`${String(params[0])}:${String(params[1])}`)
+      const ttlMs = Number(params[2])
+      if (!entry || Date.now() - entry.createdAt >= ttlMs) return { rows: [] }
+      const scan = scans.get(entry.scanId)
+      return { rows: scan ? [scan] : [] }
+    }
+    if (text.includes('AS upload_count')) {
+      const windowMs = Number(params[1])
+      const cutoff = Date.now() - windowMs
+      const recent = [...scans.values()].filter(s => s.workspace_id === params[0] && s.source === 'browser' && Date.parse(String(s.created_at)) > cutoff)
+      const oldest = recent.length > 0 ? new Date(Math.min(...recent.map(s => Date.parse(String(s.created_at))))) : null
+      return { rows: [{ upload_count: recent.length, oldest_created_at: oldest }] }
+    }
+    if (text.startsWith('INSERT INTO workspace_scans')) {
+      const row = {
+        id: params[0], workspace_id: params[1], requested_by: params[2], source: 'browser', project_id: params[3],
+        status: 'succeeded', step: null, graph_json: JSON.parse(String(params[4])), source_url: null, source_branch: null,
+        error_message: null, created_at: (params[5] as Date).toISOString(), updated_at: (params[5] as Date).toISOString(),
+        started_at: (params[5] as Date).toISOString(), finished_at: (params[5] as Date).toISOString()
+      }
+      scans.set(String(params[0]), row)
+      return { rows: [row] }
+    }
+    if (text.startsWith('INSERT INTO browser_scan_idempotency_keys')) {
+      idempotency.set(`${String(params[0])}:${String(params[1])}`, { scanId: String(params[2]), createdAt: Date.now() })
+      return { rows: [] }
+    }
+    if (text.startsWith('SELECT plan FROM workspaces')) return { rows: [{ plan: 'pro' }] }
+    return { rows: [] }
+  }
+  const database: WorkspaceDatabase = { query, transaction: op => op(query) }
+  const build = () => {
+    const app = Fastify({ logger: false })
+    registerBrowserScanRoutes(
+      app,
+      database,
+      { maxBodyBytes: 1024 * 1024, maxNodes: 1000, maxEdges: 1000, maxPerUser: 10, maxPerWorkspace: 2, windowMs: 3_600_000 },
+      undefined,
+      undefined,
+      undefined,
+      { durable: true }
+    )
+    return app
+  }
+  const app1 = build()
+  const app2 = build()
+  try {
+    const first = await app1.inject({
+      method: 'POST', url: URL_, headers: { ...auth(), 'idempotency-key': 'durable-k1' }, payload: GRAPH
+    })
+    assert.equal(first.statusCode, 201, first.body)
+    // Replaying against a brand-new Fastify instance returns the original scan from DB.
+    const replay = await app2.inject({
+      method: 'POST', url: URL_, headers: { ...auth(), 'idempotency-key': 'durable-k1' }, payload: GRAPH
+    })
+    assert.equal(replay.statusCode, 201, replay.body)
+    assert.equal(replay.json().scan.id, first.json().scan.id)
+    assert.equal(scans.size, 1)
+
+    // Second distinct upload succeeds; third hits DB-backed per-workspace limit even on app2.
+    assert.equal((await app1.inject({ method: 'POST', url: URL_, headers: auth(), payload: GRAPH })).statusCode, 201)
+    const limited = await app2.inject({ method: 'POST', url: URL_, headers: auth(), payload: GRAPH })
+    assert.equal(limited.statusCode, 429)
+    assert.ok(Number(limited.headers['retry-after']) > 0)
+  } finally {
+    await app1.close()
+    await app2.close()
+  }
+})

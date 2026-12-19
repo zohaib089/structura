@@ -75,7 +75,7 @@ app.get('/health', async () => {
 
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
-registerBrowserScanRoutes(app, workspaceDatabase)
+registerBrowserScanRoutes(app, workspaceDatabase, undefined, undefined, undefined, undefined, { durable: true })
 const billingConfig = billingConfigFromEnv()
 registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)
 registerBillingRoutes(app, workspaceDatabase, {
