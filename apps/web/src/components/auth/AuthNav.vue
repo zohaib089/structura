@@ -8,6 +8,7 @@ import LocaleSwitcher from '../layout/LocaleSwitcher.vue'
 import ThemeToggle from '../layout/ThemeToggle.vue'
 import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
 import { navigationMessages } from '../../services/navigation-messages'
+import { landingNavMessages } from '../../services/landing-nav-messages'
 import { getCurrentSession, logoutUser } from '../../services/auth'
 
 const route = useRoute()
@@ -19,6 +20,7 @@ const locale = computed(() => {
   return resolvePreferredWebLocale(readLocalePreference(), navigator.languages)
 })
 const messages = computed(() => navigationMessages(locale.value))
+const actionMessages = computed(() => landingNavMessages(locale.value))
 const isAuthenticated = computed(() =>
   Boolean(route.fullPath) && getCurrentSession() !== null
 )
@@ -65,15 +67,15 @@ async function handleLogout() {
 
         <ThemeToggle :label="messages.toggleTheme" />
 
+        <RouterLink :to="`/${locale}/scan`" class="btn-login" data-testid="auth-nav-try-scan">
+          {{ actionMessages.tryScan }}
+        </RouterLink>
         <button v-if="hostedAppEnabled && isAuthenticated" type="button" class="btn-signup" @click="handleLogout">
           {{ messages.logOut }}
         </button>
-        <template v-else-if="hostedAppEnabled">
-          <RouterLink :to="`/${locale}/auth/login`" class="btn-login">{{ messages.logIn }}</RouterLink>
-          <RouterLink :to="`/${locale}/auth/signup?plan=enterprise`" class="btn-signup">
-            {{ messages.launchApp }}
-          </RouterLink>
-        </template>
+        <RouterLink v-else-if="hostedAppEnabled" :to="`/${locale}/auth/login`" class="btn-signup" data-testid="auth-nav-login">
+          {{ messages.logIn }}
+        </RouterLink>
       </div>
     </div>
   </header>

@@ -290,6 +290,12 @@ export default {
   outline-offset: 2px;
 }
 
+@media (min-width: 901px) {
+  .shell-backdrop { display: none; }
+  .shell-sidebar { grid-column: 1; grid-row: 1; }
+  .shell-main { grid-column: 2; grid-row: 1; }
+}
+
 @media (max-width: 900px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
   .shell-menu-button { display: inline-flex; }

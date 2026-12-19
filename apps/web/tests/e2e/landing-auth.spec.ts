@@ -358,7 +358,9 @@ test('authenticated navbar logs out instead of showing launch links', async ({ p
 
   await expect(page).toHaveURL(/\/en\/auth\/login$/)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toBeVisible()
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Launch app' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Try the scan' })).toHaveAttribute('href', '/en/scan')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Launch app' })).toHaveCount(0)
+  await expect(page.getByRole('banner').locator('a[href*="plan=enterprise"]')).toHaveCount(0)
 })
 
 test('dashboard navigation opens graph insights and manages workspace invitations', async ({ page }) => {

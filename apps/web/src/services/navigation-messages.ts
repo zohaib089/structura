@@ -10,7 +10,6 @@ export interface NavigationMessages {
   brandTagline: string
   logIn: string
   logOut: string
-  launchApp: string
 }
 
 /**
@@ -25,7 +24,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'Your architecture, owned and verified.',
     logIn: 'Log in',
     logOut: 'Log out',
-    launchApp: 'Launch app',
   },
   pt: {
     home: 'Voltar ao início',
@@ -35,7 +33,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'A sua arquitetura, sob o seu controlo e verificada.',
     logIn: 'Entrar',
     logOut: 'Sair',
-    launchApp: 'Abrir aplicativo',
   },
   it: {
     home: 'Torna alla pagina iniziale',
@@ -45,7 +42,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'La tua architettura, sotto il tuo controllo e verificata.',
     logIn: 'Accedi',
     logOut: 'Esci',
-    launchApp: 'Apri app',
   },
   fr: {
     home: 'Retour à l’accueil',
@@ -55,7 +51,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'Votre architecture, maîtrisée et vérifiée.',
     logIn: 'Connexion',
     logOut: 'Déconnexion',
-    launchApp: 'Ouvrir l’application',
   },
   nl: {
     home: 'Terug naar home',
@@ -65,7 +60,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'Je architectuur, in eigen beheer en geverifieerd.',
     logIn: 'Inloggen',
     logOut: 'Uitloggen',
-    launchApp: 'App openen',
   },
   es: {
     home: 'Volver al inicio',
@@ -75,7 +69,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'Tu arquitectura, bajo tu control y verificada.',
     logIn: 'Iniciar sesión',
     logOut: 'Cerrar sesión',
-    launchApp: 'Abrir aplicación',
   },
   ja: {
     home: 'ホームに戻る',
@@ -85,7 +78,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'あなたのアーキテクチャを、自分の手で、確かな根拠とともに。',
     logIn: 'ログイン',
     logOut: 'ログアウト',
-    launchApp: 'アプリを開く',
   },
   'zh-Hans': {
     home: '返回首页',
@@ -95,7 +87,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: '你的架构，自主掌控，有据可查。',
     logIn: '登录',
     logOut: '退出登录',
-    launchApp: '打开应用',
   },
   hi: {
     home: 'मुखपृष्ठ पर वापस जाएँ',
@@ -105,7 +96,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'आपका आर्किटेक्चर, आपके नियंत्रण में और सत्यापित।',
     logIn: 'लॉग इन करें',
     logOut: 'लॉग आउट करें',
-    launchApp: 'ऐप खोलें',
   },
   ur: {
     home: 'صفحۂ اول پر واپس جائیں',
@@ -115,7 +105,6 @@ const messages: Record<WebLocale, NavigationMessages> = {
     brandTagline: 'آپ کا آرکیٹیکچر، آپ کے اختیار میں اور تصدیق شدہ۔',
     logIn: 'لاگ اِن',
     logOut: 'لاگ آؤٹ',
-    launchApp: 'ایپ کھولیں',
   }
 }
 
