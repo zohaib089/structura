@@ -17,6 +17,7 @@ import { canAccessProjectScan, hasProjectAccess } from '../services/project-acce
 import { checkFeature, reserveServerScan, upgradeRequired, workspacePlan, type PlanError } from '../services/entitlements.js'
 import { PLAN_CONFIG } from '../config/plans.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
+import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -381,11 +382,22 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
     }
   )
 
-  app.get<{ Params: { workspaceId: string; scanId: string } }>(
+  app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { level?: string; depth?: string } }>(
     '/api/workspaces/:workspaceId/scans/:scanId/graph',
     async (request, reply) => {
       const userId = await authenticatedUserId(request.headers.authorization, database)
       if (!userId) return unauthenticated(reply)
+      const level = request.query.level
+      if (level !== undefined && level !== 'full' && level !== 'module') {
+        return reply.code(400).send({ success: false, message: 'level must be full or module.' })
+      }
+      let depth = MODULE_DEPTH_DEFAULT
+      if (request.query.depth !== undefined) {
+        if (!/^[1-3]$/.test(request.query.depth)) {
+          return reply.code(400).send({ success: false, message: 'depth must be an integer from 1 to 3.' })
+        }
+        depth = Number(request.query.depth)
+      }
       const membership = await loadWorkspaceMembership(database, request.params.workspaceId, userId)
       if (!membership) {
         return reply.code(404).send({ success: false, message: 'Workspace not found.' })
@@ -412,6 +424,7 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
         return reply.code(404).send({ success: false, message: 'Graph is not available for this scan.' })
       }
 
+      if (level === 'module') return { success: true, graph: buildModuleGraph(scan.graph_json, depth) }
       return { success: true, graph: scan.graph_json }
     }
   )

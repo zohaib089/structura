@@ -1182,3 +1182,54 @@ test('cancelling a scan that a worker started meanwhile answers 409 and leaves t
     await api.app.close()
   }
 })
+
+test('graph route supports ?level=module with depth, rejects invalid level/depth, and keeps the default full graph', async () => {
+  const api = createScanApi()
+  try {
+    const created = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer valid-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo' }
+    })
+    const scanId = created.json().scan.id as string
+    const scan = api.scans.get(scanId)!
+    scan.status = 'succeeded'
+    const graph = {
+      schemaVersion: '1.17.0',
+      nodes: [
+        { id: 'file:apps/web/src/a.ts', kind: 'file', path: 'apps/web/src/a.ts' },
+        { id: 'file:packages/engine/src/b.ts', kind: 'file', path: 'packages/engine/src/b.ts' }
+      ],
+      edges: [{ source: 'file:apps/web/src/a.ts', type: 'imports', target: 'file:packages/engine/src/b.ts' }]
+    }
+    scan.graph_json = graph
+    const get = (query: string) => api.app.inject({
+      method: 'GET',
+      url: `/api/workspaces/workspace-1/scans/${scanId}/graph${query}`,
+      headers: { authorization: 'Bearer valid-session' }
+    })
+
+    const full = await get('')
+    assert.equal(full.statusCode, 200)
+    assert.deepEqual(full.json(), { success: true, graph })
+    assert.deepEqual((await get('?level=full')).json(), { success: true, graph })
+
+    const module2 = await get('?level=module')
+    assert.equal(module2.statusCode, 200)
+    assert.equal(module2.json().graph.level, 'module')
+    assert.equal(module2.json().graph.depth, 2)
+    assert.deepEqual(module2.json().graph.modules.map((m: { id: string }) => m.id), ['module:apps/web', 'module:packages/engine'])
+    assert.equal(module2.json().graph.edges[0].weight, 1)
+
+    const module1 = await get('?level=module&depth=1')
+    assert.equal(module1.statusCode, 200)
+    assert.deepEqual(module1.json().graph.modules.map((m: { id: string }) => m.id), ['module:apps', 'module:packages'])
+
+    for (const bad of ['?level=files', '?level=', '?level=module&depth=0', '?level=module&depth=4', '?level=module&depth=1.5', '?level=module&depth=x']) {
+      assert.equal((await get(bad)).statusCode, 400, bad)
+    }
+  } finally {
+    await api.app.close()
+  }
+})
