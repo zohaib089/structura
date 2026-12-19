@@ -415,6 +415,13 @@ const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS browser_scan_idempotency_keys_created_idx
         ON browser_scan_idempotency_keys (created_at);
     `
+  },
+  {
+    version: '019_stripe_webhook_events_index',
+    sql: `
+      CREATE INDEX IF NOT EXISTS stripe_webhook_events_processed_at_idx
+        ON stripe_webhook_events (processed_at);
+    `
   }
 ]
 
