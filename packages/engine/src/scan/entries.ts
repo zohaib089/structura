@@ -4,14 +4,23 @@ import type { EntryCandidate, EntryCandidateDetail, EntryEvidence, EntryReason, 
 
 const CONVENTIONAL = new Set([
   'index.ts', 'index.tsx', 'index.js', 'index.mjs', 'index.cjs', 'index.mts', 'index.cts',
-  'main.ts', 'main.js', 'main.mjs', 'main.py', '__main__.py',
+  'main.ts', 'main.js', 'main.mjs', 'main.py', '__main__.py', 'main.go',
   'app.py', 'manage.py', 'wsgi.py', 'asgi.py',
   'server.ts', 'server.js', 'server.mjs', 'server.py',
   'cli.ts', 'cli.js', 'cli.mjs', 'cli.py'
 ])
 
 /** Folders whose files should not be promoted as framework entry points by filename alone. */
-const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|docs?|e2e|specs?)\//i
+const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|samples?|demos?|benches?|benchmarks?|tools?|docs?|e2e|specs?)\//i
+
+/** Go `cmd/<app>/main.go` entry binaries. */
+const GO_CMD_MAIN = /^(?:[^/]+\/)*cmd\/[^/]+\/main\.go$/
+
+/** Rust crate entry files (`src/main.rs`, `src/lib.rs`, and workspace crates such as `crates/<name>/src/main.rs`). */
+const RUST_CRATE_ENTRY = /^(?:.+\/)?src\/(?:main|lib)\.rs$/
+
+/** Java / Kotlin app entry classes under `src/main/{java,kotlin}/` (`*Application.{java,kt}`, `Main.{java,kt}`). */
+const JVM_MAIN_ENTRY = /(?:^|\/)src\/main\/(?:java|kotlin)\/(?:.+\/)?(?:Main|[A-Z][A-Za-z0-9_]*Application)\.(?:java|kt)$/
 
 /** Python / Django framework entry files that commonly live one level inside a project package. */
 const PYTHON_FRAMEWORK_ENTRIES = new Set(['manage.py', 'wsgi.py', 'asgi.py'])
@@ -430,10 +439,14 @@ export function findEntryCandidates(
     const name = baseName(file)
     const dir = dirOf(file)
     const isRootConventional = CONVENTIONAL.has(name) && (dir === '' || packageDirs.has(dir))
+    const notSide = !SIDE_FOLDER.test(file)
     const isPythonFrameworkEntry =
-      !SIDE_FOLDER.test(file) &&
+      notSide &&
       (PYTHON_FRAMEWORK_ENTRIES.has(name) || (name === 'urls.py' && djangoProjectDirs.has(dir)))
-    if (isRootConventional || isPythonFrameworkEntry) {
+    const isPolyglotEntry =
+      notSide &&
+      (GO_CMD_MAIN.test(file) || RUST_CRATE_ENTRY.test(file) || JVM_MAIN_ENTRY.test(file))
+    if (isRootConventional || isPythonFrameworkEntry || isPolyglotEntry) {
       addCandidate(bucket, file, 'conventional-name', { source: file, pointer: pointer(file, '/conventional') }, files)
     }
   }

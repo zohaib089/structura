@@ -248,3 +248,106 @@ test('preserves standard JS/TS entry-point selection', () => {
   const selected = selectDefaultEntryPoint(graph)
   assert.equal(selected?.path, 'src/index.ts')
 })
+
+test('Go: selects cmd/server/main.go over tiny examples/hello/main.go and tools/gen/main.go', () => {
+  const graph = makeGraph(
+    [
+      { path: 'examples/hello/main.go', language: 'go', entry: 'conventional-name' },
+      { path: 'tools/gen/main.go', language: 'go', entry: 'conventional-name' },
+      { path: 'cmd/server/main.go', language: 'go', entry: 'conventional-name' },
+      { path: 'internal/http/router.go', language: 'go' },
+      { path: 'internal/service/orders.go', language: 'go' },
+      { path: 'internal/store/db.go', language: 'go' }
+    ],
+    [
+      ['file:examples/hello/main.go', 'file:internal/http/router.go'],
+      ['file:tools/gen/main.go', 'file:internal/store/db.go'],
+      ['file:cmd/server/main.go', 'file:internal/http/router.go'],
+      ['file:internal/http/router.go', 'file:internal/service/orders.go'],
+      ['file:internal/service/orders.go', 'file:internal/store/db.go']
+    ]
+  )
+
+  const selected = selectDefaultEntryPoint(graph)
+  assert.equal(selected?.path, 'cmd/server/main.go')
+  const ranked = rankEntryCandidates(graph)
+  assert.equal(ranked[0]?.path, 'cmd/server/main.go')
+})
+
+test('Rust: selects src/main.rs or workspace crate main/lib over examples/ and benches/', () => {
+  const singleCrate = makeGraph(
+    [
+      { path: 'benches/perf.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'examples/demo.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'src/lib.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'src/main.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'src/router.rs', language: 'rust' },
+      { path: 'src/db.rs', language: 'rust' }
+    ],
+    [
+      ['file:benches/perf.rs', 'file:src/lib.rs'],
+      ['file:examples/demo.rs', 'file:src/lib.rs'],
+      ['file:src/main.rs', 'file:src/lib.rs'],
+      ['file:src/lib.rs', 'file:src/router.rs'],
+      ['file:src/router.rs', 'file:src/db.rs']
+    ]
+  )
+
+  assert.equal(selectDefaultEntryPoint(singleCrate)?.path, 'src/main.rs')
+
+  const workspace = makeGraph(
+    [
+      { path: 'examples/quick/src/main.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'crates/util/src/lib.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'crates/server/src/main.rs', language: 'rust', entry: 'conventional-name' },
+      { path: 'crates/server/src/api.rs', language: 'rust' },
+      { path: 'crates/server/src/store.rs', language: 'rust' }
+    ],
+    [
+      ['file:examples/quick/src/main.rs', 'file:crates/server/src/api.rs'],
+      ['file:crates/server/src/main.rs', 'file:crates/server/src/api.rs'],
+      ['file:crates/server/src/api.rs', 'file:crates/server/src/store.rs'],
+      ['file:crates/server/src/store.rs', 'file:crates/util/src/lib.rs']
+    ]
+  )
+
+  assert.equal(selectDefaultEntryPoint(workspace)?.path, 'crates/server/src/main.rs')
+})
+
+test('Java and Kotlin: selects src/main Application/Main over src/test and tiny sample mains', () => {
+  const javaGraph = makeGraph(
+    [
+      { path: 'src/test/java/com/acme/AppApplication.java', language: 'java', entry: 'conventional-name' },
+      { path: 'examples/demo/src/main/java/com/acme/Main.java', language: 'java', entry: 'conventional-name' },
+      { path: 'src/main/java/com/acme/AppApplication.java', language: 'java', entry: 'conventional-name' },
+      { path: 'src/main/java/com/acme/web/Controller.java', language: 'java' },
+      { path: 'src/main/java/com/acme/service/BillingService.java', language: 'java' },
+      { path: 'src/main/java/com/acme/repo/BillingRepo.java', language: 'java' }
+    ],
+    [
+      ['file:src/test/java/com/acme/AppApplication.java', 'file:src/main/java/com/acme/AppApplication.java'],
+      ['file:examples/demo/src/main/java/com/acme/Main.java', 'file:src/main/java/com/acme/web/Controller.java'],
+      ['file:src/main/java/com/acme/AppApplication.java', 'file:src/main/java/com/acme/web/Controller.java'],
+      ['file:src/main/java/com/acme/web/Controller.java', 'file:src/main/java/com/acme/service/BillingService.java'],
+      ['file:src/main/java/com/acme/service/BillingService.java', 'file:src/main/java/com/acme/repo/BillingRepo.java']
+    ]
+  )
+
+  assert.equal(selectDefaultEntryPoint(javaGraph)?.path, 'src/main/java/com/acme/AppApplication.java')
+
+  const kotlinGraph = makeGraph(
+    [
+      { path: 'src/test/kotlin/com/acme/Main.kt', language: 'kotlin', entry: 'conventional-name' },
+      { path: 'src/main/kotlin/com/acme/Main.kt', language: 'kotlin', entry: 'conventional-name' },
+      { path: 'src/main/kotlin/com/acme/Routes.kt', language: 'kotlin' },
+      { path: 'src/main/kotlin/com/acme/Service.kt', language: 'kotlin' }
+    ],
+    [
+      ['file:src/test/kotlin/com/acme/Main.kt', 'file:src/main/kotlin/com/acme/Main.kt'],
+      ['file:src/main/kotlin/com/acme/Main.kt', 'file:src/main/kotlin/com/acme/Routes.kt'],
+      ['file:src/main/kotlin/com/acme/Routes.kt', 'file:src/main/kotlin/com/acme/Service.kt']
+    ]
+  )
+
+  assert.equal(selectDefaultEntryPoint(kotlinGraph)?.path, 'src/main/kotlin/com/acme/Main.kt')
+})
