@@ -5,7 +5,7 @@ import '@vue-flow/core/dist/theme-default.css'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { GraphTooLargeError, ModuleNotFoundError, getScanGraph, getScanModuleSubgraph, listScans } from '../../api/scans'
-import { modulePathFromNodeId, type ModuleSubgraphSummary } from '../../services/module-graph'
+import { modulePathFromNodeId, resolveBoundaryModule, formatModuleSubgraphCounts, type ModuleSubgraphSummary } from '../../services/module-graph'
 import { getScanFileMeta } from '../../api/scan-file-meta'
 import { getScanReport } from '../../api/scan-report'
 import { resolveGraphFindings, resolvePathSeverityCounts } from '../../viewer/project-findings'
@@ -60,10 +60,10 @@ const activeModuleSummary = computed(() => {
   if (!active) return ''
   const prefix = active.module.replace(/\/+$/, '') + '/'
   const files = graphDocument.value?.nodes.filter(n => { const path = 'path' in n && typeof n.path === 'string' ? n.path : ''; return n.kind === 'file' && (path === active.module || path.startsWith(prefix)) }).length ?? active.internalNodeCount
-  return scanCopy.value.moduleSubgraphSummary
-    .replace('{files}', String(files))
-    .replace('{neighbors}', String(active.boundaryNodeCount))
+  return formatModuleSubgraphCounts(scanCopy.value, files, active.boundaryNodeCount, locale.value)
 })
+/** Boundary neighbour picked inside a module subgraph, offered as a direct jump. */
+const boundaryModulePath = ref<string | null>(null)
 const moduleDepth = ref<ModuleDepth>(2)
 const fellBack = ref(false)
 
@@ -156,11 +156,13 @@ function setLevel(level: 'full' | 'module') {
 
 function onSelectNode(id: string | null) {
   selectedModulePath.value = graphLevel.value === 'module' ? modulePathFromNodeId(id) : null
+  const node = graphLevel.value === 'subgraph' && id ? graphDocument.value?.nodes.find(n => n.id === id) : null
+  boundaryModulePath.value = node ? resolveBoundaryModule(node as { id: string; kind: string; path?: unknown }, activeModule.value?.module, moduleDepth.value) : null
 }
 
 async function openModule(path: string | null = selectedModulePath.value) {
   const scanId = resolvedScanId.value
-  if (!path || !scanId || loading.value || graphLevel.value !== 'module') return
+  if (!path || !scanId || loading.value || graphLevel.value === 'full') return
   loading.value = true
   moduleNotice.value = ''
   fellBack.value = false
@@ -170,6 +172,7 @@ async function openModule(path: string | null = selectedModulePath.value) {
     activeModule.value = result.subgraph
     graphLevel.value = 'subgraph'
     selectedModulePath.value = null
+    boundaryModulePath.value = null
   } catch (cause) {
     moduleNotice.value =
       cause instanceof ModuleNotFoundError
@@ -184,6 +187,7 @@ async function openModule(path: string | null = selectedModulePath.value) {
 
 function backToModuleOverview() {
   if (loading.value) return
+  boundaryModulePath.value = null
   graphLevel.value = 'module'
   moduleNotice.value = ''
   void loadGraph()
@@ -252,6 +256,14 @@ watch(
           <span class="sr-only">{{ scanCopy.activeModuleLabel }}: </span><bdi class="graph-module-path">{{ activeModule.module }}</bdi>
           <span class="graph-module-chip-meta">· {{ activeModuleSummary }}</span>
         </span>
+        <button
+          v-if="boundaryModulePath"
+          type="button"
+          class="graph-open-module"
+          data-testid="graph-jump-module"
+          :disabled="loading"
+          @click="openModule(boundaryModulePath)"
+        >{{ scanCopy.openModule }} <bdi class="graph-module-path">{{ boundaryModulePath }}</bdi></button>
       </div>
       <p v-if="moduleNotice" class="graph-level-notice" role="status" data-testid="graph-module-notice">{{ moduleNotice }}</p>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>

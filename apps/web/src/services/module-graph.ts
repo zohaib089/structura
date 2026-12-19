@@ -141,3 +141,48 @@ export function modulePathFromNodeId(id: string | null | undefined): string | nu
   const path = id.slice('module:'.length)
   return path || null
 }
+
+/** Repo path of a graph node (file/directory/module), else null (e.g. external packages). */
+function repoPathOf(node: { id?: string; kind?: string; path?: unknown } | null | undefined): string | null {
+  if (!node) return null
+  const fromId = modulePathFromNodeId(node.id)
+  if (fromId) return fromId
+  if (node.kind !== 'file' && node.kind !== 'directory') return null
+  const path = typeof node.path === 'string' ? node.path.replace(/^\.?\/+/, '') : ''
+  return path || null
+}
+
+/**
+ * Module a boundary node belongs to at the given depth, or null when the node is inside
+ * currentModule, has no repo path (external package) or sits at the repo root.
+ */
+export function resolveBoundaryModule(
+  node: { id?: string; kind?: string; path?: unknown } | null | undefined,
+  currentModule: string | null | undefined,
+  depth: number
+): string | null {
+  const path = repoPathOf(node)
+  if (!path) return null
+  const current = (currentModule ?? '').replace(/\/+$/, '')
+  if (current && (path === current || path.startsWith(current + '/'))) return null
+  const segments = path.split('/').filter(Boolean)
+  const dirs = node?.kind === 'file' ? segments.slice(0, -1) : segments
+  if (!dirs.length) return null
+  const target = dirs.slice(0, Math.max(1, Math.floor(depth) || 1)).join('/')
+  return target && target !== current ? target : null
+}
+
+/** Fill a "{files}, {neighbors}"-style template with plural-aware labels. */
+export function formatModuleSubgraphCounts(
+  copy: { moduleSubgraphSummary: string; moduleFileOne: string; moduleFileOther: string; moduleNeighborOne: string; moduleNeighborOther: string },
+  files: number,
+  neighbors: number,
+  locale = 'en'
+): string {
+  let rules: Intl.PluralRules
+  try { rules = new Intl.PluralRules(locale) } catch { rules = new Intl.PluralRules('en') }
+  const pick = (n: number, one: string, other: string) => (rules.select(n) === 'one' ? one : other).replace('{count}', String(n))
+  return copy.moduleSubgraphSummary
+    .replace('{files}', pick(files, copy.moduleFileOne, copy.moduleFileOther))
+    .replace('{neighbors}', pick(neighbors, copy.moduleNeighborOne, copy.moduleNeighborOther))
+}
