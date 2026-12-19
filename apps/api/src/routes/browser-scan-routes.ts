@@ -26,6 +26,8 @@ export interface BrowserScanUploadLimits {
   /** Uploads allowed per workspace per window. */
   maxPerWorkspace?: number
   windowMs: number
+  /** TTL for Postgres-backed Idempotency-Key records (default 24h). */
+  idempotencyTtlMs?: number
 }
 
 export const DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS: BrowserScanUploadLimits = {
@@ -34,7 +36,8 @@ export const DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS: BrowserScanUploadLimits = {
   maxEdges: 1_000_000,
   maxPerUser: 20,
   maxPerWorkspace: 60,
-  windowMs: 60 * 60 * 1000
+  windowMs: 60 * 60 * 1000,
+  idempotencyTtlMs: 24 * 60 * 60 * 1000
 }
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -169,14 +172,66 @@ function fail(reply: FastifyReply, code: number, message: string, extra: Record<
   return reply.code(code).send({ success: false, message, ...extra })
 }
 
+export interface BrowserScanRouteOptions {
+  /** Use Postgres for workspace rate-limit counts and 24h Idempotency-Key persistence. */
+  durable?: boolean
+}
+
+const PREFIXED_SCAN_COLUMNS = `s.id, s.workspace_id, s.requested_by, s.source, s.source_url, s.source_branch, s.status, s.step,
+                s.error_message, s.created_at, s.updated_at, s.started_at, s.finished_at, s.project_id`
+
+async function findDurableIdempotentScan(
+  query: WorkspaceQuery,
+  workspaceId: string,
+  idempotencyKey: string,
+  ttlMs: number
+): Promise<Record<string, unknown> | null> {
+  const result = await query(
+    `SELECT ${PREFIXED_SCAN_COLUMNS}
+     FROM browser_scan_idempotency_keys k
+     JOIN workspace_scans s ON s.id = k.scan_id
+     WHERE k.workspace_id = $1
+       AND k.idempotency_key = $2
+       AND k.created_at > NOW() - ($3 * INTERVAL '1 millisecond')`,
+    [workspaceId, idempotencyKey, ttlMs]
+  )
+  return result.rows[0] ?? null
+}
+
+async function checkDurableWorkspaceRateLimit(
+  query: WorkspaceQuery,
+  workspaceId: string,
+  maxPerWorkspace: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const result = await query(
+    `SELECT COUNT(*)::int AS upload_count, MIN(created_at) AS oldest_created_at
+     FROM workspace_scans
+     WHERE workspace_id = $1
+       AND source = 'browser'
+       AND created_at > NOW() - ($2 * INTERVAL '1 millisecond')`,
+    [workspaceId, windowMs]
+  )
+  const count = Number(result.rows[0]?.upload_count ?? 0)
+  if (count < maxPerWorkspace) return { allowed: true, retryAfterSeconds: 0 }
+  const oldestRaw = result.rows[0]?.oldest_created_at
+  const oldestMs = oldestRaw instanceof Date ? oldestRaw.getTime() : typeof oldestRaw === 'string' ? Date.parse(oldestRaw) : Number.NaN
+  const remainingMs = Number.isFinite(oldestMs) ? oldestMs + windowMs - Date.now() : windowMs
+  return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(remainingMs / 1000)) }
+}
+
 export function registerBrowserScanRoutes(
   app: FastifyInstance,
   database: WorkspaceDatabase,
   limits: BrowserScanUploadLimits = browserScanUploadLimitsFromEnv(),
   limiter: UserRateLimiter = new UserRateLimiter(limits.maxPerUser, limits.windowMs),
   workspaceLimiter: UserRateLimiter = new UserRateLimiter(limits.maxPerWorkspace ?? 60, limits.windowMs),
-  idempotencyCache: BrowserScanIdempotencyCache = new BrowserScanIdempotencyCache()
+  idempotencyCache: BrowserScanIdempotencyCache = new BrowserScanIdempotencyCache(),
+  options: BrowserScanRouteOptions = {}
 ): void {
+  const durable = options.durable === true
+  const maxPerWorkspace = limits.maxPerWorkspace ?? DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxPerWorkspace ?? 60
+  const idempotencyTtlMs = limits.idempotencyTtlMs ?? DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.idempotencyTtlMs ?? 24 * 60 * 60 * 1000
   // Keep the body as text inside this plugin only, so the engine reader parses it itself (depth limit,
   // forbidden keys such as __proto__) instead of Fastify's JSON parser.
   void app.register(async scope => {
@@ -196,34 +251,44 @@ export function registerBrowserScanRoutes(
         if (!role) return fail(reply, 404, 'Workspace not found.')
         const rawIdempotencyKey = request.headers['idempotency-key']
         let idempotencyKey: string | undefined
+        let rawKey: string | undefined
         if (rawIdempotencyKey !== undefined) {
           if (typeof rawIdempotencyKey !== 'string' || !IDEMPOTENCY_KEY_RE.test(rawIdempotencyKey)) {
             return fail(reply, 400, 'Idempotency-Key must be 1 to 128 printable ASCII characters.')
           }
-          idempotencyKey = `${request.params.workspaceId}:${userId}:${rawIdempotencyKey}`
-          const cached = idempotencyCache.get(idempotencyKey)
-          if (cached) return reply.code(201).send({ success: true, scan: cached })
+          rawKey = rawIdempotencyKey
+          if (durable) {
+            const existing = await findDurableIdempotentScan(database.query, request.params.workspaceId, rawKey, idempotencyTtlMs)
+            if (existing) return reply.code(201).send({ success: true, scan: serializeScan(existing as never) })
+          } else {
+            idempotencyKey = `${request.params.workspaceId}:${userId}:${rawKey}`
+            const cached = idempotencyCache.get(idempotencyKey)
+            if (cached) return reply.code(201).send({ success: true, scan: cached })
+          }
         }
         const decision = limiter.consume(userId)
         if (!decision.allowed) {
           void reply.header('retry-after', String(decision.retryAfterSeconds))
           return fail(reply, 429, 'Too many browser scan uploads. Try again later.')
         }
-        const workspaceDecision = workspaceLimiter.consume(request.params.workspaceId)
+        const workspaceDecision = durable
+          ? await checkDurableWorkspaceRateLimit(database.query, request.params.workspaceId, maxPerWorkspace, limits.windowMs)
+          : workspaceLimiter.consume(request.params.workspaceId)
         if (!workspaceDecision.allowed) {
           void reply.header('retry-after', String(workspaceDecision.retryAfterSeconds))
           return fail(reply, 429, 'Too many browser scan uploads for this workspace. Try again later.')
         }
-        ;(request as FastifyRequest & { browserScanUser?: { userId: string; role: string; idempotencyKey?: string } }).browserScanUser = {
+        ;(request as FastifyRequest & { browserScanUser?: { userId: string; role: string; idempotencyKey?: string; rawKey?: string } }).browserScanUser = {
           userId,
           role,
-          idempotencyKey
+          idempotencyKey,
+          rawKey
         }
       }
     },
     async (request, reply) => {
-      const { userId, role, idempotencyKey } = (
-        request as FastifyRequest & { browserScanUser: { userId: string; role: string; idempotencyKey?: string } }
+      const { userId, role, idempotencyKey, rawKey } = (
+        request as FastifyRequest & { browserScanUser: { userId: string; role: string; idempotencyKey?: string; rawKey?: string } }
       ).browserScanUser
       const workspaceId = request.params.workspaceId
       const text = request.body
@@ -256,15 +321,36 @@ export function registerBrowserScanRoutes(
       const stored = omitExtensions(omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown))
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
+        if (durable && rawKey) {
+          // Lock the workspace row so concurrent duplicate Idempotency-Key requests serialize cleanly.
+          await query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [workspaceId])
+          const existing = await findDurableIdempotentScan(query, workspaceId, rawKey, idempotencyTtlMs)
+          if (existing) return { rows: [existing] }
+        }
         const cap = await checkSavedBrowserScanCap(query, workspaceId)
         if (!cap.ok) return { planError: cap.error }
-        return query(
+        const created = await query(
           `INSERT INTO workspace_scans (
              id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at
            ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6)
            RETURNING ${SCAN_COLUMNS}`,
           [id, workspaceId, userId, projectId, JSON.stringify(stored), finishedAt]
         )
+        if (durable && rawKey) {
+          await query(
+            `INSERT INTO browser_scan_idempotency_keys (workspace_id, idempotency_key, scan_id, created_at)
+             VALUES ($1, $2, $3, NOW())
+             ON CONFLICT (workspace_id, idempotency_key)
+             DO UPDATE SET scan_id = EXCLUDED.scan_id, created_at = NOW()`,
+            [workspaceId, rawKey, id]
+          )
+          await query(
+            `DELETE FROM browser_scan_idempotency_keys
+             WHERE workspace_id = $1 AND created_at <= NOW() - ($2 * INTERVAL '1 millisecond')`,
+            [workspaceId, idempotencyTtlMs]
+          )
+        }
+        return created
       })
       if (!inserted) return fail(reply, 404, 'Project not found.')
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
