@@ -129,6 +129,31 @@ describe('default start file', () => {
     expect(defaultStartId(index)).toBe(collectEntryPoints(index)[0]?.id)
   })
 
+  it('prefers a Django architectural hub (manage.py) over a small __main__.py wrapper', () => {
+    const index = indexGraph(
+      graph(
+        [
+          { path: 'myproj/__main__.py', entry: 'conventional-name' },
+          { path: 'myproj/cli.py' },
+          { path: 'manage.py', entry: 'conventional-name' },
+          { path: 'myproj/settings.py' },
+          { path: 'myproj/wsgi.py' },
+          { path: 'myproj/urls.py' }
+        ],
+        [
+          ['file:myproj/__main__.py', 'file:myproj/cli.py'],
+          ['file:myproj/__main__.py', 'ext:pypi:django'],
+          ['file:manage.py', 'file:myproj/settings.py'],
+          ['file:manage.py', 'file:myproj/wsgi.py'],
+          ['file:myproj/wsgi.py', 'file:myproj/urls.py']
+        ],
+        ['django']
+      )
+    )
+    expect(defaultStartId(index)).toBe('file:manage.py')
+    expect(resolveNucleusId(index, null)).toBe('file:manage.py')
+  })
+
   it('leaves a manual choice unchanged, even when it is the tiny entry point', () => {
     const index = djangoLike()
     expect(resolveNucleusId(index, 'file:__main__.py')).toBe('file:__main__.py')

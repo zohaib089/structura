@@ -4,6 +4,7 @@ import {
   HARD_NODE_CAP,
   INITIAL_NODE_CAP
 } from './caps'
+import { rankEntryCandidates, selectDefaultEntryPoint } from '../services/entry-ranking'
 import type { GraphDocument, GraphEdge, GraphNode, Provenance } from './graph-types'
 import {
   COLLISION_DISC_OFFSET,
@@ -1081,45 +1082,6 @@ export function entryOptionsForNucleus(index: GraphIndex, nucleusId: string | un
  */
 export const MINIMAL_START_REACH = 2
 
-/** Folders whose files are poor default starts even when they link to many nodes. */
-const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|docs?|e2e|specs?)\//i
-
-function isSideFile(path: string): boolean {
-  return SIDE_FOLDER.test(path)
-}
-
-/** Nodes the default radial view draws from `id` (the default walk follows outgoing dependencies). */
-function shownReach(index: GraphIndex, id: string, cache: Map<string, number>): number {
-  const known = cache.get(id)
-  if (known !== undefined) return known
-  const size = dependencyRingDepths(index, id, defaultFilters(), RADIAL_DEFAULT_MAX_RING).size
-  cache.set(id, size)
-  return size
-}
-
-/** Nodes inside the project (files and symbols) reachable from `id` by outgoing dependencies. */
-function internalReach(index: GraphIndex, id: string): number {
-  const seen = new Set<string>([id])
-  const queue = [id]
-  let head = 0
-  while (head < queue.length) {
-    const current = queue[head]!
-    head += 1
-    for (const link of index.outgoing.get(current) ?? []) {
-      if (seen.has(link.other)) continue
-      const kind = index.nodesById.get(link.other)?.kind
-      if (kind !== 'file' && kind !== 'symbol') continue
-      seen.add(link.other)
-      queue.push(link.other)
-    }
-  }
-  return seen.size
-}
-
-function filePathOf(index: GraphIndex, id: string): string {
-  const node = index.nodesById.get(id)
-  return node && 'path' in node && typeof node.path === 'string' ? node.path : id
-}
 
 /**
  * The file the viewer starts from when nothing was chosen: the first entry point, unless its map is almost
@@ -1127,43 +1089,27 @@ function filePathOf(index: GraphIndex, id: string): string {
  * that leads to the most of the project's own files and symbols. Vendored, test, example and docs files are
  * only used when nothing else does better. Ties keep the earlier entry, then the path order.
  */
+const FULL_HUB_SCAN_NODE_CAP = 2000
+
 export function defaultStartId(index: GraphIndex): string | null {
-  const entries = collectEntryPoints(index)
-  const top = entries[0]
-  if (!top) return null
-  const cache = new Map<string, number>()
-  const topReach = shownReach(index, top.id, cache)
-  if (topReach > MINIMAL_START_REACH) return top.id
-
-  let best = top.id
-  let bestReach = topReach
-  for (const entry of entries.slice(1)) {
-    const reach = shownReach(index, entry.id, cache)
-    if (reach > bestReach) {
-      best = entry.id
-      bestReach = reach
-    }
+  const engineGraph = index.document as unknown as Parameters<typeof selectDefaultEntryPoint>[0]
+  const rankedEntries = rankEntryCandidates(engineGraph)
+  const topEntry = rankedEntries[0]
+  if (topEntry && !topEntry.isSideFile && !topEntry.isEffectiveDeadEnd && index.nodesById.has(topEntry.id)) {
+    return topEntry.id
   }
-  if (bestReach > MINIMAL_START_REACH) return best
-
-  let hub: string | null = null
-  let hubKey: [number, number, number] | null = null
-  for (const node of index.document.nodes) {
-    if (node.kind !== 'file') continue
-    const reach = internalReach(index, node.id)
-    if (reach <= 1) continue
-    const key: [number, number, number] = [isSideFile(filePathOf(index, node.id)) ? 0 : 1, reach, (index.incoming.get(node.id) ?? []).length]
+  if (index.document.nodes.length <= FULL_HUB_SCAN_NODE_CAP) {
+    const selected = selectDefaultEntryPoint(engineGraph)
     if (
-      !hubKey ||
-      key[0] > hubKey[0] ||
-      (key[0] === hubKey[0] && (key[1] > hubKey[1] || (key[1] === hubKey[1] && (key[2] > hubKey[2] || (key[2] === hubKey[2] && compareUtf16(filePathOf(index, node.id), filePathOf(index, hub!)) < 0)))))
+      selected &&
+      index.nodesById.has(selected.id) &&
+      (selected.isEntryCandidate || selected.internalFileReach > 1 || selected.totalReach > 1)
     ) {
-      hub = node.id
-      hubKey = key
+      return selected.id
     }
+    return collectEntryPoints(index)[0]?.id ?? selected?.id ?? null
   }
-  if (hub && shownReach(index, hub, cache) > bestReach) return hub
-  return best
+  return collectEntryPoints(index)[0]?.id ?? topEntry?.id ?? null
 }
 
 export function resolveNucleusId(index: GraphIndex, preferredId: string | null | undefined): string {
@@ -1179,7 +1125,9 @@ export type RadialSector = { start: number; end: number }
 export const RADIAL_DISC_OFFSET = 12
 
 /** Clearance below the nucleus for the name + ENTRY POINT stack before ring 1. */
-export const RADIAL_NUCLEUS_CLEARANCE = 72
+export const RADIAL_NUCLEUS_CLEARANCE = 96
+/** Ring-1 minimum radius as a share of outer ring radius so scaled nucleus disc + ENTRY POINT stack stays clear. */
+export const RADIAL_NUCLEUS_RING1_OF_OUTER = 0.2
 
 /** Approximate monospace label width (flow px) for desktop spacing. */
 export function estimateLabelWidth(label: string): number {
@@ -1559,11 +1507,17 @@ export function spreadRingDiscs(
   // radii at least one disc spacing apart (two passes, since the outer radius feeds the spacing).
   const depths = [...radiiByDepth.keys()].filter((d) => d > 0).sort((a, b) => a - b)
   for (let pass = 0; pass < 2; pass += 1) {
-    const spacing = Math.max(RADIAL_DISC_MIN_ARC, Math.max(0, ...radiiByDepth.values()) * RADIAL_DISC_SPACING_OF_OUTER)
+    const outerNow = Math.max(0, ...radiiByDepth.values())
+    const spacing = Math.max(RADIAL_DISC_MIN_ARC, outerNow * RADIAL_DISC_SPACING_OF_OUTER)
+    const nucleusClear = outerNow * RADIAL_NUCLEUS_RING1_OF_OUTER
     let previous = 0
     for (const depth of depths) {
       const r = radiiByDepth.get(depth) ?? 0
-      if (previous > 0 && r - previous < spacing) radiiByDepth.set(depth, previous + spacing)
+      if (previous === 0) {
+        if (r < nucleusClear) radiiByDepth.set(depth, nucleusClear)
+      } else if (r - previous < spacing) {
+        radiiByDepth.set(depth, previous + spacing)
+      }
       previous = radiiByDepth.get(depth) ?? r
     }
   }

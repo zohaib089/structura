@@ -843,7 +843,8 @@ function declutterEmbedded(
   for (const m of measured) {
     if (!m.isNucleus) continue
     const measuredGap = m.asideRect.top - m.nodeRect.bottom
-    const nucleusGap = measuredGap > 0 ? measuredGap : (narrow ? 12 : 10 * discScale + 4) * zoom
+    const fallbackGap = (narrow ? 12 : 10 * discScale + 4) * zoom
+    const nucleusGap = measuredGap > 0 && measuredGap < fallbackGap * 2 ? measuredGap : fallbackGap
     const candidates: { place: 'below' | 'above'; nudge: number }[] = [
       { place: 'below', nudge: 0 },
       { place: 'above', nudge: 0 }
@@ -879,7 +880,7 @@ function declutterEmbedded(
     st.flip = bestN.place
     st.nudgeX = bestN.nudge
     placedRects.set(m.id, bestRect)
-    fixed.push({ id: `${m.id}::nucleus`, box: bestRect, pad: labelPad })
+    fixed.push({ id: `${m.id}::nucleus`, box: bestRect, pad: Math.max(labelPad, 10) })
   }
 
   const ring1Count = measured.filter((m) => m.depth === 1).length
