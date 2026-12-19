@@ -95,6 +95,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'Visão por módulos',
     fullGraph: 'Grafo completo',
     moduleFallbackNotice: 'Este grafo é demasiado grande para mostrar completo, por isso o Atlasmith abriu a Visão por módulos.',
+    moduleDepthLabel: 'Profundidade dos módulos',
+    moduleDepthShort: 'Nível',
     scanStepStatusLines() {
       return {
         prepare: 'A verificar os seus ficheiros…',
@@ -181,6 +183,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'Panoramica moduli',
     fullGraph: 'Grafo completo',
     moduleFallbackNotice: 'Questo grafo è troppo grande da mostrare per intero, quindi Atlasmith ha aperto la Panoramica moduli.',
+    moduleDepthLabel: 'Profondità dei moduli',
+    moduleDepthShort: 'Livello',
     scanStepStatusLines() {
       return {
         prepare: 'Verifica dei file in corso…',
@@ -267,6 +271,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'Vue par modules',
     fullGraph: 'Graphe complet',
     moduleFallbackNotice: 'Ce graphe est trop volumineux pour être affiché en entier ; Atlasmith a donc ouvert la Vue par modules.',
+    moduleDepthLabel: 'Profondeur des modules',
+    moduleDepthShort: 'Niveau',
     scanStepStatusLines() {
       return {
         prepare: 'Vérification de vos fichiers…',
@@ -353,6 +359,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'Moduleoverzicht',
     fullGraph: 'Volledige grafiek',
     moduleFallbackNotice: 'Deze grafiek is te groot om volledig te tonen, dus Atlasmith opende het Moduleoverzicht.',
+    moduleDepthLabel: 'Modulediepte',
+    moduleDepthShort: 'Diepte',
     scanStepStatusLines() {
       return {
         prepare: 'Je bestanden worden gecontroleerd…',
@@ -439,6 +447,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'Vista por módulos',
     fullGraph: 'Grafo completo',
     moduleFallbackNotice: 'Este grafo es demasiado grande para mostrarlo completo, así que Atlasmith abrió la Vista por módulos.',
+    moduleDepthLabel: 'Profundidad de módulos',
+    moduleDepthShort: 'Nivel',
     scanStepStatusLines() {
       return {
         prepare: 'Comprobando tus archivos…',
@@ -525,6 +535,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'モジュール概要',
     fullGraph: '完全なグラフ',
     moduleFallbackNotice: 'このグラフは大きすぎて全体を表示できないため、Atlasmith はモジュール概要を開きました。',
+    moduleDepthLabel: 'モジュールの深さ',
+    moduleDepthShort: '深さ',
     scanStepStatusLines() {
       return {
         prepare: 'ファイルを確認しています…',
@@ -610,6 +622,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: '模块概览',
     fullGraph: '完整关系图',
     moduleFallbackNotice: '此关系图过大，无法完整显示，因此 Atlasmith 打开了模块概览。',
+    moduleDepthLabel: '模块深度',
+    moduleDepthShort: '深度',
     scanStepStatusLines() {
       return {
         prepare: '正在检查你的文件…',
@@ -696,6 +710,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'मॉड्यूल अवलोकन',
     fullGraph: 'पूरा ग्राफ़',
     moduleFallbackNotice: 'यह ग्राफ़ पूरा दिखाने के लिए बहुत बड़ा है, इसलिए Atlasmith ने मॉड्यूल अवलोकन खोला।',
+    moduleDepthLabel: 'मॉड्यूल गहराई',
+    moduleDepthShort: 'गहराई',
     scanStepStatusLines() {
       return {
         prepare: 'आपकी फ़ाइलें जाँची जा रही हैं…',
@@ -782,6 +798,8 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleOverview: 'ماڈیول کا جائزہ',
     fullGraph: 'مکمل گراف',
     moduleFallbackNotice: 'یہ گراف پورا دکھانے کے لیے بہت بڑا ہے، اس لیے Atlasmith نے ماڈیول کا جائزہ کھولا۔',
+    moduleDepthLabel: 'ماڈیول کی گہرائی',
+    moduleDepthShort: 'گہرائی',
     scanStepStatusLines() {
       return {
         prepare: 'آپ کی فائلیں جاچی جا رہی ہیں…',

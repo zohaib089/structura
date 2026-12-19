@@ -68,6 +68,8 @@ export interface ScanMessages {
   moduleOverview: string
   fullGraph: string
   moduleFallbackNotice: string
+  moduleDepthLabel: string
+  moduleDepthShort: string
   archiveLimitLabel: string
 }
 
@@ -174,7 +176,9 @@ const en: ScanMessages = {
   graphViewLabel: 'Graph view',
   moduleOverview: 'Module overview',
   fullGraph: 'Full graph',
-  moduleFallbackNotice: 'This graph is too large to show in full, so Atlasmith opened the Module overview instead.'
+  moduleFallbackNotice: 'This graph is too large to show in full, so Atlasmith opened the Module overview instead.',
+  moduleDepthLabel: 'Module depth',
+  moduleDepthShort: 'Depth'
 }
 
 export function scanMessages(locale: WebLocale): ScanMessages {

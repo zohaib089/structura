@@ -45,7 +45,10 @@ const loading = ref(false)
 const loadError = ref('')
 const graphDocument = ref<GraphDocument | null>(null)
 const resolvedScanId = ref<string | null>(null)
+const MODULE_DEPTHS = [1, 2, 3] as const
+type ModuleDepth = (typeof MODULE_DEPTHS)[number]
 const graphLevel = ref<'full' | 'module'>('full')
+const moduleDepth = ref<ModuleDepth>(2)
 const fellBack = ref(false)
 
 /** Project route: no report around it, so read the same scan report payload for disc colours/legend. */
@@ -104,12 +107,18 @@ async function loadGraph() {
     ownFindings.value = null
     void loadFindings(scanId)
     try {
-      graphDocument.value = await getScanGraph(props.workspaceId, scanId, { level: graphLevel.value })
+      graphDocument.value = await getScanGraph(props.workspaceId, scanId, {
+        level: graphLevel.value,
+        ...(graphLevel.value === 'module' ? { depth: moduleDepth.value } : {})
+      })
     } catch (cause) {
       if (!(cause instanceof GraphTooLargeError) || graphLevel.value === 'module') throw cause
       graphLevel.value = 'module'
       fellBack.value = true
-      graphDocument.value = await getScanGraph(props.workspaceId, scanId, { level: 'module' })
+      graphDocument.value = await getScanGraph(props.workspaceId, scanId, {
+        level: 'module',
+        depth: moduleDepth.value
+      })
     }
   } catch (cause) {
     loadError.value = cause instanceof Error ? cause.message : scanCopy.value.loadScanGraphError
@@ -125,10 +134,17 @@ function setLevel(level: 'full' | 'module') {
   void loadGraph()
 }
 
+function setDepth(depth: ModuleDepth) {
+  if (moduleDepth.value === depth || loading.value) return
+  moduleDepth.value = depth
+  if (graphLevel.value === 'module') void loadGraph()
+}
+
 watch(
   () => [props.workspaceId, props.scanId, props.prefetchedGraph] as const,
   () => {
     graphLevel.value = 'full'
+    moduleDepth.value = 2
     fellBack.value = false
     void loadGraph()
   },
@@ -143,6 +159,27 @@ watch(
         <button type="button" data-testid="graph-level-module" :aria-pressed="graphLevel === 'module'" :disabled="loading" @click="setLevel('module')">{{ scanCopy.moduleOverview }}</button>
         <button type="button" data-testid="graph-level-full" :aria-pressed="graphLevel === 'full'" :disabled="loading" @click="setLevel('full')">{{ scanCopy.fullGraph }}</button>
       </div>
+      <div
+        v-if="graphLevel === 'module'"
+        class="graph-depth-control"
+        role="group"
+        :aria-label="scanCopy.moduleDepthLabel"
+        data-testid="graph-depth-control"
+      >
+        <span class="graph-depth-label" aria-hidden="true">{{ scanCopy.moduleDepthShort }}</span>
+        <div class="graph-depth-buttons">
+          <button
+            v-for="depth in MODULE_DEPTHS"
+            :key="depth"
+            type="button"
+            :data-testid="`graph-depth-${depth}`"
+            :aria-pressed="moduleDepth === depth"
+            :aria-label="`${scanCopy.moduleDepthLabel}: ${depth}`"
+            :disabled="loading"
+            @click="setDepth(depth)"
+          >{{ depth }}</button>
+        </div>
+      </div>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
     </div>
     <div v-if="loading" class="state-card" role="status">{{ scanCopy.loadingScanGraph }}</div>
@@ -156,7 +193,7 @@ watch(
       :panel-prefs="localViewerPanelPrefs"
       :locale="locale"
       :shell-theme="shellTheme"
-      :key="graphLevel"
+      :key="`${graphLevel}:${graphLevel === 'module' ? moduleDepth : 'full'}`"
       :graph-document="graphDocument"
       :focus-path="focusPath"
       :path-severity-counts="severityCounts"
@@ -210,6 +247,37 @@ watch(
   cursor: pointer;
 }
 .graph-level-toggle button[aria-pressed='true'] {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+}
+.graph-depth-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.graph-depth-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, inherit);
+  white-space: nowrap;
+}
+.graph-depth-buttons {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.graph-depth-buttons button {
+  min-inline-size: 1.875rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted, inherit);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.graph-depth-buttons button[aria-pressed='true'] {
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
 }
