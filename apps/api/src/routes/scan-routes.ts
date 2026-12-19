@@ -158,8 +158,24 @@ type MultipartScanRequest = FastifyRequest & {
   parts: () => AsyncIterableIterator<MultipartFile | { type: 'field'; fieldname: string; value: string }>
 }
 
-export function registerWorkspaceScanRoutes(app: FastifyInstance, database: WorkspaceDatabase) {
+export const DEFAULT_MAX_FULL_GRAPH_RESPONSE_BYTES = 50 * 1024 * 1024
+
+export interface WorkspaceScanRouteOptions {
+  maxFullGraphResponseBytes?: number
+}
+
+function maxFullGraphResponseBytesFromEnv(env: NodeJS.ProcessEnv = process.env): number {
+  const parsed = Number(env.MAX_FULL_GRAPH_RESPONSE_BYTES)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_FULL_GRAPH_RESPONSE_BYTES
+}
+
+export function registerWorkspaceScanRoutes(
+  app: FastifyInstance,
+  database: WorkspaceDatabase,
+  options: WorkspaceScanRouteOptions = {}
+) {
   const limits = limitsFromEnv()
+  const maxFullGraphResponseBytes = options.maxFullGraphResponseBytes ?? maxFullGraphResponseBytesFromEnv()
   const worker = { query: database.query }
 
   app.post<{ Params: { workspaceId: string } }>(
@@ -425,7 +441,21 @@ export function registerWorkspaceScanRoutes(app: FastifyInstance, database: Work
       }
 
       if (level === 'module') return { success: true, graph: buildModuleGraph(scan.graph_json, depth) }
-      return { success: true, graph: scan.graph_json }
+      const serializedGraph = typeof scan.graph_json === 'string' ? scan.graph_json : JSON.stringify(scan.graph_json)
+      const bytes = Buffer.byteLength(serializedGraph, 'utf8')
+      if (bytes > maxFullGraphResponseBytes) {
+        return reply.code(413).send({
+          success: false,
+          error: {
+            code: 'GRAPH_TOO_LARGE',
+            message: 'Full graph exceeds the browser response limit; request ?level=module instead.',
+            suggestedLevel: 'module',
+            bytes,
+            limitBytes: maxFullGraphResponseBytes
+          }
+        })
+      }
+      return reply.type('application/json; charset=utf-8').send(`{"success":true,"graph":${serializedGraph}}`)
     }
   )
 
