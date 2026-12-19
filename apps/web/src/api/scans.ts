@@ -1,7 +1,7 @@
 import { getCurrentSession } from '../services/auth'
 import type { GraphDocument } from '../viewer/graph-types'
 import { readGraph } from '../viewer/read-graph'
-import { moduleRollupToGraph, parseModuleRollup } from '../services/module-graph'
+import { moduleRollupToGraph, parseModuleRollup, parseModuleSubgraphSummary, type ModuleSubgraphSummary } from '../services/module-graph'
 
 export type ScanStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type ScanStep = 'fetching' | 'scanning' | 'analysing' | 'saving'
@@ -227,6 +227,14 @@ export class GraphTooLargeError extends Error {
   }
 }
 
+/** Thrown when ?level=subgraph names a module the scan does not contain (404 MODULE_NOT_FOUND). */
+export class ModuleNotFoundError extends Error {
+  constructor(message = 'Module not found.') {
+    super(message)
+    this.name = 'ModuleNotFoundError'
+  }
+}
+
 /** Full graph (default) or module rollup (level 'module', optional depth 1-3) for a stored scan. */
 export async function getScanGraph(
   workspaceId: string,
@@ -272,4 +280,35 @@ export async function getScanGraph(
 /** Module rollup of a stored scan as a viewer GraphDocument. */
 export function getScanModuleGraph(workspaceId: string, scanId: string, depth?: number): Promise<GraphDocument> {
   return getScanGraph(workspaceId, scanId, { level: 'module', depth })
+}
+
+export interface ScanModuleSubgraph {
+  graph: GraphDocument
+  subgraph: ModuleSubgraphSummary
+}
+
+/** One module's files plus boundary neighbours (?level=subgraph&module=<path>). */
+export async function getScanModuleSubgraph(workspaceId: string, scanId: string, module: string): Promise<ScanModuleSubgraph> {
+  const session = getCurrentSession()
+  if (!session) throw new Error('Your session has expired. Please sign in again.')
+  const query = new URLSearchParams({ level: 'subgraph', module })
+  const response = await fetch(
+    `/api${workspacePath(workspaceId)}/${encodeURIComponent(scanId)}/graph?${query.toString()}`,
+    { headers: { Authorization: `Bearer ${session.token}` } }
+  )
+  const result = await readJsonResponse(response)
+  const error = isRecord(result.error) ? result.error : null
+  const code = typeof result.code === 'string' ? result.code : typeof error?.code === 'string' ? error.code : ''
+  if (response.status === 413 || code === 'GRAPH_TOO_LARGE') throw new GraphTooLargeError()
+  if (code === 'MODULE_NOT_FOUND') throw new ModuleNotFoundError()
+  if (!response.ok || result.success !== true) throw new Error(apiFailureMessage(result, response.status))
+  if (!isRecord(result.graph)) throw new Error('The module subgraph response was invalid.')
+  const parsed = readGraph(JSON.stringify(result.graph))
+  if (!parsed.ok) {
+    if (parsed.error.code === 'too-large') throw new GraphTooLargeError()
+    throw new Error('The module subgraph failed validation.')
+  }
+  const subgraph = parseModuleSubgraphSummary(result.subgraph, module)
+  if (!subgraph) throw new Error('The module subgraph response was invalid.')
+  return { graph: parsed.graph, subgraph }
 }

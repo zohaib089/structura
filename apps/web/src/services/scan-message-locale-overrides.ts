@@ -97,6 +97,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'Este grafo é demasiado grande para mostrar completo, por isso o Atlasmith abriu a Visão por módulos.',
     moduleDepthLabel: 'Profundidade dos módulos',
     moduleDepthShort: 'Nível',
+    openModule: "Abrir módulo",
+    backToModuleOverview: "Visão por módulos",
+    moduleSubgraphSummary: "{files} ficheiros, {neighbors} vizinhos",
+    moduleNotFoundNotice: "O Atlasmith não encontrou esse módulo neste scan, por isso continua na Visão por módulos.",
+    moduleTooLargeNotice: "Esse módulo é demasiado grande para abrir sozinho, por isso continua na Visão por módulos.",
+    activeModuleLabel: "Módulo ativo",
     scanStepStatusLines() {
       return {
         prepare: 'A verificar os seus ficheiros…',
@@ -185,6 +191,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'Questo grafo è troppo grande da mostrare per intero, quindi Atlasmith ha aperto la Panoramica moduli.',
     moduleDepthLabel: 'Profondità dei moduli',
     moduleDepthShort: 'Livello',
+    openModule: "Apri modulo",
+    backToModuleOverview: "Panoramica moduli",
+    moduleSubgraphSummary: "{files} file, {neighbors} vicini",
+    moduleNotFoundNotice: "Atlasmith non ha trovato quel modulo in questa scansione, quindi resti nella Panoramica moduli.",
+    moduleTooLargeNotice: "Quel modulo è troppo grande da aprire da solo, quindi resti nella Panoramica moduli.",
+    activeModuleLabel: "Modulo attivo",
     scanStepStatusLines() {
       return {
         prepare: 'Verifica dei file in corso…',
@@ -273,6 +285,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'Ce graphe est trop volumineux pour être affiché en entier ; Atlasmith a donc ouvert la Vue par modules.',
     moduleDepthLabel: 'Profondeur des modules',
     moduleDepthShort: 'Niveau',
+    openModule: "Ouvrir le module",
+    backToModuleOverview: "Vue par modules",
+    moduleSubgraphSummary: "{files} fichiers, {neighbors} voisins",
+    moduleNotFoundNotice: "Atlasmith n'a pas trouvé ce module dans cette analyse ; vous restez dans la Vue par modules.",
+    moduleTooLargeNotice: "Ce module est trop volumineux pour être ouvert seul ; vous restez dans la Vue par modules.",
+    activeModuleLabel: "Module actif",
     scanStepStatusLines() {
       return {
         prepare: 'Vérification de vos fichiers…',
@@ -361,6 +379,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'Deze grafiek is te groot om volledig te tonen, dus Atlasmith opende het Moduleoverzicht.',
     moduleDepthLabel: 'Modulediepte',
     moduleDepthShort: 'Diepte',
+    openModule: "Module openen",
+    backToModuleOverview: "Moduleoverzicht",
+    moduleSubgraphSummary: "{files} bestanden, {neighbors} buren",
+    moduleNotFoundNotice: "Atlasmith kon die module niet vinden in deze scan, dus je blijft in het Moduleoverzicht.",
+    moduleTooLargeNotice: "Die module is te groot om apart te openen, dus je blijft in het Moduleoverzicht.",
+    activeModuleLabel: "Actieve module",
     scanStepStatusLines() {
       return {
         prepare: 'Je bestanden worden gecontroleerd…',
@@ -449,6 +473,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'Este grafo es demasiado grande para mostrarlo completo, así que Atlasmith abrió la Vista por módulos.',
     moduleDepthLabel: 'Profundidad de módulos',
     moduleDepthShort: 'Nivel',
+    openModule: "Abrir módulo",
+    backToModuleOverview: "Vista por módulos",
+    moduleSubgraphSummary: "{files} archivos, {neighbors} vecinos",
+    moduleNotFoundNotice: "Atlasmith no encontró ese módulo en este escaneo, así que sigues en la Vista por módulos.",
+    moduleTooLargeNotice: "Ese módulo es demasiado grande para abrirlo por separado, así que sigues en la Vista por módulos.",
+    activeModuleLabel: "Módulo activo",
     scanStepStatusLines() {
       return {
         prepare: 'Comprobando tus archivos…',
@@ -537,6 +567,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'このグラフは大きすぎて全体を表示できないため、Atlasmith はモジュール概要を開きました。',
     moduleDepthLabel: 'モジュールの深さ',
     moduleDepthShort: '深さ',
+    openModule: "モジュールを開く",
+    backToModuleOverview: "モジュール概要",
+    moduleSubgraphSummary: "ファイル {files} 件、隣接 {neighbors} 件",
+    moduleNotFoundNotice: "Atlasmith はこのスキャンでそのモジュールを見つけられなかったため、モジュール概要のままです。",
+    moduleTooLargeNotice: "そのモジュールは単独で開くには大きすぎるため、モジュール概要のままです。",
+    activeModuleLabel: "選択中のモジュール",
     scanStepStatusLines() {
       return {
         prepare: 'ファイルを確認しています…',
@@ -624,6 +660,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: '此关系图过大，无法完整显示，因此 Atlasmith 打开了模块概览。',
     moduleDepthLabel: '模块深度',
     moduleDepthShort: '深度',
+    openModule: "打开模块",
+    backToModuleOverview: "模块概览",
+    moduleSubgraphSummary: "{files} 个文件，{neighbors} 个相邻项",
+    moduleNotFoundNotice: "Atlasmith 在此扫描中找不到该模块，因此仍停留在模块概览。",
+    moduleTooLargeNotice: "该模块过大，无法单独打开，因此仍停留在模块概览。",
+    activeModuleLabel: "当前模块",
     scanStepStatusLines() {
       return {
         prepare: '正在检查你的文件…',
@@ -712,6 +754,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'यह ग्राफ़ पूरा दिखाने के लिए बहुत बड़ा है, इसलिए Atlasmith ने मॉड्यूल अवलोकन खोला।',
     moduleDepthLabel: 'मॉड्यूल गहराई',
     moduleDepthShort: 'गहराई',
+    openModule: "मॉड्यूल खोलें",
+    backToModuleOverview: "मॉड्यूल अवलोकन",
+    moduleSubgraphSummary: "{files} फ़ाइलें, {neighbors} पड़ोसी",
+    moduleNotFoundNotice: "Atlasmith को इस स्कैन में वह मॉड्यूल नहीं मिला, इसलिए आप मॉड्यूल अवलोकन में ही हैं।",
+    moduleTooLargeNotice: "वह मॉड्यूल अकेले खोलने के लिए बहुत बड़ा है, इसलिए आप मॉड्यूल अवलोकन में ही हैं।",
+    activeModuleLabel: "सक्रिय मॉड्यूल",
     scanStepStatusLines() {
       return {
         prepare: 'आपकी फ़ाइलें जाँची जा रही हैं…',
@@ -800,6 +848,12 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     moduleFallbackNotice: 'یہ گراف پورا دکھانے کے لیے بہت بڑا ہے، اس لیے Atlasmith نے ماڈیول کا جائزہ کھولا۔',
     moduleDepthLabel: 'ماڈیول کی گہرائی',
     moduleDepthShort: 'گہرائی',
+    openModule: "ماڈیول کھولیں",
+    backToModuleOverview: "ماڈیول کا جائزہ",
+    moduleSubgraphSummary: "{files} فائلیں، {neighbors} پڑوسی",
+    moduleNotFoundNotice: "Atlasmith کو اس اسکین میں وہ ماڈیول نہیں ملا، اس لیے آپ ماڈیول کے جائزے میں ہی ہیں۔",
+    moduleTooLargeNotice: "یہ ماڈیول اکیلے کھولنے کے لیے بہت بڑا ہے، اس لیے آپ ماڈیول کے جائزے میں ہی ہیں۔",
+    activeModuleLabel: "فعال ماڈیول",
     scanStepStatusLines() {
       return {
         prepare: 'آپ کی فائلیں جاچی جا رہی ہیں…',

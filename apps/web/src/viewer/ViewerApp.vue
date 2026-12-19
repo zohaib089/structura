@@ -84,6 +84,8 @@ const emit = defineEmits<{
   rescan: []
   /** Editor hosts: show impact for the file open in the editor. */
   showImpact: []
+  /** Selected graph node id (null when cleared) so hosts can offer context actions. */
+  selectNode: [id: string | null]
 }>()
 
 const props = withDefaults(
@@ -348,6 +350,7 @@ const tab = ref<'details' | 'coverage' | 'drift'>('details')
 const ready = ref(false)
 const selection = ref<{ kind: 'node' | 'edge'; id: string } | null>(null)
 const activeId = ref<string | null>(null)
+watch(selection, (s) => emit('selectNode', s?.kind === 'node' ? s.id : null))
 const announce = ref('')
 const viewState = ref<ViewState>(emptyViewState())
 /** Linear / Radial choice, remembered across loads in this browser. */

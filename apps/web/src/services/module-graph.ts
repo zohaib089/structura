@@ -111,3 +111,33 @@ export function moduleRollupToGraph(rollup: ModuleRollup): GraphDocument {
     edges
   }
 }
+
+/** Summary returned with ?level=subgraph&module=<path>. */
+export interface ModuleSubgraphSummary {
+  module: string
+  internalNodeCount: number
+  boundaryNodeCount: number
+  edgeCount: number
+}
+
+const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+
+export function parseModuleSubgraphSummary(raw: unknown, fallbackModule = ''): ModuleSubgraphSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const module = typeof r.module === 'string' && r.module ? r.module : fallbackModule
+  if (!module) return null
+  return {
+    module,
+    internalNodeCount: count(r.internalNodeCount),
+    boundaryNodeCount: count(r.boundaryNodeCount),
+    edgeCount: count(r.edgeCount)
+  }
+}
+
+/** Module path behind a Module overview node id ('module:<path>'), else null. */
+export function modulePathFromNodeId(id: string | null | undefined): string | null {
+  if (!id || !id.startsWith('module:')) return null
+  const path = id.slice('module:'.length)
+  return path || null
+}
