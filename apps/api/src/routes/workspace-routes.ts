@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import type { WorkspaceDatabase } from '../db/types.js'
 import { hasProjectAccess, isTruthyFlag } from '../services/project-access.js'
 import { checkFeature } from '../services/entitlements.js'
+import { lockAndCheckSeat, type SeatLimitError } from '../services/seats.js'
 import {
   decodeAuditCursor,
   isAuditAction,
@@ -1012,6 +1013,8 @@ export function registerWorkspaceInvitationRoutes(
       const token = randomBytes(32).toString('base64url')
       const id = randomUUID()
       const invitationRecord = await database.transaction(async query => {
+        const seatError = await lockAndCheckSeat(query, request.params.workspaceId)
+        if (seatError) return seatError
         const invitation = await query(
           `INSERT INTO workspace_invitations (id, workspace_id, email, token_hash, created_by, expires_at)
            VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '7 days')
@@ -1041,6 +1044,9 @@ export function registerWorkspaceInvitationRoutes(
         })
         return record
       })
+      if (invitationRecord && invitationRecord.success === false) {
+        return reply.code(403).send(invitationRecord)
+      }
       if (!invitationRecord) {
         return reply.code(409).send({
           success: false,
@@ -1148,7 +1154,9 @@ export function registerWorkspaceInvitationRoutes(
       return reply.code(403).send({ success: false, message: 'Verify your email before accepting an invitation.' })
     }
 
-    const accepted = await database.transaction(async query => {
+    let accepted: { workspaceId: string } | null
+    try {
+      accepted = await database.transaction(async query => {
       const invitationResult = await query(
         `SELECT id, workspace_id, email FROM workspace_invitations
          WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
@@ -1170,6 +1178,14 @@ export function registerWorkspaceInvitationRoutes(
         [invitation.id]
       )
       if (updated.rows.length === 0) return null
+      const existing = await query(
+        'SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2',
+        [invitation.workspace_id, userId]
+      )
+      if (existing.rows.length === 0) {
+        const seatError = await lockAndCheckSeat(query, invitation.workspace_id as string)
+        if (seatError) throw new SeatLimitRollback(seatError)
+      }
       await query(
         `INSERT INTO workspace_members (workspace_id, user_id, role)
          VALUES ($1, $2, 'member')
@@ -1184,11 +1200,20 @@ export function registerWorkspaceInvitationRoutes(
         targetId: invitation.id,
         details: { email: invitation.email, member_id: userId }
       })
-      return { workspaceId: invitation.workspace_id }
+      return { workspaceId: invitation.workspace_id as string }
     })
+    } catch (error) {
+      // Seat limit reached: the transaction rolled back, so the invitation stays unaccepted and can be retried.
+      if (error instanceof SeatLimitRollback) return reply.code(403).send(error.body)
+      throw error
+    }
     if (!accepted) {
       return reply.code(400).send({ success: false, message: 'Invitation is invalid, expired, already used, or addressed to another account.' })
     }
     return { success: true, workspaceId: accepted.workspaceId }
   })
+}
+
+class SeatLimitRollback extends Error {
+  constructor(readonly body: SeatLimitError) { super('SEAT_LIMIT_REACHED') }
 }
