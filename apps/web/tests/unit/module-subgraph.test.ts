@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GraphTooLargeError, ModuleNotFoundError, getScanModuleSubgraph } from '../../src/api/scans'
-import { modulePathFromNodeId, parseModuleSubgraphSummary } from '../../src/services/module-graph'
+import { formatModuleSubgraphCounts, modulePathFromNodeId, parseModuleSubgraphSummary, resolveBoundaryModule } from '../../src/services/module-graph'
+import { scanMessages } from '../../src/services/scan-messages'
 
 const graph = {
   schemaVersion: '1.0.0', summary: { nodes: 1, edges: 0, files: 1 },
@@ -63,5 +64,29 @@ describe('getScanModuleSubgraph', () => {
     const error = await getScanModuleSubgraph('w', 's', 'x').catch(e => e)
     expect(error).toBeInstanceOf(Error)
     expect(error).not.toBeInstanceOf(ModuleNotFoundError)
+  })
+})
+
+describe('cross-module boundary jump', () => {
+  const f = (path: string) => ({ id: 'file:' + path, kind: 'file', path })
+  it('resolves the neighbour module at depth 1/2/3', () => {
+    const n = f('packages/engine/src/index.ts')
+    expect(resolveBoundaryModule(n, 'apps/web', 1)).toBe('packages')
+    expect(resolveBoundaryModule(n, 'apps/web', 2)).toBe('packages/engine')
+    expect(resolveBoundaryModule(n, 'apps/web', 3)).toBe('packages/engine/src')
+    expect(resolveBoundaryModule({ id: 'module:apps/api', kind: 'module' }, 'apps/web', 2)).toBe('apps/api')
+  })
+  it('returns null for internal, external and root nodes', () => {
+    expect(resolveBoundaryModule(f('apps/web/src/main.ts'), 'apps/web', 2)).toBeNull()
+    expect(resolveBoundaryModule(f('apps/web/src/main.ts'), 'apps/web/', 1)).toBeNull()
+    expect(resolveBoundaryModule({ id: 'external:vue', kind: 'external' }, 'apps/web', 2)).toBeNull()
+    expect(resolveBoundaryModule(f('README.md'), 'apps/web', 2)).toBeNull()
+    expect(resolveBoundaryModule(null, 'apps/web', 2)).toBeNull()
+  })
+  it('formats singular and plural counts', () => {
+    expect(formatModuleSubgraphCounts(scanMessages('en'), 1, 1)).toBe('1 file, 1 neighbor')
+    expect(formatModuleSubgraphCounts(scanMessages('en'), 3, 2)).toBe('3 files, 2 neighbors')
+    expect(formatModuleSubgraphCounts(scanMessages('fr' as never), 1, 2, 'fr')).toBe('1 fichier, 2 voisins')
+    expect(formatModuleSubgraphCounts(scanMessages('ur' as never), 1, 3, 'ur')).toBe('1 فائل، 3 پڑوسی')
   })
 })

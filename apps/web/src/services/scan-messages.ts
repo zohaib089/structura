@@ -73,6 +73,10 @@ export interface ScanMessages {
   openModule: string
   backToModuleOverview: string
   moduleSubgraphSummary: string
+  moduleFileOne: string
+  moduleFileOther: string
+  moduleNeighborOne: string
+  moduleNeighborOther: string
   moduleNotFoundNotice: string
   moduleTooLargeNotice: string
   activeModuleLabel: string
@@ -187,7 +191,11 @@ const en: ScanMessages = {
   moduleDepthShort: 'Depth',
   openModule: "Open module",
   backToModuleOverview: "Module overview",
-  moduleSubgraphSummary: "{files} files, {neighbors} neighbors",
+  moduleSubgraphSummary: "{files}, {neighbors}",
+  moduleFileOne: "{count} file",
+  moduleFileOther: "{count} files",
+  moduleNeighborOne: "{count} neighbor",
+  moduleNeighborOther: "{count} neighbors",
   moduleNotFoundNotice: "Atlasmith couldn't find that module in this scan, so you're still in the Module overview.",
   moduleTooLargeNotice: "That module is too large to open on its own, so you're still in the Module overview.",
   activeModuleLabel: "Active module"
