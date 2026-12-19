@@ -1,11 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { GraphReadError, readGraph, serializeGraph, GRAPH_SCHEMA_VERSION } from '@atlasmith/engine'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { serializeScan } from '../workers/scan-contracts.js'
-import { omitDocSummaries } from '../workers/scan-worker.js'
 import { hasProjectAccess } from '../services/project-access.js'
 import { checkSavedBrowserScanCap } from '../services/entitlements.js'
+import {
+  DEFAULT_WORKER_PARSE_THRESHOLD_BYTES,
+  DEFAULT_WORKER_PARSE_TIMEOUT_MS,
+  omitExtensions,
+  parseBrowserGraph
+} from '../services/browser-graph-worker.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
+
+export { omitExtensions }
 
 /**
  * Saves the result of a scan that ran in the user's browser as a finished workspace scan.
@@ -28,6 +34,10 @@ export interface BrowserScanUploadLimits {
   windowMs: number
   /** TTL for Postgres-backed Idempotency-Key records (default 24h). */
   idempotencyTtlMs?: number
+  /** Payloads at or above this size in UTF-8 bytes are parsed on a worker thread (default 256 KiB). */
+  workerThresholdBytes?: number
+  /** Timeout for worker-thread graph validation (default 10s). */
+  workerTimeoutMs?: number
 }
 
 export const DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS: BrowserScanUploadLimits = {
@@ -37,7 +47,9 @@ export const DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS: BrowserScanUploadLimits = {
   maxPerUser: 20,
   maxPerWorkspace: 60,
   windowMs: 60 * 60 * 1000,
-  idempotencyTtlMs: 24 * 60 * 60 * 1000
+  idempotencyTtlMs: 24 * 60 * 60 * 1000,
+  workerThresholdBytes: DEFAULT_WORKER_PARSE_THRESHOLD_BYTES,
+  workerTimeoutMs: DEFAULT_WORKER_PARSE_TIMEOUT_MS
 }
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -55,21 +67,16 @@ export function browserScanUploadLimitsFromEnv(env: NodeJS.ProcessEnv = process.
       env.BROWSER_SCAN_MAX_WORKSPACE_UPLOADS_PER_HOUR,
       DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.maxPerWorkspace ?? 60
     ),
-    windowMs: DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.windowMs
+    windowMs: DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS.windowMs,
+    workerThresholdBytes: positiveInt(
+      env.BROWSER_SCAN_WORKER_THRESHOLD_BYTES,
+      DEFAULT_WORKER_PARSE_THRESHOLD_BYTES
+    ),
+    workerTimeoutMs: positiveInt(
+      env.BROWSER_SCAN_WORKER_TIMEOUT_MS,
+      DEFAULT_WORKER_PARSE_TIMEOUT_MS
+    )
   }
-}
-
-/** Strips arbitrary `extensions` bags from uploaded graphs so unattested uploads cannot store arbitrary JSON. */
-export function omitExtensions(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    for (const item of value) omitExtensions(item)
-    return value
-  }
-  if (value !== null && typeof value === 'object') {
-    delete (value as Record<string, unknown>).extensions
-    for (const child of Object.values(value as Record<string, unknown>)) omitExtensions(child)
-  }
-  return value
 }
 
 const IDEMPOTENCY_KEY_RE = /^[!-~]{1,128}$/
@@ -294,31 +301,22 @@ export function registerBrowserScanRoutes(
       const text = request.body
       if (typeof text !== 'string') return fail(reply, 415, 'Send the graph.json document as application/json.')
 
-      let graph
-      try {
-        const read = readGraph(text, { maxLength: limits.maxBodyBytes })
-        if (read.newerMinor) {
-          return fail(reply, 400, `schemaVersion ${read.version} is newer than this server supports (${GRAPH_SCHEMA_VERSION}).`)
-        }
-        graph = read.graph
-      } catch (error) {
-        if (error instanceof GraphReadError) {
-          return fail(reply, 400, 'The uploaded graph is not a valid graph.json document.', {
-            issues: error.issues.map(issue => ({ path: issue.path, message: issue.message }))
-          })
-        }
-        throw error
+      const parsed = await parseBrowserGraph(text, {
+        maxLength: limits.maxBodyBytes,
+        maxNodes: limits.maxNodes,
+        maxEdges: limits.maxEdges,
+        workerThresholdBytes: limits.workerThresholdBytes,
+        workerTimeoutMs: limits.workerTimeoutMs
+      })
+      if (!parsed.ok) {
+        return fail(reply, parsed.status, parsed.message, parsed.issues ? { issues: parsed.issues } : {})
       }
-      if (graph.nodes.length > limits.maxNodes) return fail(reply, 413, `The graph has more than ${limits.maxNodes} nodes.`)
-      if (graph.edges.length > limits.maxEdges) return fail(reply, 413, `The graph has more than ${limits.maxEdges} edges.`)
 
       const projectIdRaw = request.query.project_id
       const projectId = typeof projectIdRaw === 'string' && projectIdRaw.trim() ? projectIdRaw.trim() : null
       const id = randomUUID()
       const finishedAt = new Date()
-      // Store the canonical serialization, so the stored graph is exactly what the engine would write.
-      // Same privacy rule as hosted scans: docSummary (source-comment text) and arbitrary extensions are never stored.
-      const stored = omitExtensions(omitDocSummaries(JSON.parse(serializeGraph(graph)) as unknown))
+      const stored = parsed.stored
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
         if (durable && rawKey) {

@@ -14,6 +14,7 @@ function tokenHash(token: string) {
 function createScanApi(options: {
   sessions?: Record<string, string>
   memberships?: Array<[string, string]>
+  maxFullGraphResponseBytes?: number
 } = {}) {
   const scans = new Map<string, Record<string, unknown>>()
   const fileMeta = new Map<string, string | null>()
@@ -138,7 +139,7 @@ function createScanApi(options: {
   const database: WorkspaceDatabase = planFake.wrap(rawDatabase)
 
   const app = Fastify()
-  registerWorkspaceScanRoutes(app, database)
+  registerWorkspaceScanRoutes(app, database, { maxFullGraphResponseBytes: options.maxFullGraphResponseBytes })
   return { app, scans, fileMeta, projects, projectMembers }
 }
 
@@ -1231,5 +1232,68 @@ test('graph route supports ?level=module with depth, rejects invalid level/depth
     }
   } finally {
     await api.app.close()
+  }
+})
+
+test('graph route returns 413 GRAPH_TOO_LARGE above limit for full graph, but still serves ?level=module', async () => {
+  const graph = {
+    schemaVersion: '1.17.0',
+    nodes: [
+      { id: 'file:apps/web/src/a.ts', kind: 'file', path: 'apps/web/src/a.ts', label: 'a.ts' },
+      { id: 'file:packages/engine/src/b.ts', kind: 'file', path: 'packages/engine/src/b.ts', label: 'b.ts' }
+    ],
+    edges: [{ source: 'file:apps/web/src/a.ts', type: 'imports', target: 'file:packages/engine/src/b.ts' }]
+  }
+  const exactBytes = Buffer.byteLength(JSON.stringify(graph), 'utf8')
+
+  // Below/at limit -> 200.
+  const okApi = createScanApi({ maxFullGraphResponseBytes: exactBytes })
+  try {
+    seedScan(okApi, 'scan-ok', 'project-1', graph)
+    const res = await okApi.app.inject({
+      method: 'GET',
+      url: '/api/workspaces/workspace-1/scans/scan-ok/graph',
+      headers: { authorization: 'Bearer valid-session' }
+    })
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(res.json(), { success: true, graph })
+  } finally {
+    await okApi.app.close()
+  }
+
+  // Above limit -> 413 for omitted level and ?level=full; 200 for ?level=module.
+  const tightLimit = exactBytes - 1
+  const tightApi = createScanApi({ maxFullGraphResponseBytes: tightLimit })
+  try {
+    seedScan(tightApi, 'scan-big', 'project-1', graph)
+    for (const suffix of ['', '?level=full']) {
+      const res = await tightApi.app.inject({
+        method: 'GET',
+        url: `/api/workspaces/workspace-1/scans/scan-big/graph${suffix}`,
+        headers: { authorization: 'Bearer valid-session' }
+      })
+      assert.equal(res.statusCode, 413, suffix)
+      assert.deepEqual(res.json(), {
+        success: false,
+        error: {
+          code: 'GRAPH_TOO_LARGE',
+          message: 'Full graph exceeds the browser response limit; request ?level=module instead.',
+          suggestedLevel: 'module',
+          bytes: exactBytes,
+          limitBytes: tightLimit
+        }
+      })
+    }
+
+    const modRes = await tightApi.app.inject({
+      method: 'GET',
+      url: '/api/workspaces/workspace-1/scans/scan-big/graph?level=module',
+      headers: { authorization: 'Bearer valid-session' }
+    })
+    assert.equal(modRes.statusCode, 200, modRes.body)
+    assert.equal(modRes.json().graph.level, 'module')
+    assert.equal(modRes.json().graph.moduleCount, 2)
+  } finally {
+    await tightApi.app.close()
   }
 })

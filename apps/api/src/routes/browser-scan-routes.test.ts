@@ -350,3 +350,15 @@ test('durable mode uses DB-backed workspace rate limit and idempotency keys acro
     await app2.close()
   }
 })
+
+test('browser upload route offloads validation to worker thread when payload meets threshold', async () => {
+  const api = createApi({ workerThresholdBytes: 1 })
+  try {
+    const ok = await api.app.inject({ method: 'POST', url: URL_, headers: auth(), payload: GRAPH })
+    assert.equal(ok.statusCode, 201, ok.body)
+    const bad = await api.app.inject({ method: 'POST', url: URL_, headers: auth(), payload: JSON.stringify({ nope: true }) })
+    assert.equal(bad.statusCode, 400, bad.body)
+  } finally {
+    await api.app.close()
+  }
+})
