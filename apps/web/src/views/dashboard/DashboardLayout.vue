@@ -381,10 +381,6 @@ onMounted(loadWorkspaces)
   white-space: nowrap;
 }
 .sidebar-upgrade:hover { background: var(--button-primary-hover-bg); }
-:global(.sidebar.is-rail) .sidebar-upgrade { padding: 0; }
-:global(.sidebar.is-rail) .sidebar-upgrade__label {
-  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
 .topbar-logout {
   display: inline-flex;
   align-items: center;

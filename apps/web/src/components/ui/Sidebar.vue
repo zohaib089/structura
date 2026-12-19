@@ -482,6 +482,10 @@ const toggleLabel = computed(() => (props.collapsed ? props.expandLabel : props.
   .sidebar.is-rail .nav-group + .nav-group { border-top-color: var(--color-border); }
   .sidebar.is-rail .user-card { justify-content: center; margin-inline: calc(-1 * var(--space-2)); padding-inline: 0; }
   .sidebar.is-rail .workspace-menu { inset-inline-start: 0; inset-inline-end: auto; }
+  .sidebar.is-rail :deep(.sidebar-upgrade) { padding: 0; }
+  .sidebar.is-rail :deep(.sidebar-upgrade__label) {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 }
 @media (max-width: 900px) {
   .rail-toggle { display: none; }
