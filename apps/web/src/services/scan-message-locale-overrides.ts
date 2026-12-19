@@ -91,6 +91,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'Selecione uma análise concluída para rever o grafo.',
     loadingScanGraph: 'A carregar o grafo da análise…',
     loadScanGraphError: 'Não foi possível carregar o grafo desta análise.',
+    graphViewLabel: 'Vista do grafo',
+    moduleOverview: 'Visão por módulos',
+    fullGraph: 'Grafo completo',
+    moduleFallbackNotice: 'Este grafo é demasiado grande para mostrar completo, por isso o Atlasmith abriu a Visão por módulos.',
     scanStepStatusLines() {
       return {
         prepare: 'A verificar os seus ficheiros…',
@@ -173,6 +177,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'Seleziona una scansione completata per esaminare il grafo.',
     loadingScanGraph: 'Caricamento del grafo della scansione…',
     loadScanGraphError: 'Impossibile caricare il grafo di questa scansione.',
+    graphViewLabel: 'Vista del grafo',
+    moduleOverview: 'Panoramica moduli',
+    fullGraph: 'Grafo completo',
+    moduleFallbackNotice: 'Questo grafo è troppo grande da mostrare per intero, quindi Atlasmith ha aperto la Panoramica moduli.',
     scanStepStatusLines() {
       return {
         prepare: 'Verifica dei file in corso…',
@@ -255,6 +263,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'Sélectionnez une analyse terminée pour examiner le graphe.',
     loadingScanGraph: 'Chargement du graphe de l’analyse…',
     loadScanGraphError: 'Impossible de charger le graphe de cette analyse.',
+    graphViewLabel: 'Vue du graphe',
+    moduleOverview: 'Vue par modules',
+    fullGraph: 'Graphe complet',
+    moduleFallbackNotice: 'Ce graphe est trop volumineux pour être affiché en entier ; Atlasmith a donc ouvert la Vue par modules.',
     scanStepStatusLines() {
       return {
         prepare: 'Vérification de vos fichiers…',
@@ -337,6 +349,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'Selecteer een voltooide analyse om de grafiek te bekijken.',
     loadingScanGraph: 'Grafiek van de analyse laden…',
     loadScanGraphError: 'Kan de grafiek van deze analyse niet laden.',
+    graphViewLabel: 'Grafiekweergave',
+    moduleOverview: 'Moduleoverzicht',
+    fullGraph: 'Volledige grafiek',
+    moduleFallbackNotice: 'Deze grafiek is te groot om volledig te tonen, dus Atlasmith opende het Moduleoverzicht.',
     scanStepStatusLines() {
       return {
         prepare: 'Je bestanden worden gecontroleerd…',
@@ -419,6 +435,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'Selecciona un análisis terminado para revisar el grafo.',
     loadingScanGraph: 'Cargando el grafo del análisis…',
     loadScanGraphError: 'No se ha podido cargar el grafo de este análisis.',
+    graphViewLabel: 'Vista del grafo',
+    moduleOverview: 'Vista por módulos',
+    fullGraph: 'Grafo completo',
+    moduleFallbackNotice: 'Este grafo es demasiado grande para mostrarlo completo, así que Atlasmith abrió la Vista por módulos.',
     scanStepStatusLines() {
       return {
         prepare: 'Comprobando tus archivos…',
@@ -501,6 +521,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: '完了したスキャンを選ぶと、グラフを確認できます。',
     loadingScanGraph: 'スキャンのグラフを読み込んでいます…',
     loadScanGraphError: 'このスキャンのグラフを読み込めませんでした。',
+    graphViewLabel: 'グラフ表示',
+    moduleOverview: 'モジュール概要',
+    fullGraph: '完全なグラフ',
+    moduleFallbackNotice: 'このグラフは大きすぎて全体を表示できないため、Atlasmith はモジュール概要を開きました。',
     scanStepStatusLines() {
       return {
         prepare: 'ファイルを確認しています…',
@@ -582,6 +606,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: '请选择一次已完成的扫描以查看关系图。',
     loadingScanGraph: '正在加载扫描关系图…',
     loadScanGraphError: '无法加载此次扫描的关系图。',
+    graphViewLabel: '图视图',
+    moduleOverview: '模块概览',
+    fullGraph: '完整关系图',
+    moduleFallbackNotice: '此关系图过大，无法完整显示，因此 Atlasmith 打开了模块概览。',
     scanStepStatusLines() {
       return {
         prepare: '正在检查你的文件…',
@@ -664,6 +692,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'ग्राफ़ देखने के लिए एक पूरा हुआ स्कैन चुनें।',
     loadingScanGraph: 'स्कैन ग्राफ़ लोड हो रहा है…',
     loadScanGraphError: 'इस स्कैन का ग्राफ़ लोड नहीं हो सका।',
+    graphViewLabel: 'ग्राफ़ दृश्य',
+    moduleOverview: 'मॉड्यूल अवलोकन',
+    fullGraph: 'पूरा ग्राफ़',
+    moduleFallbackNotice: 'यह ग्राफ़ पूरा दिखाने के लिए बहुत बड़ा है, इसलिए Atlasmith ने मॉड्यूल अवलोकन खोला।',
     scanStepStatusLines() {
       return {
         prepare: 'आपकी फ़ाइलें जाँची जा रही हैं…',
@@ -746,6 +778,10 @@ export const scanMessageLocaleOverrides: Record<Exclude<WebLocale, 'en'>, ScanMe
     noScanSelected: 'گراف دیکھنے کے لیے ایک مکمل اسکین منتخب کریں۔',
     loadingScanGraph: 'اسکین گراف لوڈ ہو رہا ہے…',
     loadScanGraphError: 'اس اسکین کا گراف لوڈ نہیں ہو سکا۔',
+    graphViewLabel: 'گراف منظر',
+    moduleOverview: 'ماڈیول کا جائزہ',
+    fullGraph: 'مکمل گراف',
+    moduleFallbackNotice: 'یہ گراف پورا دکھانے کے لیے بہت بڑا ہے، اس لیے Atlasmith نے ماڈیول کا جائزہ کھولا۔',
     scanStepStatusLines() {
       return {
         prepare: 'آپ کی فائلیں جاچی جا رہی ہیں…',

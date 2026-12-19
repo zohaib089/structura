@@ -114,3 +114,8 @@ button:focus-visible {
   box-shadow: var(--focus-ring);
 }
 </style>
+
+<style>
+/* RTL: Vue Flow pins the zoom pad bottom-right physically; mirror it so the tour/tips buttons (inline start) never sit under it. */
+[dir='rtl'] .vue-flow__panel.zoom.right { right: auto; left: 0; }
+</style>

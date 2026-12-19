@@ -64,6 +64,10 @@ export interface ScanMessages {
   noScanSelected: string
   loadingScanGraph: string
   loadScanGraphError: string
+  graphViewLabel: string
+  moduleOverview: string
+  fullGraph: string
+  moduleFallbackNotice: string
   archiveLimitLabel: string
 }
 
@@ -166,7 +170,11 @@ const en: ScanMessages = {
   viewAllScans: 'Open architecture',
   noScanSelected: 'Select a finished scan to review graph insights.',
   loadingScanGraph: 'Loading scan graph…',
-  loadScanGraphError: 'Unable to load graph for this scan.'
+  loadScanGraphError: 'Unable to load graph for this scan.',
+  graphViewLabel: 'Graph view',
+  moduleOverview: 'Module overview',
+  fullGraph: 'Full graph',
+  moduleFallbackNotice: 'This graph is too large to show in full, so Atlasmith opened the Module overview instead.'
 }
 
 export function scanMessages(locale: WebLocale): ScanMessages {
