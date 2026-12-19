@@ -131,7 +131,7 @@ describe('OpenProjectPanel local browser scan + save', () => {
     expect(saveBrowserScanMock).toHaveBeenCalledWith('ws-1', bytes, { projectId: undefined })
     expect(createUploadScanMock).not.toHaveBeenCalled()
     expect(wrapper.emitted('scanFinished')?.[0]?.[0]).toEqual(savedScan)
-    expect(pushSpy).toHaveBeenCalledWith('/en/w/ws-1/projects/default/scans/scan-42')
+    expect(pushSpy).toHaveBeenCalledWith('/en/w/ws-1/projects/default/scans/scan-42/graph')
   })
 
   it('scans a .zip locally on the Zip tab and saves to the workspace', async () => {
@@ -158,7 +158,7 @@ describe('OpenProjectPanel local browser scan + save', () => {
 
     expect(startScanMock).toHaveBeenCalledWith({ kind: 'zip', file: zipFile }, expect.any(Function))
     expect(saveBrowserScanMock).toHaveBeenCalledWith('ws-1', bytes, { projectId: undefined })
-    expect(pushSpy).toHaveBeenCalledWith('/en/w/ws-1/projects/default/scans/scan-zip-1')
+    expect(pushSpy).toHaveBeenCalledWith('/en/w/ws-1/projects/default/scans/scan-zip-1/graph')
   })
 
   it('shows NoticeDialog with upgrade link when saving hits 403 PLAN_LIMIT_REACHED', async () => {

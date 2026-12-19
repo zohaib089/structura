@@ -12,9 +12,10 @@ import { useEntitlements } from '../../services/entitlements'
 import { zipBrowserFiles, zipDirectoryHandle } from '../../services/folder-zip'
 import { validateZipUpload } from '../../services/upload-archive'
 import { scanMessages } from '../../services/scan-messages'
+import { scanReportMessages } from '../../services/scan-report-messages'
 import { fillLocalScanText, localScanMessages } from '../../services/local-scan-messages'
 import { dashboardMessages } from '../../services/dashboard-messages'
-import { scanReportPath, workspaceScansPath } from '../../services/dashboard-routes'
+import { scanGraphPath, scanReportPath, workspaceScansPath } from '../../services/dashboard-routes'
 import { localizedPath, type WebLocale } from '../../services/locale'
 import { useScanRun } from '../../composables/useScanRun'
 import { useToast } from '../../composables/useToast'
@@ -67,12 +68,15 @@ const isPaidWorkspace = computed(
 function finishAndNavigate(scan: Scan | null, scanId: string | null) {
   if (scan) emit('scanFinished', scan)
   const projectId = props.projectId?.trim() || 'default'
+  const isBrowser = scan?.source === 'browser' || (!scan && scanId !== null)
   const destination = scanId
-    ? scanReportPath(props.locale, props.workspaceId, projectId, scanId)
+    ? isBrowser
+      ? scanGraphPath(props.locale, props.workspaceId, projectId, scanId)
+      : scanReportPath(props.locale, props.workspaceId, projectId, scanId)
     : workspaceScansPath(props.locale, props.workspaceId)
   toast.success(messages.value.scanCompleteToast, {
     action: {
-      label: messages.value.viewReportAction,
+      label: isBrowser ? scanReportMessages(props.locale).openGraph : messages.value.viewReportAction,
       onAction: () => {
         void router.push(destination)
       }

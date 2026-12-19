@@ -84,6 +84,18 @@ export function scanGraphPath(
   return `${path}?${query.toString()}`
 }
 
+/** Where to open a scan: browser scans have no server report, so they open straight on the graph. */
+export function scanOpenPath(
+  locale: WebLocale,
+  workspaceId: string,
+  projectId: string,
+  scan: { id: string; source?: string | null }
+) {
+  return scan.source === 'browser'
+    ? scanGraphPath(locale, workspaceId, projectId, scan.id)
+    : scanReportPath(locale, workspaceId, projectId, scan.id)
+}
+
 export function projectGraphPath(locale: WebLocale, workspaceId: string, projectId: string, nodePath?: string) {
   const path = `${projectPath(locale, workspaceId, projectId)}/graph`
   if (!nodePath?.trim()) return path

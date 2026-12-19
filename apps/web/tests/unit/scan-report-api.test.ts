@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getScanReport } from '../../src/api/scan-report'
+import { getScanReport, ScanReportUnavailableError } from '../../src/api/scan-report'
 import { parseScanReportV1 } from '../../src/api/scan-report-parse'
 import type { ScanReportV1 } from '../../src/api/scan-report-types'
 
@@ -80,5 +80,22 @@ describe('scan report API client', () => {
     expect(() => parseScanReportV1({ schemaVersion: '2.0.0' })).toThrow(
       'The scan report response was invalid.'
     )
+  })
+
+  it('throws ScanReportUnavailableError on 404 and a plain error on 500', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      json: async () => ({ success: false, message: 'Report is not available for this scan.' })
+    } as Response)
+    await expect(getScanReport('workspace-1', 'scan-b')).rejects.toBeInstanceOf(ScanReportUnavailableError)
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, message: 'boom' })
+    } as Response)
+    const failure = await getScanReport('workspace-1', 'scan-b').catch((cause: unknown) => cause)
+    expect(failure).toBeInstanceOf(Error)
+    expect(failure).not.toBeInstanceOf(ScanReportUnavailableError)
   })
 })

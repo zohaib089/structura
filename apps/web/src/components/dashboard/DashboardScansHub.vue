@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import ScanGraphView from '../../views/dashboard/ScanGraphView.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { Scan } from '../../api/scans'
 import type { GraphDocument } from '../../viewer/graph-types'
 import { getScanGraph, listScans } from '../../api/scans'
-import { getScanReport } from '../../api/scan-report'
+import { getScanReport, ScanReportUnavailableError } from '../../api/scan-report'
 import type { ScanReportV1 } from '../../api/scan-report-types'
 import { scanReportMessages } from '../../services/scan-report-messages'
 import ScanReportPanel from './ScanReportPanel.vue'
 import { pollScanUntilTerminal } from '../../services/scan-poll'
 import { scanMessages } from '../../services/scan-messages'
-import { projectScansPath, scanReportPath } from '../../services/dashboard-routes'
+import { projectScansPath, scanGraphPath, scanOpenPath, scanReportPath } from '../../services/dashboard-routes'
 import type { WebLocale } from '../../services/locale'
 import OpenProjectPanel from './OpenProjectPanel.vue'
 import ScanListPanel from './ScanListPanel.vue'
@@ -46,6 +47,8 @@ const reportLoading = ref(false)
 const reportError = ref('')
 const reportErrorDetail = ref('')
 const reportDocument = ref<ScanReportV1 | null>(null)
+/** Browser scans save only a graph: the report endpoint answers 404, so the graph is shown instead. */
+const reportUnavailable = ref(false)
 let pollAbort: AbortController | null = null
 
 const selectedScan = computed(() => scans.value.find(scan => scan.id === selectedScanId.value) ?? null)
@@ -94,6 +97,7 @@ async function loadSelectedReport() {
   reportDocument.value = null
   graphDocument.value = null
   reportError.value = ''
+  reportUnavailable.value = false
   reportErrorDetail.value = ''
   graphError.value = false
   const scan = selectedScan.value
@@ -108,6 +112,10 @@ async function loadSelectedReport() {
     const report = await getScanReport(props.workspaceId, requestedScanId)
     if (selectedScanId.value === requestedScanId) reportDocument.value = report
   } catch (cause) {
+    if (cause instanceof ScanReportUnavailableError && selectedScanId.value === requestedScanId) {
+      reportUnavailable.value = true
+      void router.replace(scanGraphPath(props.locale, props.workspaceId, props.projectId ?? 'default', requestedScanId))
+    } else
     if (selectedScanId.value === requestedScanId) {
       reportError.value = reportMessages.value.loadReportError
       reportErrorDetail.value = cause instanceof Error ? cause.message : ''
@@ -164,7 +172,8 @@ function selectScan(scanId: string) {
   const locale = props.locale
   const workspaceId = props.workspaceId
   const projectId = props.projectId ?? 'default'
-  void router.push(scanReportPath(locale, workspaceId, projectId, scanId))
+  const scan = scans.value.find(row => row.id === scanId)
+  void router.push(scanOpenPath(locale, workspaceId, projectId, scan ?? { id: scanId }))
 }
 
 watch(
@@ -271,8 +280,14 @@ watch(
         </RouterLink>
       </div>
 
+      <ScanGraphView
+        v-if="reportUnavailable && selectedScanId && !reportLoading"
+        :workspace-id="workspaceId"
+        :project-id="projectId ?? 'default'"
+        :scan-id="selectedScanId"
+      />
       <ScanReportPanel
-        v-if="reportDocument && selectedScanId"
+        v-else-if="reportDocument && selectedScanId"
         :locale="locale"
         :report="reportDocument"
         :scan-id="selectedScanId"
