@@ -26,6 +26,8 @@ export interface PlanConfig {
   perSeat: boolean
   /** Saved browser scans per workspace, all time. null = unlimited. */
   savedBrowserScans: number | null
+  /** Default member seats when workspaces.seat_limit is NULL. null = unlimited. */
+  seats: number | null
   features: PlanFeatures
 }
 
@@ -37,6 +39,7 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     monthlyServerScans: 0,
     perSeat: false,
     savedBrowserScans: 3,
+    seats: null,
     features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: false }
   },
   pro: {
@@ -44,6 +47,7 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     monthlyServerScans: 100,
     perSeat: false,
     savedBrowserScans: null,
+    seats: null,
     features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: true }
   },
   team: {
@@ -51,6 +55,7 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     monthlyServerScans: 250,
     perSeat: true,
     savedBrowserScans: null,
+    seats: null,
     features: { rbac: true, auditLog: true, prChecks: true, receipts: true, archDiff: true }
   }
 }
