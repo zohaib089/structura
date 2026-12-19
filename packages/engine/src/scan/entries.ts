@@ -5,9 +5,16 @@ import type { EntryCandidate, EntryCandidateDetail, EntryEvidence, EntryReason, 
 const CONVENTIONAL = new Set([
   'index.ts', 'index.tsx', 'index.js', 'index.mjs', 'index.cjs', 'index.mts', 'index.cts',
   'main.ts', 'main.js', 'main.mjs', 'main.py', '__main__.py',
+  'app.py', 'manage.py', 'wsgi.py', 'asgi.py',
   'server.ts', 'server.js', 'server.mjs', 'server.py',
   'cli.ts', 'cli.js', 'cli.mjs', 'cli.py'
 ])
+
+/** Folders whose files should not be promoted as framework entry points by filename alone. */
+const SIDE_FOLDER = /(^|\/)(vendors?|vendored|third[_-]party|node_modules|tests?|testing|__tests__|examples?|docs?|e2e|specs?)\//i
+
+/** Python / Django framework entry files that commonly live one level inside a project package. */
+const PYTHON_FRAMEWORK_ENTRIES = new Set(['manage.py', 'wsgi.py', 'asgi.py'])
 
 const BUILD_DIR = /^(?:\.\/)?(?:dist|build|lib|out)\/(.*)$/
 const SCRIPT_CMD = /\b(?:node|tsx|ts-node)\s+(\.[^\s]+|\S+\.(?:js|mjs|cjs|ts|tsx|mts|cts))\b/
@@ -407,10 +414,26 @@ export function findEntryCandidates(
     else if (name.endsWith('.py')) scanPythonMainGuard(bucket, file, readText(file) ?? '', files)
   }
 
-  for (const file of [...files].sort(compareStrings)) {
-    if (!CONVENTIONAL.has(baseName(file))) continue
+  const djangoProjectDirs = new Set<string>()
+  for (const file of files) {
+    if (SIDE_FOLDER.test(file)) continue
+    const name = baseName(file)
     const dir = dirOf(file)
-    if (dir === '' || packageDirs.has(dir)) {
+    if (name === 'settings.py' || name === 'wsgi.py' || name === 'asgi.py') {
+      djangoProjectDirs.add(dir)
+    } else if (name === '__init__.py' && baseName(dir) === 'settings') {
+      djangoProjectDirs.add(dirOf(dir))
+    }
+  }
+
+  for (const file of [...files].sort(compareStrings)) {
+    const name = baseName(file)
+    const dir = dirOf(file)
+    const isRootConventional = CONVENTIONAL.has(name) && (dir === '' || packageDirs.has(dir))
+    const isPythonFrameworkEntry =
+      !SIDE_FOLDER.test(file) &&
+      (PYTHON_FRAMEWORK_ENTRIES.has(name) || (name === 'urls.py' && djangoProjectDirs.has(dir)))
+    if (isRootConventional || isPythonFrameworkEntry) {
       addCandidate(bucket, file, 'conventional-name', { source: file, pointer: pointer(file, '/conventional') }, files)
     }
   }

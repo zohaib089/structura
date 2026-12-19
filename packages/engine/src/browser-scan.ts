@@ -32,6 +32,15 @@ export type { SourceFileHandle, SourceFs, SourceStat } from './fs/source-fs.js'
 export { InterruptedError, OutputRefusedError } from './scan/errors.js'
 export type { RunMeta, ScanOutput } from './scan/scan-core.js'
 export { browserPlatform, type BrowserPlatformOptions } from './runtime/browser-platform.js'
+export {
+  DEFAULT_REACH_MAX_DEPTH,
+  MINIMAL_START_REACH,
+  isPythonDunderMainPath,
+  isSideFolderPath,
+  rankEntryCandidates,
+  selectDefaultEntryPoint,
+  type RankedEntryCandidate
+} from './graph/entry-ranking.js'
 
 /** Options for a browser scan: the graph-shaping scan options, minus everything that names a file to write. */
 export type BrowserScanOptions = Omit<ScanOptions, 'fs' | 'outDir' | 'graphPath' | 'metaPath' | 'cacheDir' | 'cachePath' | 'noCache' | 'receiptPath' | 'receiptSigner'> & {
