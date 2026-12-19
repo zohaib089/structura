@@ -198,8 +198,6 @@ test.describe('dashboard local Folder & Zip scan on Free workspace', () => {
     await page.waitForURL(/\/scans\/scan-browser-1\/graph$/, { timeout: 15000 })
     await expect(page.getByText('We could not load this report')).toHaveCount(0)
     await expect(page.getByTestId('graph-level-toggle')).toBeVisible({ timeout: 15000 })
-    await page.waitForTimeout(2000)
-    await page.screenshot({ path: '/workspace/graph-visual/browser-scan-report-fix/report-404-redirected-graph.png' })
   })
 
   test('shows NoticeDialog with upgrade link on 403 PLAN_LIMIT_REACHED (desktop and mobile)', async ({ page }) => {
