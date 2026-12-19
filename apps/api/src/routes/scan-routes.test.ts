@@ -1297,3 +1297,63 @@ test('graph route returns 413 GRAPH_TOO_LARGE above limit for full graph, but st
     await tightApi.app.close()
   }
 })
+
+test('graph route supports ?level=subgraph&module=<path>, validates module, handles 404 and 413', async () => {
+  const graph = {
+    schemaVersion: '1.17.0',
+    nodes: [
+      { id: 'file:apps/web/src/a.ts', kind: 'file', path: 'apps/web/src/a.ts', label: 'a.ts' },
+      { id: 'file:packages/engine/src/b.ts', kind: 'file', path: 'packages/engine/src/b.ts', label: 'b.ts' },
+      { id: 'file:packages/other/src/c.ts', kind: 'file', path: 'packages/other/src/c.ts', label: 'c.ts' }
+    ],
+    edges: [{ source: 'file:apps/web/src/a.ts', type: 'imports', target: 'file:packages/engine/src/b.ts' }]
+  }
+  const api = createScanApi()
+  try {
+    seedScan(api, 'scan-sub', 'project-1', graph)
+    const get = (query: string) => api.app.inject({
+      method: 'GET',
+      url: `/api/workspaces/workspace-1/scans/scan-sub/graph${query}`,
+      headers: { authorization: 'Bearer valid-session' }
+    })
+
+    const ok = await get('?level=subgraph&module=apps/web')
+    assert.equal(ok.statusCode, 200, ok.body)
+    assert.deepEqual(ok.json().subgraph, {
+      module: 'apps/web',
+      internalNodeCount: 1,
+      boundaryNodeCount: 1,
+      edgeCount: 1
+    })
+    assert.deepEqual(
+      ok.json().graph.nodes.map((n: { id: string }) => n.id),
+      ['file:apps/web/src/a.ts', 'file:packages/engine/src/b.ts']
+    )
+
+    for (const bad of ['?level=subgraph', '?level=subgraph&module=', '?level=subgraph&module=../etc']) {
+      assert.equal((await get(bad)).statusCode, 400, bad)
+    }
+
+    const missing = await get('?level=subgraph&module=no/such/mod')
+    assert.equal(missing.statusCode, 404, missing.body)
+    assert.equal(missing.json().error.code, 'MODULE_NOT_FOUND')
+  } finally {
+    await api.app.close()
+  }
+
+  // Oversized subgraph triggers 413 GRAPH_TOO_LARGE suggesting module level.
+  const tight = createScanApi({ maxFullGraphResponseBytes: 10 })
+  try {
+    seedScan(tight, 'scan-sub-big', 'project-1', graph)
+    const res = await tight.app.inject({
+      method: 'GET',
+      url: '/api/workspaces/workspace-1/scans/scan-sub-big/graph?level=subgraph&module=apps/web',
+      headers: { authorization: 'Bearer valid-session' }
+    })
+    assert.equal(res.statusCode, 413, res.body)
+    assert.equal(res.json().error.code, 'GRAPH_TOO_LARGE')
+    assert.equal(res.json().error.suggestedLevel, 'module')
+  } finally {
+    await tight.app.close()
+  }
+})

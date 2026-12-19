@@ -18,6 +18,7 @@ import { checkFeature, reserveServerScan, upgradeRequired, workspacePlan, type P
 import { PLAN_CONFIG } from '../config/plans.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
+import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -398,14 +399,18 @@ export function registerWorkspaceScanRoutes(
     }
   )
 
-  app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { level?: string; depth?: string } }>(
+  app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { level?: string; depth?: string; module?: string } }>(
     '/api/workspaces/:workspaceId/scans/:scanId/graph',
     async (request, reply) => {
       const userId = await authenticatedUserId(request.headers.authorization, database)
       if (!userId) return unauthenticated(reply)
       const level = request.query.level
-      if (level !== undefined && level !== 'full' && level !== 'module') {
-        return reply.code(400).send({ success: false, message: 'level must be full or module.' })
+      if (level !== undefined && level !== 'full' && level !== 'module' && level !== 'subgraph') {
+        return reply.code(400).send({ success: false, message: 'level must be full, module, or subgraph.' })
+      }
+      const normalizedModule = level === 'subgraph' ? normalizeModuleQuery(request.query.module) : null
+      if (level === 'subgraph' && !normalizedModule) {
+        return reply.code(400).send({ success: false, message: 'A valid module path is required (?module=<path>).' })
       }
       let depth = MODULE_DEPTH_DEFAULT
       if (request.query.depth !== undefined) {
@@ -441,6 +446,35 @@ export function registerWorkspaceScanRoutes(
       }
 
       if (level === 'module') return { success: true, graph: buildModuleGraph(scan.graph_json, depth) }
+      if (level === 'subgraph') {
+        const extracted = extractModuleSubgraph(scan.graph_json, normalizedModule!)
+        if (!extracted) {
+          return reply.code(404).send({
+            success: false,
+            error: {
+              code: 'MODULE_NOT_FOUND',
+              message: `Module '${normalizedModule}' was not found in this scan.`
+            }
+          })
+        }
+        const serializedSubgraph = JSON.stringify(extracted.graph)
+        const subgraphBytes = Buffer.byteLength(serializedSubgraph, 'utf8')
+        if (subgraphBytes > maxFullGraphResponseBytes) {
+          return reply.code(413).send({
+            success: false,
+            error: {
+              code: 'GRAPH_TOO_LARGE',
+              message: 'Subgraph exceeds the browser response limit; request ?level=module instead.',
+              suggestedLevel: 'module',
+              bytes: subgraphBytes,
+              limitBytes: maxFullGraphResponseBytes
+            }
+          })
+        }
+        return reply
+          .type('application/json; charset=utf-8')
+          .send(`{"success":true,"graph":${serializedSubgraph},"subgraph":${JSON.stringify(extracted.summary)}}`)
+      }
       const serializedGraph = typeof scan.graph_json === 'string' ? scan.graph_json : JSON.stringify(scan.graph_json)
       const bytes = Buffer.byteLength(serializedGraph, 'utf8')
       if (bytes > maxFullGraphResponseBytes) {
