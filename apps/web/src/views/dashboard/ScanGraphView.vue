@@ -4,7 +4,7 @@ import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { getScanGraph, listScans } from '../../api/scans'
+import { GraphTooLargeError, getScanGraph, listScans } from '../../api/scans'
 import { getScanFileMeta } from '../../api/scan-file-meta'
 import { getScanReport } from '../../api/scan-report'
 import { resolveGraphFindings, resolvePathSeverityCounts } from '../../viewer/project-findings'
@@ -45,6 +45,8 @@ const loading = ref(false)
 const loadError = ref('')
 const graphDocument = ref<GraphDocument | null>(null)
 const resolvedScanId = ref<string | null>(null)
+const graphLevel = ref<'full' | 'module'>('full')
+const fellBack = ref(false)
 
 /** Project route: no report around it, so read the same scan report payload for disc colours/legend. */
 const ownFindings = ref<ReportFinding[] | null>(null)
@@ -81,7 +83,7 @@ async function resolveScanId(): Promise<string | null> {
 
 async function loadGraph() {
   if (!props.workspaceId) return
-  if (props.prefetchedGraph && props.scanId) {
+  if (props.prefetchedGraph && props.scanId && graphLevel.value === 'full') {
     graphDocument.value = props.prefetchedGraph
     resolvedScanId.value = props.scanId
     loadError.value = ''
@@ -101,7 +103,14 @@ async function loadGraph() {
     resolvedScanId.value = scanId
     ownFindings.value = null
     void loadFindings(scanId)
-    graphDocument.value = await getScanGraph(props.workspaceId, scanId)
+    try {
+      graphDocument.value = await getScanGraph(props.workspaceId, scanId, { level: graphLevel.value })
+    } catch (cause) {
+      if (!(cause instanceof GraphTooLargeError) || graphLevel.value === 'module') throw cause
+      graphLevel.value = 'module'
+      fellBack.value = true
+      graphDocument.value = await getScanGraph(props.workspaceId, scanId, { level: 'module' })
+    }
   } catch (cause) {
     loadError.value = cause instanceof Error ? cause.message : scanCopy.value.loadScanGraphError
   } finally {
@@ -109,9 +118,18 @@ async function loadGraph() {
   }
 }
 
+function setLevel(level: 'full' | 'module') {
+  if (graphLevel.value === level || loading.value) return
+  graphLevel.value = level
+  fellBack.value = false
+  void loadGraph()
+}
+
 watch(
   () => [props.workspaceId, props.scanId, props.prefetchedGraph] as const,
   () => {
+    graphLevel.value = 'full'
+    fellBack.value = false
     void loadGraph()
   },
   { immediate: true }
@@ -120,6 +138,13 @@ watch(
 
 <template>
   <div class="scan-graph-view">
+    <div class="graph-level-bar">
+      <div class="graph-level-toggle" role="group" :aria-label="scanCopy.graphViewLabel" data-testid="graph-level-toggle">
+        <button type="button" data-testid="graph-level-module" :aria-pressed="graphLevel === 'module'" :disabled="loading" @click="setLevel('module')">{{ scanCopy.moduleOverview }}</button>
+        <button type="button" data-testid="graph-level-full" :aria-pressed="graphLevel === 'full'" :disabled="loading" @click="setLevel('full')">{{ scanCopy.fullGraph }}</button>
+      </div>
+      <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
+    </div>
     <div v-if="loading" class="state-card" role="status">{{ scanCopy.loadingScanGraph }}</div>
     <div v-else-if="loadError" class="state-card error" role="alert">
       <p>{{ loadError }}</p>
@@ -131,6 +156,7 @@ watch(
       :panel-prefs="localViewerPanelPrefs"
       :locale="locale"
       :shell-theme="shellTheme"
+      :key="graphLevel"
       :graph-document="graphDocument"
       :focus-path="focusPath"
       :path-severity-counts="severityCounts"
@@ -157,6 +183,40 @@ watch(
 /* Dedicated project-graph route uses shell flush content — fill the pane. */
 :global(.shell-content--flush) .scan-graph-view {
   min-block-size: 0;
+}
+
+.graph-level-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.graph-level-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.graph-level-toggle button {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted, inherit);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.graph-level-toggle button[aria-pressed='true'] {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+}
+.graph-level-notice {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, inherit);
 }
 
 .state-card {

@@ -1,6 +1,7 @@
 import { getCurrentSession } from '../services/auth'
 import type { GraphDocument } from '../viewer/graph-types'
 import { readGraph } from '../viewer/read-graph'
+import { moduleRollupToGraph, parseModuleRollup } from '../services/module-graph'
 
 export type ScanStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type ScanStep = 'fetching' | 'scanning' | 'analysing' | 'saving'
@@ -218,26 +219,57 @@ export async function cancelScan(workspaceId: string, scanId: string): Promise<S
   return parseScan(result.scan)
 }
 
-export async function getScanGraph(workspaceId: string, scanId: string): Promise<GraphDocument> {
+/** Thrown when the full scan graph is too large to fetch or render; callers fall back to the module overview. */
+export class GraphTooLargeError extends Error {
+  constructor(message = 'The full graph is too large.') {
+    super(message)
+    this.name = 'GraphTooLargeError'
+  }
+}
+
+/** Full graph (default) or module rollup (level 'module', optional depth 1-3) for a stored scan. */
+export async function getScanGraph(
+  workspaceId: string,
+  scanId: string,
+  options: { level?: 'full' | 'module'; depth?: number } = {}
+): Promise<GraphDocument> {
   const session = getCurrentSession()
   if (!session) throw new Error('Your session has expired. Please sign in again.')
 
+  const query = new URLSearchParams()
+  if (options.level === 'module') {
+    query.set('level', 'module')
+    if (options.depth !== undefined) query.set('depth', String(options.depth))
+  }
+  const qs = query.toString()
   const response = await fetch(
-    `/api${workspacePath(workspaceId)}/${encodeURIComponent(scanId)}/graph`,
+    `/api${workspacePath(workspaceId)}/${encodeURIComponent(scanId)}/graph${qs ? '?' + qs : ''}`,
     {
       headers: { Authorization: `Bearer ${session.token}` }
     }
   )
+  if (response.status === 413) throw new GraphTooLargeError()
   const result = await readJsonResponse(response)
 
-  if (response.status === 409) {
-    throw new Error(apiFailureMessage(result, response.status))
-  }
+  if (result.code === 'GRAPH_TOO_LARGE') throw new GraphTooLargeError(apiFailureMessage(result, response.status))
   if (!response.ok || result.success !== true) {
     throw new Error(apiFailureMessage(result, response.status))
   }
+  if (options.level === 'module') {
+    const rollup = parseModuleRollup(result.graph)
+    if (!rollup) throw new Error('The module overview response was invalid.')
+    return moduleRollupToGraph(rollup)
+  }
   if (!isRecord(result.graph)) throw new Error('The scan graph response was invalid.')
   const parsed = readGraph(JSON.stringify(result.graph))
-  if (!parsed.ok) throw new Error('The scan graph failed validation.')
+  if (!parsed.ok) {
+    if (parsed.error.code === 'too-large') throw new GraphTooLargeError()
+    throw new Error('The scan graph failed validation.')
+  }
   return parsed.graph
+}
+
+/** Module rollup of a stored scan as a viewer GraphDocument. */
+export function getScanModuleGraph(workspaceId: string, scanId: string, depth?: number): Promise<GraphDocument> {
+  return getScanGraph(workspaceId, scanId, { level: 'module', depth })
 }
