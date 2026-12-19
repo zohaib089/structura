@@ -448,7 +448,7 @@ const GRAPH_PIECE_CHARS = 4 * 1024 * 1024
 async function preloadConfigs(walk: WalkResult, texts: Map<string, string>, maxBytes: number, fs: SourceFs): Promise<void> {
   for (const file of walk.files) {
     const name = baseName(file.path)
-    if (name !== 'package.json' && name !== 'tsconfig.json' && name !== 'jsconfig.json') continue
+    if (name !== 'package.json' && name !== 'tsconfig.json' && name !== 'jsconfig.json' && name !== 'pyproject.toml' && name !== 'setup.cfg') continue
     if (texts.has(file.path)) continue
     const text = await readConfigText(file.absPath, maxBytes, fs)
     if (text !== undefined) texts.set(file.path, text)

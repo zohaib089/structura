@@ -111,3 +111,12 @@ export {
   type ChangedFile,
   type OutOfPlanChange
 } from './change-scope.js'
+export {
+  DEFAULT_REACH_MAX_DEPTH,
+  MINIMAL_START_REACH,
+  isPythonDunderMainPath,
+  isSideFolderPath,
+  rankEntryCandidates,
+  selectDefaultEntryPoint,
+  type RankedEntryCandidate
+} from './entry-ranking.js'

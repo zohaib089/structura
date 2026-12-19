@@ -1,5 +1,6 @@
 import { collectQualityInputs } from './quality.js'
 import { walkFileImpact, type ImpactPath } from './impact.js'
+import { rankEntryCandidates, selectDefaultEntryPoint } from './entry-ranking.js'
 import { compareStrings } from './ids.js'
 import { indexNodes } from './resolve-ref.js'
 import { messageFields, type MessageCodeId, type MessageParams } from './message-codes.js'
@@ -1050,7 +1051,7 @@ function answerOverview(graph: Graph): GraphQaResponse {
   if (folders.length > 0) {
     parts.push(`Top-level folders: ${andList(folders.slice(0, MAX_LISTED))}${folders.length > MAX_LISTED ? ` and ${folders.length - MAX_LISTED} more` : ''}.`)
   }
-  const entries = entryPointPaths(files)
+  const entries = entryPointPaths(graph)
   const unimported = rootFiles(graph, files)
   if (entries.length > 0) {
     parts.push(`Likely entry points: ${andList(entries.slice(0, MAX_LISTED))}${entries.length > MAX_LISTED ? ` and ${entries.length - MAX_LISTED} more` : ''}.`)
@@ -1069,7 +1070,8 @@ function answerOverview(graph: Graph): GraphQaResponse {
   if (citations.length === 0) {
     for (const file of files.slice(0, 4)) citations.push({ kind: 'file', path: file.path })
   }
-  return finish(graph, 'overview', parts.join(' '), citations, entries[0] ?? folders[0] ?? files[0]?.path, 'qa.overview', {
+  const focusPath = selectDefaultEntryPoint(graph)?.path ?? entries[0] ?? folders[0] ?? files[0]?.path
+  return finish(graph, 'overview', parts.join(' '), citations, focusPath, 'qa.overview', {
     fileCount,
     ...(languages ? { languages } : {}),
     ...(folders.length > 0 ? { folders: folders.slice(0, MAX_LISTED), extraFolders: Math.max(0, folders.length - MAX_LISTED) } : {}),
@@ -1225,11 +1227,8 @@ function topLevelFolders(graph: Graph, files: readonly FileNode[]): string[] {
   return [...derived].sort(compareStrings)
 }
 
-function entryPointPaths(files: readonly FileNode[]): string[] {
-  return files
-    .filter(file => Boolean(file.entryCandidate) || (file.entryCandidates && file.entryCandidates.length > 0))
-    .map(file => file.path)
-    .sort(compareStrings)
+function entryPointPaths(graph: Graph): string[] {
+  return rankEntryCandidates(graph).map(candidate => candidate.path)
 }
 
 

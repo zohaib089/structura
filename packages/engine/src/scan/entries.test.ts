@@ -53,3 +53,45 @@ test('package scripts accept tsx and ts-node literals only', () => {
   const candidates = result.get('src/a.ts')?.candidates ?? []
   assert.equal(candidates.filter(item => item.reason === 'package-script').length, 2)
 })
+
+test('findEntryCandidates recognizes Python and Django framework entry points outside side folders', () => {
+  const pyFiles = new Set([
+    'manage.py',
+    'app.py',
+    'myproject/__init__.py',
+    'myproject/settings.py',
+    'myproject/wsgi.py',
+    'myproject/asgi.py',
+    'myproject/urls.py',
+    'blog/__init__.py',
+    'blog/urls.py',
+    'blog/views.py',
+    'pkg/__init__.py',
+    'pkg/app.py',
+    'pkg/__main__.py',
+    'tests/manage.py',
+    'tests/wsgi.py',
+    'tests/urls.py',
+    'tests/settings.py'
+  ])
+  const pyTexts = new Map<string, string>([
+    ['manage.py', 'if __name__ == "__main__":\n    pass\n'],
+    ['pkg/__main__.py', 'if __name__ == "__main__":\n    pass\n']
+  ])
+  const result = findEntryCandidates(pyFiles, path => pyTexts.get(path), () => undefined)
+
+  // Root and Django project entry points are discovered.
+  assert.ok(result.get('manage.py')?.candidates.some(c => c.reason === 'conventional-name'))
+  assert.ok(result.get('manage.py')?.candidates.some(c => c.reason === 'python-name-main'))
+  assert.equal(result.get('app.py')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('myproject/wsgi.py')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('myproject/asgi.py')?.primary.reason, 'conventional-name')
+  assert.equal(result.get('myproject/urls.py')?.primary.reason, 'conventional-name')
+
+  // Nested app urls.py (without sibling settings/wsgi/asgi), nested pkg/app.py, and test files are not falsely promoted.
+  assert.equal(result.get('blog/urls.py'), undefined)
+  assert.equal(result.get('pkg/app.py'), undefined)
+  assert.equal(result.get('tests/manage.py'), undefined)
+  assert.equal(result.get('tests/wsgi.py'), undefined)
+  assert.equal(result.get('tests/urls.py'), undefined)
+})
