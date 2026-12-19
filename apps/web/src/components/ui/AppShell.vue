@@ -70,6 +70,10 @@ function closeNav(returnFocus = true) {
   if (returnFocus) void nextTick(() => menuButton.value?.focus())
 }
 watch(() => route?.fullPath, () => closeNav(false))
+/** Any link tapped in the open drawer closes it, even a same-route hash link (no fullPath change). */
+function onSidebarClick(event: MouseEvent) {
+  if (navOpen.value && event.target instanceof Element && event.target.closest('a[href]')) closeNav(false)
+}
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape') closeNav()
 }
@@ -101,6 +105,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       :user-email="userEmail"
       @open-workspace-menu="$emit('openWorkspaceMenu')"
       @toggle-collapsed="toggleRail"
+      @click="onSidebarClick"
     >
       <template #brand-action>
         <button
