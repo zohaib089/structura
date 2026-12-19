@@ -355,6 +355,7 @@ test('webhook: subscription lifecycle upgrade, replay, payment failed, cancel ba
     })
     assert.equal(completed.statusCode, 200, completed.body)
     assert.equal(completed.json().outcome, 'processed')
+    assert.equal(completed.json().duplicate, false)
     assert.equal(api.ws().plan, 'team')
     assert.equal(api.ws().seat_limit, 3)
     assert.equal(api.ws().billing_interval, 'year')
@@ -371,6 +372,7 @@ test('webhook: subscription lifecycle upgrade, replay, payment failed, cancel ba
     const replay = await send('evt_updated', 'customer.subscription.updated', subscription({ status: 'active' }, 'price_team_m', 9))
     assert.equal(replay.statusCode, 200)
     assert.equal(replay.json().outcome, 'duplicate')
+    assert.equal(replay.json().duplicate, true)
     assert.equal(api.ws().plan, 'pro')
 
     const failed = await send('evt_failed', 'invoice.payment_failed', { id: 'in_1', customer: 'cus_1', subscription: 'sub_1' })

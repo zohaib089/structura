@@ -207,7 +207,7 @@ export function registerBillingRoutes(app: FastifyInstance, database: WorkspaceD
       }
       try {
         const outcome = await processStripeEvent(database, config, options.stripe, event as Record<string, unknown>)
-        return { success: true, received: true, outcome }
+        return { success: true, received: true, duplicate: outcome === 'duplicate', outcome }
       } catch {
         log('Stripe webhook could not be processed')
         return reply.code(500).send({ success: false, message: 'Webhook could not be processed.' })
