@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { serializeScan } from '../workers/scan-contracts.js'
 import { hasProjectAccess } from '../services/project-access.js'
 import { checkSavedBrowserScanCap } from '../services/entitlements.js'
+import { generateBrowserScanReport } from '../services/browser-scan-report.js'
 import {
   DEFAULT_WORKER_PARSE_THRESHOLD_BYTES,
   DEFAULT_WORKER_PARSE_TIMEOUT_MS,
@@ -182,6 +183,10 @@ function fail(reply: FastifyReply, code: number, message: string, extra: Record<
 export interface BrowserScanRouteOptions {
   /** Use Postgres for workspace rate-limit counts and 24h Idempotency-Key persistence. */
   durable?: boolean
+  /** Graph-derived report.json v1 generation (best-effort; null keeps report_json NULL). Overridable in tests. */
+  generateReport?: typeof generateBrowserScanReport
+  /** Warning sink for report generation fallbacks (fixed messages only). */
+  log?: (message: string) => void
 }
 
 const PREFIXED_SCAN_COLUMNS = `s.id, s.workspace_id, s.requested_by, s.source, s.source_url, s.source_branch, s.status, s.step,
@@ -317,6 +322,14 @@ export function registerBrowserScanRoutes(
       const id = randomUUID()
       const finishedAt = new Date()
       const stored = parsed.stored
+      const storedText = JSON.stringify(stored)
+      const report = await (options.generateReport ?? generateBrowserScanReport)(stored, {
+        generatedAt: finishedAt,
+        serializedBytes: Buffer.byteLength(storedText, 'utf8'),
+        workerThresholdBytes: limits.workerThresholdBytes,
+        timeoutMs: limits.workerTimeoutMs,
+        log: options.log ?? (message => request.log.warn(message))
+      })
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
         if (durable && rawKey) {
@@ -329,10 +342,10 @@ export function registerBrowserScanRoutes(
         if (!cap.ok) return { planError: cap.error }
         const created = await query(
           `INSERT INTO workspace_scans (
-             id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at
-           ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6)
+             id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at, report_json
+           ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6, $7::jsonb)
            RETURNING ${SCAN_COLUMNS}`,
-          [id, workspaceId, userId, projectId, JSON.stringify(stored), finishedAt]
+          [id, workspaceId, userId, projectId, storedText, finishedAt, report ? JSON.stringify(report) : null]
         )
         if (durable && rawKey) {
           await query(

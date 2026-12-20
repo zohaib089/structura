@@ -7,7 +7,9 @@ import Fastify from 'fastify'
 import pg from 'pg'
 import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
-import { registerBrowserScanRoutes, type BrowserScanUploadLimits } from './browser-scan-routes.js'
+import { registerBrowserScanRoutes, type BrowserScanRouteOptions, type BrowserScanUploadLimits } from './browser-scan-routes.js'
+import { registerWorkspaceScanRoutes } from './scan-routes.js'
+import { REPORT_SCHEMA_VERSION } from '@atlasmith/scan-analysis'
 
 /**
  * Real-PostgreSQL integration tests for migration 018, durable per-workspace upload rate limiting,
@@ -74,7 +76,7 @@ async function harness(): Promise<Harness> {
   }
 }
 
-function buildApp(db: WorkspaceDatabase, limits: Partial<BrowserScanUploadLimits> = {}) {
+function buildApp(db: WorkspaceDatabase, limits: Partial<BrowserScanUploadLimits> = {}, options: BrowserScanRouteOptions = {}) {
   const app = Fastify({ logger: false })
   registerBrowserScanRoutes(
     app,
@@ -83,7 +85,7 @@ function buildApp(db: WorkspaceDatabase, limits: Partial<BrowserScanUploadLimits
     undefined,
     undefined,
     undefined,
-    { durable: true }
+    { durable: true, ...options }
   )
   return app
 }
@@ -151,6 +153,55 @@ suite('durable Idempotency-Key persists across restarts, handles concurrent dupl
   } finally {
     await app1.close()
     await app2.close()
+    await h.close()
+  }
+})
+
+suite('browser upload persists graph-derived report_json and GET /report returns report.json v1', async () => {
+  const h = await harness()
+  const app = buildApp(h.db)
+  registerWorkspaceScanRoutes(app, h.db)
+  try {
+    const created = await app.inject({ method: 'POST', url: URL_, headers: auth('s1'), payload: GRAPH })
+    assert.equal(created.statusCode, 201, created.body)
+    const scanId = created.json().scan.id as string
+    const row = (await h.pool.query('SELECT graph_json, report_json FROM workspace_scans WHERE id = $1', [scanId])).rows[0]
+    assert.ok(row.graph_json)
+    assert.equal(row.report_json.schemaVersion, REPORT_SCHEMA_VERSION)
+    assert.equal(row.report_json.analysers['graph-heuristics'].status, 'ran')
+    assert.equal(row.report_json.analysers.eslint.status, 'skipped')
+
+    const report = await app.inject({ method: 'GET', url: `/api/workspaces/w1/scans/${scanId}/report`, headers: auth('s1') })
+    assert.equal(report.statusCode, 200, report.body)
+    const body = report.json().report
+    assert.deepEqual(body, row.report_json)
+    assert.ok(Array.isArray(body.findings) && body.findings.length > 0)
+    assert.ok(Array.isArray(body.improvements))
+  } finally {
+    await app.close()
+    await h.close()
+  }
+})
+
+suite('report generation failure still saves graph_json with report_json NULL', async () => {
+  const h = await harness()
+  const warnings: string[] = []
+  const app = buildApp(h.db, {}, {
+    generateReport: async (_graph, options) => { options.log?.('Browser scan report generation failed; saving graph without report.'); return null },
+    log: message => warnings.push(message)
+  })
+  registerWorkspaceScanRoutes(app, h.db)
+  try {
+    const created = await app.inject({ method: 'POST', url: URL_, headers: auth('s1'), payload: GRAPH })
+    assert.equal(created.statusCode, 201, created.body)
+    const row = (await h.pool.query('SELECT graph_json, report_json FROM workspace_scans WHERE id = $1', [created.json().scan.id])).rows[0]
+    assert.ok(row.graph_json)
+    assert.equal(row.report_json, null)
+    assert.deepEqual(warnings, ['Browser scan report generation failed; saving graph without report.'])
+    const report = await app.inject({ method: 'GET', url: `/api/workspaces/w1/scans/${created.json().scan.id}/report`, headers: auth('s1') })
+    assert.equal(report.statusCode, 404)
+  } finally {
+    await app.close()
     await h.close()
   }
 })
