@@ -10,6 +10,8 @@ import {
   fileId,
   indexNodes,
   parseUnifiedDiff,
+  rankEntryCandidates,
+  selectDefaultEntryPoint,
   resolveNodeRef,
   walkFileImpact,
   type ArchitectureFinding,
@@ -19,6 +21,7 @@ import {
   type GraphEdge,
   type GraphNode,
   type Provenance,
+  type RankedEntryCandidate,
   type SymbolNode
 } from '@atlasmith/engine'
 
@@ -75,6 +78,10 @@ export interface ImpactFile {
   path: string
   fileId: string
   depth: number
+  /** Import hops from the target file (same value as depth). */
+  distance: number
+  /** True when the path follows a common test-file convention. */
+  isTest: boolean
 }
 
 export interface ImpactLiteResult {
@@ -173,29 +180,169 @@ export function fileDeps(graph: Graph, fileRef: string): FileDepsResult {
   return { file: path, fileId: id, imports, importers }
 }
 
-export function symbolLookup(graph: Graph, name: string, limit?: number): SymbolMatch[] {
-  if (typeof name !== 'string' || name.length === 0) throw new McpToolError('name is required')
-  const max = positiveInt(limit, 'limit', 50)
-  const nodesById = indexNodes(graph)
-  const matches: SymbolMatch[] = []
+export type SymbolMatchMode = 'exact' | 'substring' | 'fuzzy'
+
+export interface SymbolLookupOptions {
+  name?: string
+  symbols?: readonly string[]
+  match?: SymbolMatchMode
+  limit?: number
+}
+
+export interface RankedSymbolMatch extends SymbolMatch {
+  /** Match quality, lower is better (0 = exact). Only set for substring and fuzzy modes. */
+  score?: number
+}
+
+export interface SymbolBatchEntry {
+  query: string
+  matches: RankedSymbolMatch[]
+}
+
+const MATCH_MODES = new Set<SymbolMatchMode>(['exact', 'substring', 'fuzzy'])
+
+/** Lower is better; undefined means no match. Deterministic. */
+export function symbolMatchScore(label: string, query: string, mode: SymbolMatchMode): number | undefined {
+  if (label === query) return 0
+  if (mode === 'exact') return undefined
+  const l = label.toLowerCase()
+  const q = query.toLowerCase()
+  if (l === q) return 1
+  const at = l.indexOf(q)
+  if (at === 0) return 2
+  if (at > 0) return 3
+  if (mode === 'substring') return undefined
+  // Fuzzy: ordered subsequence match, scored by the characters skipped.
+  let pos = -1
+  let gaps = 0
+  for (const ch of q) {
+    const next = l.indexOf(ch, pos + 1)
+    if (next < 0) return undefined
+    gaps += next - pos - 1
+    pos = next
+  }
+  return 10 + gaps + (l.length - q.length) / 1000
+}
+
+function toSymbolMatch(node: SymbolNode, nodesById: Map<string, GraphNode>): SymbolMatch {
+  const fileNode = nodesById.get(node.file)
+  const filePath = fileNode?.kind === 'file' ? fileNode.path : node.file
+  return {
+    id: node.id,
+    label: node.label,
+    symbolKind: node.symbolKind,
+    exported: node.exported,
+    file: node.file,
+    filePath,
+    span: node.span
+  }
+}
+
+function lookupOne(
+  graph: Graph,
+  nodesById: Map<string, GraphNode>,
+  name: string,
+  mode: SymbolMatchMode,
+  max: number
+): RankedSymbolMatch[] {
+  if (mode === 'exact') {
+    const matches: SymbolMatch[] = []
+    for (const node of graph.nodes) {
+      if (node.kind !== 'symbol' || node.label !== name) continue
+      matches.push(toSymbolMatch(node, nodesById))
+      if (matches.length >= max) break
+    }
+    matches.sort((left, right) => compareStrings(left.id, right.id))
+    return matches
+  }
+  const scored: RankedSymbolMatch[] = []
   for (const node of graph.nodes) {
     if (node.kind !== 'symbol') continue
-    if (node.label !== name) continue
-    const fileNode = nodesById.get(node.file)
-    const filePath = fileNode?.kind === 'file' ? fileNode.path : node.file
-    matches.push({
-      id: node.id,
-      label: node.label,
-      symbolKind: node.symbolKind,
-      exported: node.exported,
-      file: node.file,
-      filePath,
-      span: node.span
-    })
-    if (matches.length >= max) break
+    const score = symbolMatchScore(node.label, name, mode)
+    if (score === undefined) continue
+    scored.push({ ...toSymbolMatch(node, nodesById), score })
   }
-  matches.sort((left, right) => compareStrings(left.id, right.id))
-  return matches
+  scored.sort(
+    (left, right) =>
+      (left.score ?? 0) - (right.score ?? 0) ||
+      compareStrings(left.label, right.label) ||
+      compareStrings(left.filePath, right.filePath) ||
+      compareStrings(left.id, right.id)
+  )
+  return scored.slice(0, max)
+}
+
+/**
+ * Look up symbols by label. A string name keeps the original exact-match behaviour.
+ * Options add substring/fuzzy matching and batch lookups (one { query, matches } entry per symbol).
+ */
+export function symbolLookup(graph: Graph, name: string, limit?: number): SymbolMatch[]
+export function symbolLookup(graph: Graph, options: SymbolLookupOptions): RankedSymbolMatch[] | SymbolBatchEntry[]
+export function symbolLookup(
+  graph: Graph,
+  nameOrOptions: string | SymbolLookupOptions,
+  limit?: number
+): RankedSymbolMatch[] | SymbolBatchEntry[] {
+  const options: SymbolLookupOptions =
+    typeof nameOrOptions === 'string' ? { name: nameOrOptions, limit } : nameOrOptions
+  const mode = options.match ?? 'exact'
+  if (!MATCH_MODES.has(mode)) throw new McpToolError('match must be exact, substring or fuzzy')
+  const max = positiveInt(options.limit, 'limit', 50)
+  const hasSymbols = options.symbols !== undefined
+  if (options.name !== undefined && hasSymbols) throw new McpToolError('give either name or symbols, not both')
+  const nodesById = indexNodes(graph)
+  if (hasSymbols) {
+    const list = options.symbols
+    if (!Array.isArray(list) || list.length === 0 || list.some(item => typeof item !== 'string' || item.length === 0)) {
+      throw new McpToolError('symbols expects a non-empty list of non-empty strings')
+    }
+    return list.map(query => ({ query, matches: lookupOne(graph, nodesById, query, mode, max) }))
+  }
+  if (typeof options.name !== 'string' || options.name.length === 0) throw new McpToolError('name or symbols is required')
+  return lookupOne(graph, nodesById, options.name, mode, max)
+}
+
+const TEST_DIR_SEGMENTS = new Set(['test', 'tests', '__tests__', 'spec', 'specs', 'testing', '__mocks__', 'e2e'])
+const TEST_FILE_PATTERNS: readonly RegExp[] = [
+  /[.](test|spec)[.][^/]+$/i,
+  /_test[.](go|py|dart|rs|rb|exs|cc|cpp|c)$/,
+  /^test_[^/]+[.]py$/,
+  /_spec[.]rb$/,
+  /(Test|Tests|IT|Spec)[.](java|kt|kts|scala|groovy|cs|swift)$/,
+  /^conftest[.]py$/
+]
+
+/** True when a repo-relative path follows a common test-file convention across supported languages. */
+export function isTestPath(path: string): boolean {
+  const parts = path.split('/')
+  const base = parts.at(-1) ?? path
+  for (const segment of parts.slice(0, -1)) {
+    if (TEST_DIR_SEGMENTS.has(segment.toLowerCase())) return true
+  }
+  return TEST_FILE_PATTERNS.some(pattern => pattern.test(base))
+}
+
+export interface EntryPointsResult {
+  defaultEntry: RankedEntryCandidate | null
+  total: number
+  limit: number
+  truncated: boolean
+  entries: Array<RankedEntryCandidate & { rank: number }>
+}
+
+export const ENTRY_POINTS_MAX_LIMIT = 200
+
+/** Ranked architectural entry points (highest reach, non-test first) plus the default start file. */
+export function entryPoints(graph: Graph, limit?: number): EntryPointsResult {
+  const max = Math.min(positiveInt(limit, 'limit', 20), ENTRY_POINTS_MAX_LIMIT)
+  const ranked = rankEntryCandidates(graph)
+  return {
+    defaultEntry: selectDefaultEntryPoint(graph),
+    total: ranked.length,
+    limit: max,
+    truncated: ranked.length > max,
+    entries: ranked.slice(0, max).map((entry, index) => ({ rank: index + 1, ...entry }))
+  }
 }
 
 export function architectureFindings(graph: Graph): ArchitectureFinding[] {
@@ -219,7 +366,13 @@ export function impactLite(
     if (!leafId) continue
     const node = nodesById.get(leafId)
     if (node?.kind !== 'file') continue
-    dependents.push({ path: node.path, fileId: leafId, depth: entry.depth })
+    dependents.push({
+      path: node.path,
+      fileId: leafId,
+      depth: entry.depth,
+      distance: entry.depth,
+      isTest: isTestPath(node.path)
+    })
   }
   dependents.sort((left, right) =>
     left.depth - right.depth || compareStrings(left.path, right.path)

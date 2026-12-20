@@ -28,6 +28,7 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
     assert.deepEqual(names, [
       'architecture_findings',
       'change_scope_check',
+      'entry_points',
       'file_deps',
       'impact_lite',
       'list_modules',

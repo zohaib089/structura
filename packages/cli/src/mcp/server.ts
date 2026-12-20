@@ -6,6 +6,8 @@ import { PLAN_IMPORTS_MAX_ENTRIES, planImports } from './plan-imports.js'
 import {
   architectureFindings,
   changeScopeCheck,
+  ENTRY_POINTS_MAX_LIMIT,
+  entryPoints,
   fileDeps,
   impactLite,
   listModules,
@@ -77,16 +79,39 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
   server.registerTool(
     'symbol_lookup',
     {
-      description: 'Find symbol nodes by exact label match.',
+      description:
+        'Find symbol nodes by label. match: exact (default), substring (case-insensitive) or fuzzy (ranked subsequence). ' +
+        'Pass name for one lookup or symbols for a batch (returns one { query, matches } entry per symbol).',
       annotations: readOnly,
       inputSchema: {
-        name: z.string().min(1).describe('Symbol label to match exactly'),
-        limit: z.number().int().positive().optional().describe('Max matches (default 50)')
+        name: z.string().min(1).optional().describe('Symbol label to match'),
+        symbols: z.array(z.string().min(1)).min(1).optional().describe('Batch of symbol labels (use instead of name)'),
+        match: z.enum(['exact', 'substring', 'fuzzy']).optional().describe('Match mode (default exact)'),
+        limit: z.number().int().positive().optional().describe('Max matches per symbol (default 50)')
       }
     },
-    async ({ name, limit }) => {
+    async ({ name, symbols, match, limit }) => {
       try {
-        return jsonText(symbolLookup(graph, name, limit))
+        return jsonText(symbolLookup(graph, { name, symbols, match, limit }))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'entry_points',
+    {
+      description:
+        'List ranked entry points (architectural hubs first; tests, examples and tiny wrappers last) with reach and degree stats, plus the default start file.',
+      annotations: readOnly,
+      inputSchema: {
+        limit: z.number().int().positive().optional().describe('Max entries (default 20, cap ' + ENTRY_POINTS_MAX_LIMIT + ')')
+      }
+    },
+    async ({ limit }) => {
+      try {
+        return jsonText(entryPoints(graph, limit))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }
@@ -107,7 +132,8 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     'impact_lite',
     {
       description:
-        'List file nodes that transitively import the given file (reverse import chain among files only), bounded by depth and limit.',
+        'List file nodes that transitively import the given file (reverse import chain among files only), bounded by depth and limit. ' +
+        'Sorted by distance then path; each file is tagged isTest.',
       annotations: readOnly,
       inputSchema: {
         file: z.string().describe('Repo-relative file path or graph node id'),

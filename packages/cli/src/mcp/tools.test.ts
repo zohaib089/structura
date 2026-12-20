@@ -11,8 +11,12 @@ import {
   fileDeps,
   impactLite,
   listModules,
+  ENTRY_POINTS_MAX_LIMIT,
+  entryPoints,
+  isTestPath,
   McpToolError,
-  symbolLookup
+  symbolLookup,
+  symbolMatchScore
 } from './tools.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -200,4 +204,168 @@ test('change_scope_check uses baseGraphPath for a file missing from the head gra
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+
+const SPAN = { start: { line: 1, col: 1 }, end: { line: 1, col: 1 } }
+
+function fileNode(path: string, extra: Record<string, unknown> = {}) {
+  return {
+    id: 'file:' + path,
+    kind: 'file' as const,
+    path,
+    label: path.split('/').at(-1) ?? path,
+    language: 'typescript',
+    lineCount: 1,
+    parse: { status: 'parsed' as const },
+    ...extra
+  }
+}
+
+function importEdge(from: string, to: string) {
+  return {
+    source: 'file:' + from,
+    type: 'imports' as const,
+    target: 'file:' + to,
+    provenance: 'EXTRACTED' as const,
+    span: SPAN,
+    specifier: './' + to
+  }
+}
+
+function symbolNode(file: string, label: string) {
+  return {
+    id: 'sym:' + file + '#' + label,
+    kind: 'symbol' as const,
+    label,
+    symbolKind: 'function' as const,
+    exported: true,
+    file: 'file:' + file,
+    span: SPAN
+  }
+}
+
+const symbolGraph = {
+  ...canary,
+  nodes: [
+    ...canary.nodes,
+    fileNode('src/user.ts'),
+    fileNode('src/b/user.ts'),
+    symbolNode('src/user.ts', 'getUser'),
+    symbolNode('src/user.ts', 'getUserById'),
+    symbolNode('src/b/user.ts', 'getUser'),
+    symbolNode('src/user.ts', 'resetUserGate')
+  ] as typeof canary.nodes
+}
+
+test('symbol_lookup keeps exact matching by default (string and options forms)', () => {
+  assert.deepEqual(symbolLookup(symbolGraph, 'getUser').map(m => m.filePath), ['src/b/user.ts', 'src/user.ts'])
+  const viaOptions = symbolLookup(symbolGraph, { name: 'getUser' }) as Array<{ filePath: string; score?: number }>
+  assert.deepEqual(viaOptions.map(m => m.filePath), ['src/b/user.ts', 'src/user.ts'])
+  assert.equal(viaOptions[0]?.score, undefined)
+  assert.equal(symbolLookup(symbolGraph, 'getuser').length, 0)
+})
+
+test('symbol_lookup substring mode is case-insensitive and ranked deterministically', () => {
+  const result = symbolLookup(symbolGraph, { name: 'user', match: 'substring' }) as Array<{ label: string; filePath: string }>
+  assert.deepEqual(
+    result.map(m => m.label + '@' + m.filePath),
+    ['getUser@src/b/user.ts', 'getUser@src/user.ts', 'getUserById@src/user.ts', 'resetUserGate@src/user.ts']
+  )
+})
+
+test('symbol_lookup fuzzy mode ranks exact, prefix, then subsequence matches', () => {
+  const result = symbolLookup(symbolGraph, { name: 'gUsr', match: 'fuzzy' }) as Array<{ label: string; score?: number }>
+  assert.deepEqual(result.map(m => m.label), ['getUser', 'getUser', 'getUserById'])
+  const exactFirst = symbolLookup(symbolGraph, { name: 'getUser', match: 'fuzzy', limit: 3 }) as Array<{ label: string; score?: number }>
+  assert.deepEqual(exactFirst.map(m => [m.label, m.score]), [['getUser', 0], ['getUser', 0], ['getUserById', 2]])
+  assert.equal(symbolMatchScore('resetUserGate', 'rug', 'fuzzy') !== undefined, true)
+  assert.equal(symbolMatchScore('main', 'xyz', 'fuzzy'), undefined)
+})
+
+test('symbol_lookup batch mode returns one entry per symbol and validates input', () => {
+  const result = symbolLookup(symbolGraph, { symbols: ['getUser', 'main', 'missing'] }) as Array<{ query: string; matches: unknown[] }>
+  assert.deepEqual(result.map(r => [r.query, r.matches.length]), [['getUser', 2], ['main', 1], ['missing', 0]])
+  assert.throws(() => symbolLookup(symbolGraph, { name: 'a', symbols: ['b'] }), McpToolError)
+  assert.throws(() => symbolLookup(symbolGraph, {}), McpToolError)
+  assert.throws(() => symbolLookup(symbolGraph, { symbols: [] }), McpToolError)
+  assert.throws(() => symbolLookup(symbolGraph, { name: 'a', match: 'regex' as never }), McpToolError)
+})
+
+test('isTestPath recognises test conventions across languages', () => {
+  for (const path of [
+    'tests/test_app.py', 'pkg/test_models.py', 'pkg/models_test.py', 'src/__tests__/a.ts', 'src/a.test.ts',
+    'src/a.spec.tsx', 'cmd/server/main_test.go', 'src/test/java/com/x/AppTest.java', 'src/x/AppTests.java',
+    'app/src/x/MainTest.kt', 'spec/models/user_spec.rb', 'lib/widget_test.dart', 'test/helper.js'
+  ]) assert.equal(isTestPath(path), true, path)
+  for (const path of ['src/app.ts', 'manage.py', 'cmd/server/main.go', 'src/main/java/com/x/App.java', 'src/contest.ts', 'lib/latest.dart']) {
+    assert.equal(isTestPath(path), false, path)
+  }
+})
+
+test('impact_lite tags isTest and sorts by distance then path', () => {
+  const graph = {
+    ...canary,
+    nodes: [
+      ...canary.nodes,
+      fileNode('src/util.ts'),
+      fileNode('src/z.ts'),
+      fileNode('src/util.test.ts'),
+      fileNode('pkg/util_test.go'),
+      fileNode('tests/test_deep.py')
+    ] as typeof canary.nodes,
+    edges: [
+      ...canary.edges,
+      importEdge('src/z.ts', 'src/util.ts'),
+      importEdge('src/util.test.ts', 'src/util.ts'),
+      importEdge('pkg/util_test.go', 'src/util.ts'),
+      importEdge('tests/test_deep.py', 'src/z.ts')
+    ]
+  }
+  const result = impactLite(graph, 'src/util.ts', 3, 10)
+  assert.deepEqual(
+    result.dependents.map(item => [item.path, item.distance, item.isTest]),
+    [
+      ['pkg/util_test.go', 1, true],
+      ['src/util.test.ts', 1, true],
+      ['src/z.ts', 1, false],
+      ['tests/test_deep.py', 2, true]
+    ]
+  )
+})
+
+function entryGraph() {
+  const entry = (reason: string) => ({ entryCandidate: { reason, provenance: 'INFERRED' } })
+  return {
+    ...canary,
+    nodes: [
+      fileNode('manage.py', { language: 'python', ...entry('conventional-name') }),
+      fileNode('pkg/__main__.py', { language: 'python', ...entry('python-name-main') }),
+      fileNode('project/urls.py', { language: 'python' }),
+      fileNode('app/views.py', { language: 'python' }),
+      fileNode('app/models.py', { language: 'python' }),
+      fileNode('examples/demo.py', { language: 'python', ...entry('python-name-main') })
+    ] as typeof canary.nodes,
+    edges: [
+      importEdge('manage.py', 'project/urls.py'),
+      importEdge('project/urls.py', 'app/views.py'),
+      importEdge('app/views.py', 'app/models.py')
+    ]
+  }
+}
+
+test('entry_points ranks the hub first, reports the default entry and honours limit', () => {
+  const graph = entryGraph()
+  const all = entryPoints(graph)
+  assert.equal(all.total, 3)
+  assert.equal(all.entries[0]?.path, 'manage.py')
+  assert.equal(all.entries[0]?.rank, 1)
+  assert.equal(all.defaultEntry?.path, 'manage.py')
+  assert.equal(all.truncated, false)
+  const one = entryPoints(graph, 1)
+  assert.equal(one.entries.length, 1)
+  assert.equal(one.truncated, true)
+  assert.equal(entryPoints(graph, 10_000).limit, ENTRY_POINTS_MAX_LIMIT)
+  assert.throws(() => entryPoints(graph, 0), McpToolError)
+  assert.deepEqual(entryPoints(graph), all)
 })
