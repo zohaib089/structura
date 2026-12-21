@@ -130,7 +130,7 @@ function helpText(): string {
     'Diff compares two graphs (a graph.json, a directory, or a git ref) and reports dependency, cycle, rule-violation and coupling changes. --head defaults to the current directory; exit ' + String(EXIT.strict) + ' with a --fail-on-new-* flag when it trips.',
     `Default export graph path: <cwd>/${OUT_DIR}/${GRAPH_FILE}. Obsidian requires --out directory.`,
     'MCP runs a read-only Model Context Protocol server over graph.json on stdio (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
-    'Init-config scans [dir] (default .) and writes a starter ' + 'atlasmith.yml that locks the current architecture (deny-undeclared, one module per top-level folder, allow = imports seen today). --stdout prints it; an existing file needs --force.',
+    'Init-config scans [dir] (default .) and writes a starter ' + CONFIG_FILE + ' that locks the current architecture (deny-undeclared, one module per top-level folder, allow = imports seen today). --stdout prints it; an existing file needs --force.',
     `Exit codes: 0 ok, 1 runtime, 2 usage or unsupported graph, 3 accounting failure, 4 --strict, 5 change-scope outside plan, 6 verify mismatch, 130 interrupted.`,
     `Repo config ${CONFIG_FILE} may only lower limits. graph.json is ${GRAPH_FILE}.`
   ].join('\n')

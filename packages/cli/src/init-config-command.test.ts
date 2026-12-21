@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { loadArchitectureFromYaml } from '@atlasmith/engine'
+import { CONFIG_FILE, loadArchitectureFromYaml } from '@atlasmith/engine'
 import { INIT_CONFIG_EXISTS_EXIT, runInitConfig } from './init-config-command.js'
 
 function fixture(): string {
@@ -36,13 +36,13 @@ test('init-config --stdout prints a valid, deterministic starter config', async 
     assert.equal(await runInitConfig(['--stdout'], first.io), 0)
     const yaml = first.out.join('')
     assert.ok(yaml.includes('defaultPolicy: deny-undeclared'))
-    const arch = loadArchitectureFromYaml(yaml, 'atlasmith.yml')
+    const arch = loadArchitectureFromYaml(yaml, CONFIG_FILE)
     assert.ok(arch)
     const names = arch.modules.map(m => m.name)
     assert.deepEqual(names, ['core', 'scripts', 'util', 'web'])
     assert.deepEqual(arch.modules.find(m => m.name === 'web')?.allow, ['core'])
     assert.deepEqual(arch.modules.find(m => m.name === 'core')?.allow, ['util'])
-    assert.equal(existsSync(join(root, 'atlasmith.yml')), false)
+    assert.equal(existsSync(join(root, CONFIG_FILE)), false)
     const second = io(root)
     await runInitConfig(['.', '--stdout'], second.io)
     assert.equal(second.out.join(''), yaml)
@@ -51,19 +51,19 @@ test('init-config --stdout prints a valid, deterministic starter config', async 
   }
 })
 
-test('init-config writes atlasmith.yml, honours --out, refuses to overwrite without --force', async () => {
+test('init-config writes the config file, honours --out, refuses to overwrite without --force', async () => {
   const root = fixture()
   const cwd = mkdtempSync(join(tmpdir(), 'init-config-cwd-'))
   try {
     assert.equal(await runInitConfig([root], io(cwd).io), 0)
-    const written = readFileSync(join(root, 'atlasmith.yml'), 'utf8')
-    assert.ok(loadArchitectureFromYaml(written, 'atlasmith.yml'))
+    const written = readFileSync(join(root, CONFIG_FILE), 'utf8')
+    assert.ok(loadArchitectureFromYaml(written, CONFIG_FILE))
     const again = io(cwd)
     assert.equal(await runInitConfig([root], again.io), INIT_CONFIG_EXISTS_EXIT)
     assert.match(again.err.join(''), /already exists/)
-    writeFileSync(join(root, 'atlasmith.yml'), '# old\n' + written)
+    writeFileSync(join(root, CONFIG_FILE), '# old\n' + written)
     assert.equal(await runInitConfig([root, '--force'], io(cwd).io), 0)
-    assert.equal(readFileSync(join(root, 'atlasmith.yml'), 'utf8'), written)
+    assert.equal(readFileSync(join(root, CONFIG_FILE), 'utf8'), written)
     assert.equal(await runInitConfig([root, '--out', 'arch.yml'], io(cwd).io), 0)
     assert.equal(readFileSync(join(cwd, 'arch.yml'), 'utf8'), written)
   } finally {
