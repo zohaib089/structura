@@ -125,7 +125,7 @@ suite('share links: create/list/revoke, RBAC, public read, isolation and audit',
     const list = await h.list('u2')
     assert.equal(list.statusCode, 200)
     assert.deepEqual(list.json().shareLinks.map((l: { id: string }) => l.id), [second.id, link.id])
-    assert.deepEqual(Object.keys(list.json().shareLinks[0]).sort(), ['createdAt', 'createdBy', 'expiresAt', 'id', 'label', 'revokedAt'])
+    assert.deepEqual(Object.keys(list.json().shareLinks[0]).sort(), ['createdAt', 'createdBy', 'expiresAt', 'id', 'label', 'lastAccessedAt', 'revokedAt', 'viewCount'])
     for (const leak of [link.token, second.token, stored.token_hash, '@secret-mail.test']) assert.ok(!list.body.includes(leak))
 
     // RBAC + validation.
@@ -181,6 +181,51 @@ suite('public share endpoint is rate limited per IP (429)', async () => {
     assert.equal(limited.statusCode, 429)
     assert.ok(Number(limited.headers['retry-after']) > 0)
     assert.equal(limited.headers['cache-control'], 'no-store')
+  } finally {
+    await h.close()
+  }
+})
+
+suite('share link view stats: active views count atomically; revoked/expired/unknown/unviewable do not', async () => {
+  const h = await seeded()
+  try {
+    const created = (await h.create('u1')).json().shareLink
+    assert.equal(created.viewCount, 0)
+    assert.equal(created.lastAccessedAt, null)
+    const stats = async (id: string) => {
+      const link = (await h.list('u1')).json().shareLinks.find((l: { id: string }) => l.id === id)
+      return { viewCount: link.viewCount as number, lastAccessedAt: link.lastAccessedAt as string | null }
+    }
+
+    const views = await Promise.all(Array.from({ length: 5 }, () => h.shared(created.token)))
+    assert.ok(views.every(v => v.statusCode === 200))
+    assert.ok(!views[0].body.includes('viewCount') && !views[0].body.includes('last_accessed'))
+    const after = await stats(created.id)
+    assert.equal(after.viewCount, 5, 'concurrent views all counted')
+    assert.ok(after.lastAccessedAt && Date.parse(after.lastAccessedAt) <= Date.now())
+
+    // Scan no longer viewable: 404, no increment.
+    await h.pool.query(`UPDATE workspace_scans SET graph_json = NULL WHERE id = $1`, [SCAN])
+    assert.equal((await h.shared(created.token)).statusCode, 404)
+    assert.deepEqual(await stats(created.id), after)
+    await h.pool.query(`UPDATE workspace_scans SET graph_json = '{}'::jsonb WHERE id = $1`, [SCAN])
+
+    // Expired: 404, unchanged.
+    const expiring = (await h.create('u1')).json().shareLink
+    await h.pool.query(`UPDATE scan_share_links SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, [expiring.id])
+    assert.equal((await h.shared(expiring.token)).statusCode, 404)
+    assert.deepEqual(await stats(expiring.id), { viewCount: 0, lastAccessedAt: null })
+
+    // Revoked: 404, unchanged.
+    assert.equal((await h.revoke('u1', created.id)).statusCode, 200)
+    assert.equal((await h.shared(created.token)).statusCode, 404)
+    assert.deepEqual(await stats(created.id), after)
+
+    // Unknown and malformed tokens touch nothing.
+    assert.equal((await h.shared('B'.repeat(43))).statusCode, 404)
+    assert.equal((await h.shared('bad')).statusCode, 404)
+    const total = await h.pool.query('SELECT SUM(view_count)::int AS n FROM scan_share_links')
+    assert.equal(total.rows[0].n, 5)
   } finally {
     await h.close()
   }

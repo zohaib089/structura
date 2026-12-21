@@ -29,10 +29,17 @@ test('projections never carry tokens, hashes, emails or workspace ids', () => {
     token_hash: 'h', email: 'e@x.test', workspace_id: 'w1', scan_id: 's1', scan_created_at: '2026-12-20T00:00:00.000Z',
     project_name: 'P', graph_json: { nodes: [] }, report_json: null
   }
-  assert.deepEqual(Object.keys(toShareLinkSummary(row)).sort(), ['createdAt', 'createdBy', 'expiresAt', 'id', 'label', 'revokedAt'])
+  assert.deepEqual(Object.keys(toShareLinkSummary(row)).sort(), ['createdAt', 'createdBy', 'expiresAt', 'id', 'label', 'lastAccessedAt', 'revokedAt', 'viewCount'])
   const shared = toSharedScan(row)
   assert.deepEqual(shared, {
     success: true, scan: { id: 's1', createdAt: '2026-12-20T00:00:00.000Z', label: null, projectName: 'P' },
     graph: { nodes: [] }, report: null
   })
+})
+
+test('toShareLinkSummary maps view stats with safe defaults', () => {
+  const base = { id: 'l1', created_at: '2026-12-21T00:00:00.000Z' }
+  assert.deepEqual([toShareLinkSummary(base).viewCount, toShareLinkSummary(base).lastAccessedAt], [0, null])
+  const seen = toShareLinkSummary({ ...base, view_count: 3, last_accessed_at: new Date('2026-12-21T10:00:00Z') })
+  assert.deepEqual([seen.viewCount, seen.lastAccessedAt], [3, '2026-12-21T10:00:00.000Z'])
 })

@@ -485,6 +485,13 @@ const migrations: Migration[] = [
         'digest_settings.updated', 'digest.test_sent'
       ));
     `
+  },
+  {
+    version: '023_scan_share_link_stats',
+    sql: `
+      ALTER TABLE scan_share_links ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE scan_share_links ADD COLUMN IF NOT EXISTS last_accessed_at TIMESTAMPTZ;
+    `
   }
 ]
 

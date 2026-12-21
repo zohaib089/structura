@@ -97,7 +97,7 @@ export function registerShareLinkRoutes(app: FastifyInstance, database: Workspac
       const result = await query(
         `INSERT INTO scan_share_links (id, workspace_id, scan_id, token_hash, label, created_by, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7::int IS NULL THEN NULL ELSE NOW() + ($7::int * INTERVAL '1 day') END)
-         RETURNING id, label, expires_at, created_at`,
+         RETURNING id, label, expires_at, created_at, view_count, last_accessed_at`,
         [id, request.params.workspaceId, request.params.scanId, hashShareToken(token), input.label, auth.userId, input.expiresInDays]
       )
       await recordAuditEvent(query, {
@@ -113,7 +113,10 @@ export function registerShareLinkRoutes(app: FastifyInstance, database: Workspac
     const summary = toShareLinkSummary(created)
     return reply.code(201).send({
       success: true,
-      shareLink: { id: summary.id, token, label: summary.label, expiresAt: summary.expiresAt, createdAt: summary.createdAt }
+      shareLink: {
+        id: summary.id, token, label: summary.label, expiresAt: summary.expiresAt, createdAt: summary.createdAt,
+        viewCount: summary.viewCount, lastAccessedAt: summary.lastAccessedAt
+      }
     })
   })
 
@@ -121,7 +124,7 @@ export function registerShareLinkRoutes(app: FastifyInstance, database: Workspac
     const auth = await authorize(database, request.params, request.headers.authorization, reply)
     if (!auth) return reply
     const result = await database.query(
-      `SELECT id, label, expires_at, revoked_at, created_at, created_by FROM scan_share_links
+      `SELECT id, label, expires_at, revoked_at, created_at, created_by, view_count, last_accessed_at FROM scan_share_links
        WHERE workspace_id = $1 AND scan_id = $2 ORDER BY created_at DESC, id DESC`,
       [request.params.workspaceId, request.params.scanId]
     )
@@ -141,7 +144,7 @@ export function registerShareLinkRoutes(app: FastifyInstance, database: Workspac
         const result = await query(
           `UPDATE scan_share_links SET revoked_at = NOW()
            WHERE id = $1 AND workspace_id = $2 AND scan_id = $3 AND revoked_at IS NULL
-           RETURNING id, label, expires_at, revoked_at, created_at, created_by`,
+           RETURNING id, label, expires_at, revoked_at, created_at, created_by, view_count, last_accessed_at`,
           [request.params.linkId, request.params.workspaceId, request.params.scanId]
         )
         if (result.rows.length === 0) return null
@@ -172,13 +175,19 @@ export function registerShareLinkRoutes(app: FastifyInstance, database: Workspac
     }
     // Invalid, unknown, expired and revoked tokens all get the same 404.
     if (!isShareTokenFormat(request.params.token)) return reply.code(404).send(NOT_FOUND)
+    // One atomic statement: the counter moves only when the link is active and its scan is still viewable.
     const result = await database.query(
-      `SELECT l.label, s.id AS scan_id, s.created_at AS scan_created_at, s.graph_json, s.report_json, p.name AS project_name
-       FROM scan_share_links l
-       JOIN workspace_scans s ON s.id = l.scan_id AND s.workspace_id = l.workspace_id
-       LEFT JOIN projects p ON p.id = s.project_id
-       WHERE l.token_hash = $1 AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > NOW())
-         AND s.status = 'succeeded' AND s.graph_json IS NOT NULL`,
+      `WITH viewed AS (
+         UPDATE scan_share_links l
+         SET view_count = l.view_count + 1, last_accessed_at = NOW()
+         FROM workspace_scans s
+         WHERE l.token_hash = $1 AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > NOW())
+           AND s.id = l.scan_id AND s.workspace_id = l.workspace_id
+           AND s.status = 'succeeded' AND s.graph_json IS NOT NULL
+         RETURNING l.label, s.id AS scan_id, s.created_at AS scan_created_at, s.graph_json, s.report_json, s.project_id
+       )
+       SELECT v.label, v.scan_id, v.scan_created_at, v.graph_json, v.report_json, p.name AS project_name
+       FROM viewed v LEFT JOIN projects p ON p.id = v.project_id`,
       [hashShareToken(request.params.token)]
     )
     const row = result.rows[0]
