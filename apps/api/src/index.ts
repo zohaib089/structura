@@ -13,6 +13,7 @@ import {
   registerWorkspaceRoutes,
   type WorkspaceDatabase
 } from './routes/workspace-routes.js'
+import { registerShareLinkRoutes } from './routes/share-link-routes.js'
 import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
@@ -75,6 +76,7 @@ app.get('/health', async () => {
 
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
+registerShareLinkRoutes(app, workspaceDatabase)
 registerBrowserScanRoutes(app, workspaceDatabase, undefined, undefined, undefined, undefined, { durable: true })
 const billingConfig = billingConfigFromEnv()
 registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)
