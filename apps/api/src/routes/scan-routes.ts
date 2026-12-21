@@ -20,6 +20,7 @@ import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
+import { parseTrendLimit, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -550,6 +551,39 @@ export function registerWorkspaceScanRoutes(
         head: { scanId: String(head.id), createdAt: head.created_at ?? null },
         diff
       }
+    }
+  )
+
+  app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { limit?: string } }>(
+    '/api/workspaces/:workspaceId/projects/:projectId/scans/trend',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, projectId } = request.params
+      if (!UUID_RE.test(workspaceId) || !UUID_RE.test(projectId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
+      }
+      const limit = parseTrendLimit(request.query.limit)
+      if (limit === null) {
+        return reply.code(400).send({ success: false, message: 'limit must be an integer from 1 to 50.' })
+      }
+      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      if (!membership) {
+        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      }
+      // Available on every plan (lightweight history read; no archDiff gate).
+      const project = await database.query(
+        `SELECT p.access_restricted,
+                EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
+         FROM projects p WHERE p.workspace_id = $1 AND p.id = $2`,
+        [workspaceId, projectId, userId]
+      )
+      const projectRow = project.rows[0]
+      if (!projectRow || !hasProjectAccess(membership.role, projectRow.access_restricted, projectRow.is_listed)) {
+        return reply.code(404).send({ success: false, message: 'Project not found.' })
+      }
+      const rows = await database.query(TREND_SQL, [workspaceId, projectId, limit])
+      return { success: true, projectId, points: toTrendPoints(rows.rows) }
     }
   )
 
