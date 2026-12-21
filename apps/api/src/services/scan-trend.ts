@@ -35,7 +35,7 @@ export interface TrendPoint {
  * /cycle/i over "rule section", mirroring services/scan-compare.ts.
  */
 export const TREND_SQL = `
-  SELECT s.id, s.created_at, s.source,
+  SELECT s.id, s.created_at, s.source, s.source_branch,
          CASE WHEN jsonb_typeof(s.graph_json->'nodes') = 'array'
               THEN (SELECT COUNT(*) FROM jsonb_array_elements(s.graph_json->'nodes') n WHERE n->>'kind' = 'file')
               ELSE 0 END AS file_count,
@@ -60,20 +60,43 @@ const num = (value: unknown) => Number(value ?? 0)
 
 /** Rows arrive newest-first from TREND_SQL; points are returned oldest -> newest. */
 export function toTrendPoints(rows: Array<Record<string, unknown>>): TrendPoint[] {
-  return rows.map(row => {
-    const hasReport = row.has_report === true
-    const createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : typeof row.created_at === 'string' ? row.created_at : null
-    return {
-      scanId: String(row.id),
-      createdAt,
-      source: String(row.source ?? ''),
-      fileCount: num(row.file_count),
-      edgeCount: num(row.edge_count),
-      hasReport,
-      cycleCount: hasReport ? num(row.cycles) : null,
-      findingCounts: hasReport
-        ? { total: num(row.total), ...Object.fromEntries(SEVERITIES.map(s => [s, num(row[s])])) } as FindingCounts
-        : null
-    }
-  }).reverse()
+  return rows.map(toTrendPoint).reverse()
+}
+
+/**
+ * Latest-scan summary: a trend point plus provenance. `branch` maps to workspace_scans.source_branch;
+ * workspace_scans stores no commit SHA column, so `commitSha` is always null until one exists.
+ */
+export interface LatestScanSummary extends TrendPoint {
+  branch: string | null
+  commitSha: string | null
+}
+
+/** Maps the single row of TREND_SQL run with LIMIT 1; null when the project has no succeeded scan. */
+export function toLatestScan(rows: Array<Record<string, unknown>>): LatestScanSummary | null {
+  const row = rows[0]
+  if (!row) return null
+  const point = toTrendPoint(row)
+  return {
+    ...point,
+    branch: typeof row.source_branch === 'string' && row.source_branch ? row.source_branch : null,
+    commitSha: null
+  }
+}
+
+function toTrendPoint(row: Record<string, unknown>): TrendPoint {
+  const hasReport = row.has_report === true
+  const createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : typeof row.created_at === 'string' ? row.created_at : null
+  return {
+    scanId: String(row.id),
+    createdAt,
+    source: String(row.source ?? ''),
+    fileCount: num(row.file_count),
+    edgeCount: num(row.edge_count),
+    hasReport,
+    cycleCount: hasReport ? num(row.cycles) : null,
+    findingCounts: hasReport
+      ? { total: num(row.total), ...Object.fromEntries(SEVERITIES.map(s => [s, num(row[s])])) } as FindingCounts
+      : null
+  }
 }

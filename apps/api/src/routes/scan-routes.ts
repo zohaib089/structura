@@ -21,7 +21,7 @@ import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
 import { findingsToCsv, findingsToSarif } from '../services/report-export.js'
-import { parseTrendLimit, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
+import { parseTrendLimit, toLatestScan, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -568,25 +568,48 @@ export function registerWorkspaceScanRoutes(
       if (limit === null) {
         return reply.code(400).send({ success: false, message: 'limit must be an integer from 1 to 50.' })
       }
-      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
-      if (!membership) {
-        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
-      }
       // Available on every plan (lightweight history read; no archDiff gate).
-      const project = await database.query(
-        `SELECT p.access_restricted,
-                EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
-         FROM projects p WHERE p.workspace_id = $1 AND p.id = $2`,
-        [workspaceId, projectId, userId]
-      )
-      const projectRow = project.rows[0]
-      if (!projectRow || !hasProjectAccess(membership.role, projectRow.access_restricted, projectRow.is_listed)) {
-        return reply.code(404).send({ success: false, message: 'Project not found.' })
-      }
+      const denied = await checkProjectReadAccess(workspaceId, projectId, userId)
+      if (denied) return reply.code(404).send(denied)
       const rows = await database.query(TREND_SQL, [workspaceId, projectId, limit])
       return { success: true, projectId, points: toTrendPoints(rows.rows) }
     }
   )
+
+  app.get<{ Params: { workspaceId: string; projectId: string } }>(
+    '/api/workspaces/:workspaceId/projects/:projectId/scans/latest',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, projectId } = request.params
+      if (!UUID_RE.test(workspaceId) || !UUID_RE.test(projectId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
+      }
+      // Available on every plan; same access rules and summary SQL as /trend.
+      const denied = await checkProjectReadAccess(workspaceId, projectId, userId)
+      if (denied) return reply.code(404).send(denied)
+      const scan = toLatestScan((await database.query(TREND_SQL, [workspaceId, projectId, 1])).rows)
+      if (!scan) return reply.code(404).send({ success: false, message: 'No completed scan for this project yet.' })
+      return { success: true, projectId, scan }
+    }
+  )
+
+  /** Workspace membership + project-in-workspace + hasProjectAccess; returns the 404 body or null when allowed. */
+  async function checkProjectReadAccess(workspaceId: string, projectId: string, userId: string) {
+    const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+    if (!membership) return { success: false, message: 'Workspace not found.' }
+    const project = await database.query(
+      `SELECT p.access_restricted,
+              EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
+       FROM projects p WHERE p.workspace_id = $1 AND p.id = $2`,
+      [workspaceId, projectId, userId]
+    )
+    const row = project.rows[0]
+    if (!row || !hasProjectAccess(membership.role, row.access_restricted, row.is_listed)) {
+      return { success: false, message: 'Project not found.' }
+    }
+    return null
+  }
 
   app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { base?: string; head?: string } }>(
     '/api/workspaces/:workspaceId/projects/:projectId/scans/compare',
