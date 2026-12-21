@@ -32,6 +32,13 @@ test('MCP server registers entry_points and the upgraded tools as read-only', as
     const pbParsed = JSON.parse((pb.content as Array<{ text: string }>)[0]?.text ?? '') as { reachable: boolean; shortestHops: number }
     assert.deepEqual([pbParsed.reachable, pbParsed.shortestHops], [true, 0])
     assert.equal(byName.get('path_between')?.annotations?.readOnlyHint, true)
+    assert.equal(byName.get('project_health')?.annotations?.readOnlyHint, true)
+    const health = await client.callTool({ name: 'project_health', arguments: { limit: 2 } })
+    const healthParsed = JSON.parse((health.content as Array<{ text: string }>)[0]?.text ?? '') as { limit: number; topHubs: unknown[] }
+    assert.equal(healthParsed.limit, 2)
+    assert.ok(healthParsed.topHubs.length <= 2)
+    const badHealth = await client.callTool({ name: 'project_health', arguments: { limit: 21 } })
+    assert.equal(badHealth.isError, true)
     const bad = await client.callTool({ name: 'symbol_lookup', arguments: {} })
     assert.equal(bad.isError, true)
   } finally {

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { CONFIG_FILE, readGraph, type ArchitectureFinding } from '@atlasmith/engine'
+import { CONFIG_FILE, fileId, readGraph, type ArchitectureFinding, type GraphEdge, type GraphNode } from '@atlasmith/engine'
 import {
   architectureFindings,
   changeScopeCheck,
@@ -18,6 +18,8 @@ import {
   PATH_BETWEEN_MAX_HOPS,
   PATH_BETWEEN_MAX_PATHS,
   pathBetween,
+  PROJECT_HEALTH_MAX_LIMIT,
+  projectHealth,
   symbolLookup,
   symbolMatchScore
 } from './tools.js'
@@ -434,4 +436,51 @@ test('path_between honours maxHops and maxPaths with caps and reports unreachabl
   assert.deepEqual([none.reachable, none.paths, none.shortestHops], [false, [], undefined])
   assert.equal(pathBetween(g, 'lonely.ts', 'a.ts').reachable, false)
   assert.throws(() => pathBetween(g, 'a.ts', 'e.ts', { maxHops: 0 }), McpToolError)
+})
+
+function healthGraph(reverse: boolean): typeof canary {
+  const file = (path: string): GraphNode => ({ id: fileId(path), kind: 'file', path, label: path, language: 'typescript', lineCount: 1, parse: { status: 'parsed' } })
+  const imp = (a: string, b: string): GraphEdge => ({ source: fileId(a), target: fileId(b), type: 'imports', specifier: './x', provenance: 'EXTRACTED' }) as GraphEdge
+  const nodes = [...canary.nodes, file('h/a.ts'), file('h/b.ts'), file('h/c.ts'), file('h/hub.ts')]
+  const edges = [
+    ...canary.edges,
+    imp('h/a.ts', 'h/b.ts'),
+    imp('h/b.ts', 'h/a.ts'),
+    imp('h/a.ts', 'h/hub.ts'),
+    imp('h/b.ts', 'h/hub.ts'),
+    imp('h/c.ts', 'h/hub.ts')
+  ]
+  const findings: ArchitectureFinding[] = [
+    { from: 'app', to: 'vendor', edgeKind: 'imports', file: 'src/z.ts', line: 2, rule: 'deny-list', provenance: 'EXTRACTED' },
+    { from: 'app', to: 'vendor', edgeKind: 'imports', file: 'src/a.ts', line: 9, rule: 'undeclared', provenance: 'EXTRACTED' }
+  ]
+  const base = withArchitecture(reverse ? [...findings].reverse() : findings)
+  return reverse ? { ...base, nodes: [...nodes].reverse(), edges: [...edges].reverse() } : { ...base, nodes, edges }
+}
+
+test('project_health summarizes hubs, cycles, drift, and counts deterministically', () => {
+  const result = projectHealth(healthGraph(false))
+  assert.equal(result.limit, 5)
+  assert.equal(result.moduleCount, 2)
+  assert.ok(result.fileCount >= 4)
+  assert.equal(result.symbolCount, canary.nodes.filter(node => node.kind === 'symbol').length)
+  assert.deepEqual(result.topHubs[0], { id: fileId('h/hub.ts'), path: 'h/hub.ts', importerCount: 3, outDegree: 0 })
+  assert.ok(result.topCycles.some(cycle => cycle.includes('h/a.ts') && cycle.includes('h/b.ts')))
+  assert.equal(result.cycleCount, result.topCycles.length)
+  assert.deepEqual(result.findingCounts, { critical: 0, high: 1, medium: 1, low: 0, info: 0, total: 2, architectureDrift: 2 })
+  assert.deepEqual(result.topDrift.map(finding => finding.file), ['src/a.ts', 'src/z.ts'])
+  assert.deepEqual(projectHealth(healthGraph(true)), result)
+})
+
+test('project_health handles empty graphs and limit bounds', () => {
+  const empty = projectHealth({ ...canary, nodes: [], edges: [], architecture: undefined })
+  assert.deepEqual(
+    [empty.fileCount, empty.symbolCount, empty.edgeCount, empty.moduleCount, empty.cycleCount, empty.findingCounts.total],
+    [0, 0, 0, 0, 0, 0]
+  )
+  assert.deepEqual([empty.topHubs, empty.topCycles, empty.topDrift], [[], [], []])
+  const one = projectHealth(healthGraph(false), 1)
+  assert.deepEqual([one.limit, one.topHubs.length, one.topDrift.length], [1, 1, 1])
+  assert.equal(projectHealth(healthGraph(false), 99).limit, PROJECT_HEALTH_MAX_LIMIT)
+  assert.throws(() => projectHealth(canary, 0), McpToolError)
 })

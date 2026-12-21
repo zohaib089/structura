@@ -15,6 +15,8 @@ import {
   PATH_BETWEEN_MAX_HOPS,
   PATH_BETWEEN_MAX_PATHS,
   pathBetween,
+  PROJECT_HEALTH_MAX_LIMIT,
+  projectHealth,
   symbolLookup,
   toolErrorFromUnknown
 } from './tools.js'
@@ -221,6 +223,26 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     async ({ file, imports }) => {
       try {
         return jsonText(await planImports(graph, file, imports, options))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'project_health',
+    {
+      description:
+        'Compact, deterministic project health summary from the loaded graph: file/symbol/edge/module/cycle counts, ' +
+        'architecture drift finding counts by severity, top hub files by importer count, top import cycles, and top drift findings.',
+      annotations: readOnly,
+      inputSchema: {
+        limit: z.number().int().min(1).max(PROJECT_HEALTH_MAX_LIMIT).optional().describe('Max items per top list (1..20, default 5)')
+      }
+    },
+    async ({ limit }) => {
+      try {
+        return jsonText(projectHealth(graph, limit))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }

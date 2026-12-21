@@ -6,6 +6,7 @@ import {
   GraphNodeNotFoundError,
   changesFromPaths,
   checkChangeScope,
+  collectFileCycles,
   compareStrings,
   fileId,
   indexNodes,
@@ -566,4 +567,93 @@ export function toolErrorFromUnknown(error: unknown): McpToolError {
 export function fileIdForPath(graph: Graph, repoPath: string): string | undefined {
   const id = fileId(repoPath)
   return indexNodes(graph).has(id) ? id : undefined
+}
+
+export const PROJECT_HEALTH_DEFAULT_LIMIT = 5
+export const PROJECT_HEALTH_MAX_LIMIT = 20
+const HIGH_DRIFT_RULES = new Set(['deny-list'])
+
+export interface ProjectHealthHub {
+  id: string
+  path: string
+  importerCount: number
+  outDegree: number
+}
+
+export interface ProjectHealthFindingCounts {
+  critical: number
+  high: number
+  medium: number
+  low: number
+  info: number
+  total: number
+  architectureDrift: number
+}
+
+export interface ProjectHealthResult {
+  limit: number
+  fileCount: number
+  symbolCount: number
+  edgeCount: number
+  moduleCount: number
+  cycleCount: number
+  findingCounts: ProjectHealthFindingCounts
+  topHubs: ProjectHealthHub[]
+  topCycles: string[][]
+  topDrift: ArchitectureFinding[]
+}
+
+function driftKey(finding: ArchitectureFinding): string {
+  return [finding.file, String(finding.line).padStart(10, '0'), finding.from, finding.to, String(finding.rule), finding.edgeKind].join('\u0000')
+}
+
+/** Compact, deterministic health summary derived only from the loaded graph (no source, no network). */
+export function projectHealth(graph: Graph, limit?: number): ProjectHealthResult {
+  const effective = Math.min(positiveInt(limit, 'limit', PROJECT_HEALTH_DEFAULT_LIMIT), PROJECT_HEALTH_MAX_LIMIT)
+  const files = new Map<string, string>()
+  let symbolCount = 0
+  for (const node of graph.nodes) {
+    if (node.kind === 'file') files.set(node.id, node.path)
+    else if (node.kind === 'symbol') symbolCount++
+  }
+  const importers = new Map<string, Set<string>>()
+  const targets = new Map<string, Set<string>>()
+  for (const edge of graph.edges) {
+    if (!IMPORT_TYPES.has(edge.type) || !files.has(edge.source) || !files.has(edge.target)) continue
+    if (edge.source === edge.target) continue
+    const into = importers.get(edge.target) ?? new Set<string>()
+    into.add(edge.source)
+    importers.set(edge.target, into)
+    const out = targets.get(edge.source) ?? new Set<string>()
+    out.add(edge.target)
+    targets.set(edge.source, out)
+  }
+  const topHubs = [...files]
+    .map(([id, path]) => ({ id, path, importerCount: importers.get(id)?.size ?? 0, outDegree: targets.get(id)?.size ?? 0 }))
+    .filter(hub => hub.importerCount > 0)
+    .sort((a, b) => b.importerCount - a.importerCount || compareStrings(a.path, b.path))
+    .slice(0, effective)
+  const cycles = collectFileCycles(graph)
+  const drift = architectureFindings(graph).sort((a, b) => compareStrings(driftKey(a), driftKey(b)))
+  const high = drift.filter(finding => HIGH_DRIFT_RULES.has(String(finding.rule))).length
+  return {
+    limit: effective,
+    fileCount: files.size,
+    symbolCount,
+    edgeCount: graph.edges.length,
+    moduleCount: graph.architecture?.modules.length ?? 0,
+    cycleCount: cycles.length,
+    findingCounts: {
+      critical: 0,
+      high,
+      medium: drift.length - high,
+      low: 0,
+      info: 0,
+      total: drift.length,
+      architectureDrift: drift.length
+    },
+    topHubs,
+    topCycles: cycles.slice(0, effective).map(cycle => [...cycle.paths]),
+    topDrift: drift.slice(0, effective)
+  }
 }
