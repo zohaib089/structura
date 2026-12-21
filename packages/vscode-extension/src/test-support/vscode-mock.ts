@@ -155,6 +155,8 @@ export interface TestVscodeOptions {
   folders?: WorkspaceFolderMock[]
   activeFile?: string | null
   consentChoice?: string | undefined
+  warningChoice?: string | undefined
+  config?: Record<string, unknown>
   colorThemeKind?: number
   tabGroups?: Array<{ viewColumn: number; tabs: unknown[] }>
 }
@@ -169,9 +171,12 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
   let folders = options.folders ?? []
   let activeFile = options.activeFile ?? null
   let consentChoice: string | undefined = options.consentChoice
+  let warningChoice: string | undefined = options.warningChoice
+  const configData = new Map<string, unknown>(Object.entries(options.config ?? {}))
 
   const workspaceStateData = new Map<string, unknown>()
   const warnings: string[] = []
+  const warningDialogs: Array<{ message: string; items: string[] }> = []
   const tabGroups: Array<{ viewColumn: number; tabs: unknown[] }> = options.tabGroups ?? []
   const saveListeners: Array<(doc: { uri: Uri }) => void> = []
   const themeListeners: Array<(theme: { kind: number }) => void> = []
@@ -196,9 +201,11 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
         themeListeners.push(listener)
         return new Disposable(() => themeListeners.splice(themeListeners.indexOf(listener), 1))
       },
-      showWarningMessage: async (message: string) => {
+      showWarningMessage: async (message: string, ...rest: unknown[]) => {
+        const items = rest.filter((item): item is string => typeof item === 'string')
         warnings.push(message)
-        return undefined
+        warningDialogs.push({ message, items })
+        return warningChoice
       },
       get activeTextEditor() {
         if (!activeFile) return undefined
@@ -230,6 +237,14 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
       }
     },
     workspace: {
+      getConfiguration: (section?: string) => ({
+        get: <T>(key: string, defaultValue?: T): T => {
+          const fullKey = section ? `${section}.${key}` : key
+          if (configData.has(fullKey)) return configData.get(fullKey) as T
+          if (configData.has(key)) return configData.get(key) as T
+          return defaultValue as T
+        }
+      }),
       openTextDocument: async (uri: Uri) => {
         const text = readFileSync(uri.fsPath, 'utf8')
         return { uri, lineCount: text.split('\n').length }
@@ -278,6 +293,13 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
       for (const listener of [...themeListeners]) listener(activeColorTheme)
     },
     _warnings: warnings,
+    _warningDialogs: warningDialogs,
+    _setWarningChoice(choice: string | undefined) {
+      warningChoice = choice
+    },
+    _setConfig(key: string, value: unknown) {
+      configData.set(key, value)
+    },
     _setConsentChoice(choice: string | undefined) {
       consentChoice = choice
     },

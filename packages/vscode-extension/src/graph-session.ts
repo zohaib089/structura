@@ -6,6 +6,11 @@ import { ensureScanConsent, grantConsent, type ConsentStore } from './consent.js
 import { createGraphPanel, type GraphPanel } from './graph-panel.js'
 import { copy } from './messages.js'
 import type { GraphMode, ViewerState } from './protocol.js'
+import {
+  DuplicateWarningNotifier,
+  workspaceDuplicateMuteStore,
+  type DuplicateWarningMuteStore
+} from './duplicate-warning.js'
 import { buildImpactAlert } from './impact-alert.js'
 import { type Scanner } from './workspace-scan.js'
 import { resolveWorkspaceRef, toRelativePath, type WorkspaceRef } from './workspace-paths.js'
@@ -15,6 +20,7 @@ export interface SessionDeps {
   context: vscode.ExtensionContext
   consent: ConsentStore
   scanner: Scanner
+  duplicateMuteStore?: DuplicateWarningMuteStore
 }
 
 interface CachedScan {
@@ -33,10 +39,20 @@ export class GraphSession {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
   /** File whose dependents should be shown (saved file, or the file the user asked about). */
   private impactPath: string | undefined
+  /** Saved file awaiting a post-scan duplicate-functionality check. */
+  private lastSavedPath: string | undefined
+  private readonly duplicateMuteStore: DuplicateWarningMuteStore
+  private readonly duplicateNotifier: DuplicateWarningNotifier
   /** Delay after a save before the open graph refreshes (several quick saves → one scan). */
   static readonly SAVE_REFRESH_MS = 800
 
-  constructor(private readonly deps: SessionDeps) {}
+  constructor(private readonly deps: SessionDeps) {
+    this.duplicateMuteStore = deps.duplicateMuteStore ?? workspaceDuplicateMuteStore(deps.context)
+    this.duplicateNotifier = new DuplicateWarningNotifier({
+      vscode: deps.vscode,
+      muteStore: this.duplicateMuteStore
+    })
+  }
 
   async show(mode: GraphCommandMode): Promise<void> {
     this.mode = mode
@@ -105,7 +121,10 @@ export class GraphSession {
 
   /** After a save: refresh the open graph once things settle. Nothing happens without a shown graph. */
   scheduleRefresh(delayMs = GraphSession.SAVE_REFRESH_MS, relativePath?: string): void {
-    if (relativePath) this.impactPath = relativePath
+    if (relativePath) {
+      this.impactPath = relativePath
+      this.lastSavedPath = relativePath
+    }
     if (!this.panel || this.state.kind !== 'graph') return
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     this.refreshTimer = setTimeout(() => {
@@ -144,6 +163,22 @@ export class GraphSession {
     this.inflight?.abort()
     this.panel?.dispose()
     this.panel = undefined
+  }
+
+  /** Toggle workspace-level mute for save-time duplicate-functionality warnings. */
+  async toggleDuplicateWarnings(): Promise<void> {
+    const ref = resolveWorkspaceRef(this.deps.vscode) ?? this.ref
+    if (!ref) {
+      void this.deps.vscode.window.showWarningMessage?.(copy('openFolderError'))
+      return
+    }
+    const key = ref.folder.uri.toString()
+    const nextMuted = !this.duplicateMuteStore.isMuted(key)
+    await this.duplicateMuteStore.setMuted(key, nextMuted)
+    if (!nextMuted) this.duplicateNotifier.reset()
+    void this.deps.vscode.window.showInformationMessage?.(
+      copy(nextMuted ? 'duplicateWarningsMuted' : 'duplicateWarningsEnabled')
+    )
   }
 
   /** A workspace file changed: the next show / command rescans instead of reusing the cached graph. */
@@ -242,6 +277,11 @@ export class GraphSession {
       if (abort.signal.aborted) return
       this.cache = { root: current.folder.uri.fsPath, output, graph: output.graph }
       this.renderGraph(this.cache)
+      if (this.lastSavedPath) {
+        const savedPath = this.lastSavedPath
+        this.lastSavedPath = undefined
+        void this.duplicateNotifier.notifyForFile(output.graph, savedPath, current.folder)
+      }
     } catch (cause) {
       if (abort.signal.aborted) return
       const message = cause instanceof Error && cause.message.trim() ? cause.message : copy('errorTitle')
@@ -314,6 +354,7 @@ export function registerCommands(session: GraphSession, vs: typeof vscode): vsco
   return [
     vs.commands.registerCommand(COMMANDS.showFileGraph, () => session.show('file')),
     vs.commands.registerCommand(COMMANDS.showProjectGraph, () => session.show('project')),
-    vs.commands.registerCommand(COMMANDS.showImpact, () => session.requestImpact())
+    vs.commands.registerCommand(COMMANDS.showImpact, () => session.requestImpact()),
+    vs.commands.registerCommand(COMMANDS.toggleDuplicateWarnings, () => session.toggleDuplicateWarnings())
   ]
 }
