@@ -20,6 +20,7 @@ import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
+import { findingsToCsv, findingsToSarif } from '../services/report-export.js'
 import { parseTrendLimit, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
@@ -696,6 +697,48 @@ export function registerWorkspaceScanRoutes(
         citations: qa.citations,
         suggestions: qa.suggestions
       }
+    }
+  )
+
+  app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { format?: string } }>(
+    '/api/workspaces/:workspaceId/scans/:scanId/export',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, scanId } = request.params
+      if (!UUID_RE.test(workspaceId) || !UUID_RE.test(scanId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and scanId must be UUIDs.' })
+      }
+      const format = request.query.format
+      if (format !== 'csv' && format !== 'sarif') {
+        return reply.code(400).send({ success: false, message: 'format must be csv or sarif.' })
+      }
+      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      if (!membership) {
+        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      }
+      // Available on every plan; same scan scoping and project access as GET .../report.
+      const scan = await loadAccessibleScan(database.query, workspaceId, scanId, userId, membership.role)
+      if (!scan) {
+        return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      }
+      if (scan.status === 'queued' || scan.status === 'running') {
+        return reply.code(409).send({ success: false, message: 'Report is not ready yet.', status: scan.status })
+      }
+      if (scan.status === 'failed' || scan.report_json == null) {
+        return reply.code(404).send({ success: false, message: 'Report is not available for this scan.' })
+      }
+      void reply.header('x-content-type-options', 'nosniff')
+      if (format === 'csv') {
+        return reply
+          .header('content-type', 'text/csv; charset=utf-8')
+          .header('content-disposition', `attachment; filename="atlasmith-findings-${scanId}.csv"`)
+          .send(findingsToCsv(scan.report_json))
+      }
+      return reply
+        .header('content-type', 'application/sarif+json; charset=utf-8')
+        .header('content-disposition', `attachment; filename="atlasmith-findings-${scanId}.sarif.json"`)
+        .send(JSON.stringify(findingsToSarif(scan.report_json), null, 2))
     }
   )
 
