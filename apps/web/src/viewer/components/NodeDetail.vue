@@ -478,7 +478,7 @@ const riskLine = computed(() => {
         <button
           v-if="canOpenSymbols && openInEditorLabel && detail.kind === 'file' && detail.path"
           type="button"
-          class="ghost action-ghost"
+          class="ghost action-ghost open-in-editor"
           data-testid="open-in-editor"
           :title="openInEditorLabel"
           @click="emit('openInEditor', detail.path)"
@@ -629,6 +629,7 @@ const riskLine = computed(() => {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-block-start: var(--space-1);
 }
@@ -648,6 +649,8 @@ const riskLine = computed(() => {
 }
 .actions button span { min-inline-size: 0; overflow-wrap: anywhere; text-align: center; }
 .actions button svg { flex: none; }
+/* Editor hosts: Open in editor gets its own row so the two graph actions keep their full width. */
+.actions button.open-in-editor { flex: 1 0 100%; }
 .actions button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .risk-line {
   display: flex;
