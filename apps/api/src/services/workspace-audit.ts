@@ -11,12 +11,13 @@ export const AUDIT_ACTIONS = [
   'ownership.transferred',
   'project.access_changed',
   'share_link.created',
-  'share_link.revoked'
+  'share_link.revoked',
+  'digest_settings.updated'
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
-export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link'] as const
+export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings'] as const
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number]
 

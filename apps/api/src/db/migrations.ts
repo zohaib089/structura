@@ -449,6 +449,28 @@ const migrations: Migration[] = [
       ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check
         CHECK (target_type IN ('invitation', 'member', 'project', 'share_link'));
     `
+  },
+  {
+    version: '021_workspace_digest_settings',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_digest_settings (
+        workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+        enabled BOOLEAN NOT NULL DEFAULT FALSE,
+        day_of_week SMALLINT NOT NULL DEFAULT 1 CHECK (day_of_week BETWEEN 0 AND 6),
+        hour_utc SMALLINT NOT NULL DEFAULT 9 CHECK (hour_utc BETWEEN 0 AND 23),
+        updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated'
+      ));
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_target_type_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check
+        CHECK (target_type IN ('invitation', 'member', 'project', 'share_link', 'digest_settings'));
+    `
   }
 ]
 
