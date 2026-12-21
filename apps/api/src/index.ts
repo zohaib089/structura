@@ -15,6 +15,7 @@ import {
 } from './routes/workspace-routes.js'
 import { registerShareLinkRoutes } from './routes/share-link-routes.js'
 import { registerDigestRoutes } from './routes/digest-routes.js'
+import { runDueWeeklyDigests, type DigestMailer } from './services/weekly-digest-runner.js'
 import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
@@ -78,7 +79,17 @@ app.get('/health', async () => {
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
 registerShareLinkRoutes(app, workspaceDatabase)
-registerDigestRoutes(app, workspaceDatabase)
+// Weekly digest mail is considered configured only when SMTP_HOST is set explicitly.
+const digestMailer: DigestMailer = {
+  configured: Boolean(process.env.SMTP_HOST?.trim()),
+  send: (to, email) => sendAuthEmail(to, email)
+}
+registerDigestRoutes(app, workspaceDatabase, { mailer: digestMailer })
+// Idempotent: runs every 5 minutes; each workspace sends at most once per due hour (6-day guard + row lock).
+const digestTimer = setInterval(() => {
+  void runDueWeeklyDigests({ db: workspaceDatabase, mailer: digestMailer, logger }).catch(() => logger.warn('Weekly digest run failed'))
+}, 5 * 60 * 1000)
+digestTimer.unref()
 registerBrowserScanRoutes(app, workspaceDatabase, undefined, undefined, undefined, undefined, { durable: true })
 const billingConfig = billingConfigFromEnv()
 registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)

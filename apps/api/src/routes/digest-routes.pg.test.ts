@@ -7,7 +7,9 @@ import Fastify from 'fastify'
 import pg from 'pg'
 import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
-import { registerDigestRoutes } from './digest-routes.js'
+import { registerDigestRoutes, type DigestRouteOptions } from './digest-routes.js'
+import { UserRateLimiter } from './browser-scan-routes.js'
+import { runDueWeeklyDigests, type DigestMailer } from '../services/weekly-digest-runner.js'
 
 /** Atlasmith weekly digest settings + preview over HTTP on real PostgreSQL. Runs when PG_SCAN_QUEUE_TEST_URL is set. */
 const url = process.env.PG_SCAN_QUEUE_TEST_URL
@@ -18,7 +20,7 @@ const W1: string = randomUUID(), W2: string = randomUUID(), P1: string = randomU
 const EVIL = '<script>alert("x")</script>'
 const f = (severity: string, rule = 'unused') => ({ id: rule + severity, section: 'removals', severity, file: 'a.ts', message: rule, rule, provenance: 'INFERRED' })
 
-async function seeded() {
+async function seeded(routeOptions: DigestRouteOptions = {}) {
   const admin = new pg.Client({ connectionString: url })
   await admin.connect()
   const name = `digest_test_${process.pid}_${Math.random().toString(36).slice(2, 8)}`
@@ -68,10 +70,12 @@ async function seeded() {
   await scan(P1, 0, null, 'failed')
   await scan(PR, 1, [f('critical')])
   const app = Fastify({ logger: false })
-  registerDigestRoutes(app, db, { now: () => new Date('2026-12-21T09:00:00.000Z') })
+  registerDigestRoutes(app, db, { now: () => new Date('2026-12-21T09:00:00.000Z'), ...routeOptions })
   const as = (user: string | null) => (user ? { authorization: `Bearer s-${user}` } : {})
   return {
-    pool,
+    pool, db,
+    sendTest: (user: string | null, payload: unknown = {}, ws = W1) =>
+      app.inject({ method: 'POST', url: `/api/workspaces/${ws}/digest/send-test`, headers: as(user), payload: payload as object }),
     settings: (user: string | null, ws = W1) => app.inject({ method: 'GET', url: `/api/workspaces/${ws}/digest-settings`, headers: as(user) }),
     put: (user: string | null, payload: unknown, ws = W1) =>
       app.inject({ method: 'PUT', url: `/api/workspaces/${ws}/digest-settings`, headers: as(user), payload: payload as object }),
@@ -161,5 +165,92 @@ suite('digest preview: project-access scoping, health direction, empty workspace
     assert.equal((await h.preview('u1', 'nope')).statusCode, 400)
   } finally {
     await h.close()
+  }
+})
+
+const recorder = (configured = true) => {
+  const sent: Array<{ to: string; subject: string; html: string }> = []
+  const mailer: DigestMailer = { configured, send: async (to, email) => { sent.push({ to, subject: email.subject, html: email.html }) } }
+  return { mailer, sent }
+}
+
+suite('runDueWeeklyDigests: delivers to verified owners/admins once per 6 days and skips when unconfigured', async () => {
+  const h = await seeded()
+  try {
+    assert.equal((await h.pool.query(`SELECT 1 FROM schema_migrations WHERE version = '022_workspace_digest_last_sent_at'`)).rowCount, 1)
+    await h.pool.query(`UPDATE users SET verified = FALSE WHERE id = 'u2'`)
+    await h.pool.query(`INSERT INTO workspace_digest_settings (workspace_id, enabled, day_of_week, hour_utc) VALUES ($1, TRUE, 1, 9), ($2, FALSE, 1, 9)`, [W1, W2])
+    const monday = new Date('2026-12-21T09:15:00.000Z')
+
+    const off = recorder(false)
+    const skipped = await runDueWeeklyDigests({ db: h.db, mailer: off.mailer, now: monday })
+    assert.deepEqual(skipped, { evaluated: 1, sentWorkspaces: 0, sentEmails: 0, skippedUnconfigured: 1, failedWorkspaces: 0 })
+    assert.equal((await h.pool.query('SELECT last_sent_at FROM workspace_digest_settings WHERE workspace_id = $1', [W1])).rows[0].last_sent_at, null)
+
+    assert.equal((await runDueWeeklyDigests({ db: h.db, mailer: recorder().mailer, now: new Date('2026-12-21T10:15:00.000Z') })).evaluated, 0, 'wrong hour')
+
+    const on = recorder()
+    const [a, b] = await Promise.all([
+      runDueWeeklyDigests({ db: h.db, mailer: on.mailer, now: monday }),
+      runDueWeeklyDigests({ db: h.db, mailer: on.mailer, now: monday })
+    ])
+    assert.equal(a.sentWorkspaces + b.sentWorkspaces, 1, 'concurrent runs send once')
+    assert.deepEqual(on.sent.map(m => m.to), ['u1@secret-mail.test'], 'verified owner only (admin u2 unverified, member excluded)')
+    assert.match(on.sent[0].subject, /Atlasmith weekly health digest/)
+    assert.ok(!on.sent[0].html.includes('<script>'))
+    const stamped = (await h.pool.query('SELECT last_sent_at FROM workspace_digest_settings WHERE workspace_id = $1', [W1])).rows[0].last_sent_at
+    assert.equal(new Date(stamped).toISOString(), monday.toISOString())
+
+    const retry = recorder()
+    assert.equal((await runDueWeeklyDigests({ db: h.db, mailer: retry.mailer, now: new Date('2026-12-21T09:45:00.000Z') })).sentWorkspaces, 0)
+    assert.equal(retry.sent.length, 0)
+
+    const nextWeek = recorder()
+    const again = await runDueWeeklyDigests({ db: h.db, mailer: nextWeek.mailer, now: new Date('2026-12-28T09:05:00.000Z') })
+    assert.equal(again.sentWorkspaces, 1)
+    assert.equal(nextWeek.sent.length, 1)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('POST digest/send-test: own email only, audit, RBAC, unconfigured mailer and rate limit', async () => {
+  const on = recorder()
+  const h = await seeded({ mailer: on.mailer, testLimiter: new UserRateLimiter(2, 60 * 60 * 1000) })
+  try {
+    const res = await h.sendTest('u2', { to: 'attacker@evil.test' })
+    assert.equal(res.statusCode, 200, res.body)
+    const body = res.json()
+    assert.equal(body.sent, true)
+    assert.equal(body.mailerConfigured, true)
+    assert.equal(body.deliveredTo, 'u2@secret-mail.test')
+    assert.equal(body.preview.windowDays, 7)
+    assert.deepEqual(on.sent.map(m => m.to), ['u2@secret-mail.test'])
+    assert.match(on.sent[0].subject, /^\[Test\] /)
+    const audit = await h.pool.query(`SELECT actor_user_id, target_type, details FROM audit_events WHERE action = 'digest.test_sent'`)
+    assert.equal(audit.rows.length, 1)
+    assert.equal(audit.rows[0].target_type, 'digest_settings')
+    assert.deepEqual(audit.rows[0].details, { sent: true, mailer_configured: true })
+    assert.ok(!JSON.stringify(audit.rows).includes('@'))
+
+    assert.equal((await h.sendTest('u3')).statusCode, 403)
+    assert.equal((await h.sendTest('u4')).statusCode, 404)
+    assert.equal((await h.sendTest(null)).statusCode, 401)
+    assert.equal((await h.sendTest('u1', {}, 'nope')).statusCode, 400)
+
+    assert.equal((await h.sendTest('u2')).statusCode, 200)
+    const limited = await h.sendTest('u2')
+    assert.equal(limited.statusCode, 429)
+    assert.ok(Number(limited.headers['retry-after']) > 0)
+  } finally {
+    await h.close()
+  }
+  const h2 = await seeded()
+  try {
+    const res = await h2.sendTest('u1')
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual([res.json().sent, res.json().mailerConfigured, res.json().deliveredTo], [false, false, 'u1@secret-mail.test'])
+  } finally {
+    await h2.close()
   }
 })

@@ -12,7 +12,8 @@ export const AUDIT_ACTIONS = [
   'project.access_changed',
   'share_link.created',
   'share_link.revoked',
-  'digest_settings.updated'
+  'digest_settings.updated',
+  'digest.test_sent'
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

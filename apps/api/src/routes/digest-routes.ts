@@ -1,15 +1,22 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { WorkspaceDatabase } from '../db/types.js'
-import { hasProjectAccess } from '../services/project-access.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
-import { buildDigest, DEFAULT_DIGEST_SETTINGS, DIGEST_SCANS_SQL, parseDigestSettings } from '../services/weekly-digest.js'
+import { DEFAULT_DIGEST_SETTINGS, loadWorkspaceDigest, parseDigestSettings } from '../services/weekly-digest.js'
+import { digestEmail, type DigestMailer } from '../services/weekly-digest-runner.js'
+import { UserRateLimiter } from './browser-scan-routes.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface DigestRouteOptions {
   now?: () => Date
+  /** Mailer for send-test; defaults to an unconfigured mailer (sent: false). */
+  mailer?: DigestMailer
+  /** send-test limit per workspace+user (default 5 per hour). */
+  testLimiter?: UserRateLimiter
 }
+
+const UNCONFIGURED_MAILER: DigestMailer = { configured: false, send: async () => {} }
 
 async function authenticatedUserId(authorization: string | undefined, database: WorkspaceDatabase) {
   if (!authorization?.startsWith('Bearer ')) return null
@@ -35,7 +42,8 @@ async function member(database: WorkspaceDatabase, workspaceId: string, authoriz
     return null
   }
   const result = await database.query(
-    `SELECT wm.role, w.name FROM workspace_members wm JOIN workspaces w ON w.id = wm.workspace_id
+    `SELECT wm.role, w.name, u.email FROM workspace_members wm
+     JOIN workspaces w ON w.id = wm.workspace_id JOIN users u ON u.id = wm.user_id
      WHERE wm.workspace_id = $1 AND wm.user_id = $2`,
     [workspaceId, userId]
   )
@@ -44,7 +52,7 @@ async function member(database: WorkspaceDatabase, workspaceId: string, authoriz
     await reply.code(404).send({ success: false, message: 'Workspace not found.' })
     return null
   }
-  return { userId, role: row.role, workspaceName: String(row.name ?? '') }
+  return { userId, role: row.role, workspaceName: String(row.name ?? ''), email: typeof row.email === 'string' ? row.email : '' }
 }
 
 const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : typeof value === 'string' ? value : null)
@@ -63,6 +71,8 @@ function toSettings(workspaceId: string, row: Record<string, unknown> | undefine
 
 export function registerDigestRoutes(app: FastifyInstance, database: WorkspaceDatabase, options: DigestRouteOptions = {}): void {
   const now = options.now ?? (() => new Date())
+  const mailer = options.mailer ?? UNCONFIGURED_MAILER
+  const testLimiter = options.testLimiter ?? new UserRateLimiter(5, 60 * 60 * 1000)
 
   app.get<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId/digest-settings', async (request, reply) => {
     const caller = await member(database, request.params.workspaceId, request.headers.authorization, reply)
@@ -108,18 +118,41 @@ export function registerDigestRoutes(app: FastifyInstance, database: WorkspaceDa
   app.get<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId/digest/preview', async (request, reply) => {
     const caller = await member(database, request.params.workspaceId, request.headers.authorization, reply)
     if (!caller) return reply
-    const projectRows = await database.query(
-      `SELECT p.id, p.name, p.access_restricted,
-              EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2) AS is_listed
-       FROM projects p WHERE p.workspace_id = $1`,
-      [request.params.workspaceId, caller.userId]
-    )
-    const projects = projectRows.rows
-      .filter(row => hasProjectAccess(caller.role, row.access_restricted, row.is_listed))
-      .map(row => ({ id: String(row.id), name: String(row.name ?? '') }))
-    const visible = new Set(projects.map(p => p.id))
-    const scans = (await database.query(DIGEST_SCANS_SQL, [request.params.workspaceId])).rows
-      .filter(row => visible.has(String(row.project_id)))
-    return { success: true, ...buildDigest({ workspaceName: caller.workspaceName, projects, scans, generatedAt: now() }) }
+    const digest = await loadWorkspaceDigest(database.query, request.params.workspaceId, caller.workspaceName, caller, now())
+    return { success: true, ...digest }
+  })
+
+  app.post<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId/digest/send-test', async (request, reply) => {
+    const caller = await member(database, request.params.workspaceId, request.headers.authorization, reply)
+    if (!caller) return reply
+    if (caller.role !== 'owner' && caller.role !== 'admin') {
+      return reply.code(403).send({ success: false, message: 'Only workspace owners and admins can send a test digest.' })
+    }
+    const decision = testLimiter.consume(`${request.params.workspaceId}:${caller.userId}`)
+    if (!decision.allowed) {
+      void reply.header('retry-after', String(decision.retryAfterSeconds))
+      return reply.code(429).send({ success: false, message: 'Too many test digests. Try again later.' })
+    }
+    // Recipient is always the caller's own account email; the request body is ignored.
+    const deliveredTo = caller.email
+    const preview = await loadWorkspaceDigest(database.query, request.params.workspaceId, caller.workspaceName, caller, now())
+    let sent = false
+    if (mailer.configured && deliveredTo) {
+      try {
+        await mailer.send(deliveredTo, digestEmail(preview, caller.workspaceName, true))
+        sent = true
+      } catch {
+        request.log.warn({ workspaceId: request.params.workspaceId }, 'Test digest delivery failed.')
+      }
+    }
+    await recordAuditEvent(database.query, {
+      workspaceId: request.params.workspaceId,
+      actorUserId: caller.userId,
+      action: 'digest.test_sent',
+      targetType: 'digest_settings',
+      targetId: request.params.workspaceId,
+      details: { sent, mailer_configured: mailer.configured }
+    })
+    return { success: true, sent, deliveredTo, mailerConfigured: mailer.configured, preview }
   })
 }

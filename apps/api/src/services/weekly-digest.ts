@@ -1,3 +1,5 @@
+import type { WorkspaceQuery } from '../db/types.js'
+import { hasProjectAccess } from './project-access.js'
 import { SCAN_FINDINGS_LATERAL, SCAN_SUMMARY_COLUMNS, toTrendPoint, type FindingCounts } from './scan-trend.js'
 
 /**
@@ -230,4 +232,29 @@ export function buildDigest(input: {
     ...(lines.length ? [`<ul>${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`] : [])
   ].join('\n')
   return { generatedAt: input.generatedAt.toISOString(), windowDays: DIGEST_WINDOW_DAYS, summary, projects, text, html }
+}
+
+/**
+ * Loads and builds the digest for one workspace as seen by `viewer` (role + user id): projects are filtered
+ * through hasProjectAccess, so restricted projects are hidden from unlisted members. Owners see everything.
+ */
+export async function loadWorkspaceDigest(
+  query: WorkspaceQuery,
+  workspaceId: string,
+  workspaceName: string,
+  viewer: { role: string; userId: string | null },
+  generatedAt: Date
+): Promise<Digest> {
+  const projectRows = await query(
+    `SELECT p.id, p.name, p.access_restricted,
+            EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2) AS is_listed
+     FROM projects p WHERE p.workspace_id = $1`,
+    [workspaceId, viewer.userId ?? '']
+  )
+  const projects = projectRows.rows
+    .filter(row => hasProjectAccess(viewer.role, row.access_restricted, row.is_listed))
+    .map(row => ({ id: String(row.id), name: String(row.name ?? '') }))
+  const visible = new Set(projects.map(p => p.id))
+  const scans = (await query(DIGEST_SCANS_SQL, [workspaceId])).rows.filter(row => visible.has(String(row.project_id)))
+  return buildDigest({ workspaceName, projects, scans, generatedAt })
 }
