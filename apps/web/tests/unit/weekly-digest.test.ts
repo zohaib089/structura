@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/services/auth', () => ({ getCurrentSession: () => ({ token: 'session-token' }) }))
 
-import { DigestApiError, getDigestPreview, getDigestSettings, updateDigestSettings } from '../../src/api/digest'
+import { DigestApiError, getDigestPreview, getDigestSettings, sendTestDigest, updateDigestSettings } from '../../src/api/digest'
 import WeeklyDigestSection from '../../src/components/dashboard/WeeklyDigestSection.vue'
 import { weeklyDigestMessages } from '../../src/services/weekly-digest-messages'
 
@@ -139,5 +139,67 @@ describe('WeeklyDigestSection', () => {
     await wrapper.find('[data-testid="digest-preview"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="digest-preview-error"]').text()).toBe(weeklyDigestMessages('ur').previewError)
+  })
+})
+
+describe('send test digest', () => {
+  const en = weeklyDigestMessages('en')
+  const mountOwner = async () => {
+    fetchMock.mockResolvedValueOnce(json(200, settings()))
+    const wrapper = mount(WeeklyDigestSection, { props: { locale: 'en', workspaceId: 'ws', role: 'owner' } })
+    await flushPromises()
+    return wrapper
+  }
+
+  it('POSTs send-test and normalizes the preview', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, sent: true, deliveredTo: 'me@example.test', mailerConfigured: true, preview: previewBody }))
+    const result = await sendTestDigest('ws 1')
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/workspaces/ws%201/digest/send-test')
+    expect(init.method).toBe('POST')
+    expect(result.sent).toBe(true)
+    expect(result.deliveredTo).toBe('me@example.test')
+    expect(result.preview?.projects).toHaveLength(2)
+    expect(result.preview).not.toHaveProperty('html')
+  })
+
+  it('keeps the 429 status on errors', async () => {
+    fetchMock.mockResolvedValueOnce(json(429, { success: false, message: 'Too many test digests. Try again later.' }))
+    const err = await sendTestDigest('ws').catch(e => e)
+    expect(err).toBeInstanceOf(DigestApiError)
+    expect(err.status).toBe(429)
+  })
+
+  it('shows the sent confirmation with an isolated email', async () => {
+    const wrapper = await mountOwner()
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, sent: true, deliveredTo: 'me@example.test', mailerConfigured: true, preview: previewBody }))
+    await wrapper.get('[data-testid="digest-send-test"]').trigger('click')
+    await flushPromises()
+    const sent = wrapper.get('[data-testid="digest-send-test-sent"]')
+    expect(sent.text()).toBe('Test digest sent to me@example.test')
+    expect(sent.get('bdi').attributes('dir')).toBe('ltr')
+    expect(wrapper.find('[data-testid="digest-preview-panel"]').exists()).toBe(true)
+  })
+
+  it('shows the unconfigured notice and populates the preview', async () => {
+    const wrapper = await mountOwner()
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, sent: false, deliveredTo: 'me@example.test', mailerConfigured: false, preview: previewBody }))
+    await wrapper.get('[data-testid="digest-send-test"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="digest-send-test-unconfigured"]').text()).toBe(en.sendTestUnconfigured)
+    expect(wrapper.get('[data-testid="digest-preview-panel"]').text()).toContain('Atlas <b>Platform</b>')
+    expect(wrapper.html()).not.toContain('<script>')
+  })
+
+  it('shows rate-limit and generic errors distinctly', async () => {
+    const wrapper = await mountOwner()
+    fetchMock.mockResolvedValueOnce(json(429, { success: false, message: 'slow down' }))
+    await wrapper.get('[data-testid="digest-send-test"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="digest-send-test-rate-limited"]').text()).toBe(en.sendTestRateLimited)
+    fetchMock.mockResolvedValueOnce(json(500, { success: false }))
+    await wrapper.get('[data-testid="digest-send-test"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="digest-send-test-error"]').text()).toBe(en.sendTestError)
   })
 })

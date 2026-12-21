@@ -207,3 +207,23 @@ export async function updateDigestSettings(workspaceId: string, payload: DigestS
 export async function getDigestPreview(workspaceId: string): Promise<DigestPreview> {
   return parseDigestPreview(await request(`${base(workspaceId)}/digest/preview`))
 }
+
+export interface SendTestDigestResult {
+  success: true
+  sent: boolean
+  deliveredTo: string | null
+  mailerConfigured: boolean
+  preview: DigestPreview | null
+}
+
+/** POST send-test: owners/admins only; recipient is always the caller. 429 surfaces as DigestApiError(status 429). */
+export async function sendTestDigest(workspaceId: string): Promise<SendTestDigestResult> {
+  const body = await request(`${base(workspaceId)}/digest/send-test`, { method: 'POST', body: '{}' })
+  return {
+    success: true,
+    sent: body.sent === true,
+    deliveredTo: str(body.deliveredTo),
+    mailerConfigured: body.mailerConfigured === true,
+    preview: isRecord(body.preview) ? parseDigestPreview(body.preview) : null
+  }
+}
