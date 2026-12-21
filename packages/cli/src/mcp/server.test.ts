@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { readGraph } from '@atlasmith/engine'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createGraphMcpServer } from './server.js'
+
+test('MCP server registers entry_points and the upgraded tools as read-only', async () => {
+  const graph = readGraph(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../engine/schema-fixtures/v1.0.0.graph.json'), 'utf8')).graph
+  const server = createGraphMcpServer(graph)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'test', version: '0.0.0' })
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+  try {
+    const { tools } = await client.listTools()
+    const byName = new Map(tools.map(tool => [tool.name, tool]))
+    assert.equal(byName.get('entry_points')?.annotations?.readOnlyHint, true)
+    assert.ok(byName.get('symbol_lookup')?.inputSchema.properties?.['symbols'])
+    assert.ok(byName.get('symbol_lookup')?.inputSchema.properties?.['match'])
+    const entries = await client.callTool({ name: 'entry_points', arguments: { limit: 5 } })
+    const text = (entries.content as Array<{ text: string }>)[0]?.text ?? ''
+    const parsed = JSON.parse(text) as { limit: number; entries: unknown[] }
+    assert.equal(parsed.limit, 5)
+    assert.ok(Array.isArray(parsed.entries))
+    const batch = await client.callTool({ name: 'symbol_lookup', arguments: { symbols: ['main'], match: 'substring' } })
+    const batchParsed = JSON.parse((batch.content as Array<{ text: string }>)[0]?.text ?? '') as Array<{ query: string }>
+    assert.equal(batchParsed[0]?.query, 'main')
+    const bad = await client.callTool({ name: 'symbol_lookup', arguments: {} })
+    assert.equal(bad.isError, true)
+  } finally {
+    await client.close()
+    await server.close()
+  }
+})
