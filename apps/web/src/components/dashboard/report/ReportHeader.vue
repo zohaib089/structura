@@ -5,6 +5,7 @@ import { ArrowLeft, GitCompareArrows, Network } from '@lucide/vue'
 import type { FilteredScanReportExport } from '../../../api/scan-report-types'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import ReportExportMenu from './ReportExportMenu.vue'
+import ShareScanDialog from '../ShareScanDialog.vue'
 import ProBadge from '../../ui/ProBadge.vue'
 import { useEntitlements } from '../../../services/entitlements'
 import { pricingMessages } from '../../../services/pricing-messages'
@@ -62,6 +63,12 @@ const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
         {{ compareLabel }}
         <ProBadge v-if="!entitlements.canUseArchitectureDiff" :label="gateCopy.gateProFeature" />
       </RouterLink>
+      <ShareScanDialog
+        v-if="workspaceId"
+        :locale="locale ?? 'en'"
+        :workspace-id="workspaceId"
+        :scan-id="scanId"
+      />
       <ReportExportMenu
         :locale="locale"
         :messages="messages"

@@ -14,6 +14,7 @@ import type { GraphDocument } from '../../viewer/graph-types'
 import type { ReportFinding } from '../../api/scan-report-types'
 import type { SeverityCounts } from '../../services/scan-report-tree'
 import ViewerApp from '../../viewer/ViewerApp.vue'
+import ShareScanDialog from '../../components/dashboard/ShareScanDialog.vue'
 import { STARTER_CONFIG_FILE, generateStarterArchitectureYaml } from '../../services/starter-architecture-config'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { scanMessages } from '../../services/scan-messages'
@@ -303,7 +304,7 @@ watch(
           @click="openModule(boundaryModulePath)"
         >{{ scanCopy.openModule }} <bdi class="graph-module-path">{{ boundaryModulePath }}</bdi></button>
       </div>
-      <div v-if="(starterYaml && !loading) || reportLink" class="graph-toolbar-actions">
+      <div v-if="(starterYaml && !loading) || reportLink || (resolvedScanId && graphDocument)" class="graph-toolbar-actions">
         <RouterLink
           v-if="reportLink"
           :to="reportLink"
@@ -318,6 +319,12 @@ watch(
           aria-haspopup="dialog"
           @click="openStarterConfig"
         >{{ scanCopy.starterConfigButton }}</button>
+        <ShareScanDialog
+          v-if="resolvedScanId && graphDocument && !loadError"
+          :locale="locale"
+          :workspace-id="workspaceId"
+          :scan-id="resolvedScanId"
+        />
       </div>
       <p v-if="moduleNotice" class="graph-level-notice" role="status" data-testid="graph-module-notice">{{ moduleNotice }}</p>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
