@@ -16,7 +16,7 @@ const GRAPH_TEXT = readFileSync(join(process.cwd(), '../../packages/test-fixture
 const GRAPH = JSON.parse(GRAPH_TEXT) as { nodes: Array<{ kind: string }>; edges: unknown[] }
 const FILES = GRAPH.nodes.filter(n => n.kind === 'file').length
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
-const W1 = randomUUID(), W2 = randomUUID(), P1 = randomUUID(), P2 = randomUUID(), PX = randomUUID()
+const W1 = randomUUID(), W2 = randomUUID(), P1 = randomUUID(), P2 = randomUUID(), PX = randomUUID(), PR = randomUUID(), PE = randomUUID()
 const f = (rule: string, severity: string, section = 'graph') => ({ id: rule, section, severity, file: 'a.ts', message: rule, rule, provenance: 'INFERRED' })
 const REPORT = { schemaVersion: '1', findings: [f('import-cycle', 'high'), f('unused-file', 'medium'), f('unused-export', 'low'), f('x', 'critical', 'cycles')] }
 
@@ -66,6 +66,7 @@ async function harness() {
        VALUES ($1, $2, 'u1', 'browser', $3, 'succeeded', $4::jsonb, $5::jsonb, NOW() - ($6 * INTERVAL '1 minute'), NOW(), NOW())`,
       [id, W1, P1, GRAPH_TEXT, i % 2 === 0 ? JSON.stringify(REPORT) : null, 100 - i]
     )
+    if (i === 24) await pool.query(`UPDATE workspace_scans SET source = 'git', source_url = 'https://github.com/a/b', source_branch = 'release/1.2' WHERE id = $1`, [id])
   }
   // Newer non-completed scans must be ignored; other project/workspace scans must not leak.
   for (const status of ['queued', 'running', 'failed']) {
@@ -76,14 +77,24 @@ async function harness() {
   }
   await pool.query(`INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status, graph_json) VALUES ($1, $2, 'u1', 'browser', $3, 'succeeded', $4::jsonb)`, [randomUUID(), W1, P2, GRAPH_TEXT])
   await pool.query(`INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status, graph_json) VALUES ($1, $2, 'u1', 'browser', $3, 'succeeded', $4::jsonb)`, [randomUUID(), W2, PX, GRAPH_TEXT])
+  await pool.query(`INSERT INTO users (id, full_name, email, company, password, verified) VALUES ('u2', 'U2', 'u2@example.test', 'C', 'x', true)`)
+  await pool.query(`INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES ($1, 'u2', NOW() + INTERVAL '1 day')`, [hash('s2')])
+  await pool.query(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, 'u2', 'member')`, [W1])
+  await pool.query(`INSERT INTO projects (id, workspace_id, name, created_by, access_restricted) VALUES ($1, $2, 'Restricted', 'u1', true), ($3, $2, 'Empty', 'u1', false)`, [PR, W1, PE])
+  await pool.query(`INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status, graph_json) VALUES ($1, $2, 'u1', 'browser', $3, 'succeeded', $4::jsonb)`, [randomUUID(), W1, PR, GRAPH_TEXT])
+  await pool.query(`INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status) VALUES ($1, $2, 'u1', 'browser', $3, 'succeeded')`, [randomUUID(), W1, PE])
   const app = Fastify({ logger: false })
   registerWorkspaceScanRoutes(app, db)
   const get = (ws: string, project: string, qs = '', auth = true) => app.inject({
     method: 'GET', url: `/api/workspaces/${ws}/projects/${project}/scans/trend${qs}`,
     headers: auth ? { authorization: 'Bearer s1' } : {}
   })
+  const latest = (ws: string, project: string, session: string | null = 's1') => app.inject({
+    method: 'GET', url: `/api/workspaces/${ws}/projects/${project}/scans/latest`,
+    headers: session ? { authorization: `Bearer ${session}` } : {}
+  })
   return {
-    ids, get,
+    ids, get, latest,
     close: async () => {
       await app.close()
       await pool.end()
@@ -128,6 +139,33 @@ suite('scan trend: ordering, limits, report counts, validation and isolation', a
     assert.equal((await h.get(W1, randomUUID())).statusCode, 404)
     const p2 = await h.get(W1, P2)
     assert.equal(p2.json().points.length, 1, 'other project scans do not leak')
+  } finally {
+    await h.close()
+  }
+})
+
+suite('latest scan: newest succeeded summary with branch, 404 when none, validation and isolation', async () => {
+  const h = await harness()
+  try {
+    const res = await h.latest(W1, P1)
+    assert.equal(res.statusCode, 200, res.body)
+    const { projectId, scan } = res.json()
+    assert.equal(projectId, P1)
+    assert.deepEqual(scan, {
+      scanId: h.ids[24], createdAt: scan.createdAt, source: 'git', branch: 'release/1.2', commitSha: null,
+      fileCount: FILES, edgeCount: GRAPH.edges.length, hasReport: true, cycleCount: 2,
+      findingCounts: { total: 4, critical: 1, high: 1, medium: 1, low: 1, info: 0 }
+    }, 'newer queued/running/failed scans are ignored')
+    assert.ok(!('graph_json' in scan) && !('report_json' in scan))
+
+    assert.equal((await h.latest(W1, PE)).statusCode, 404, 'no succeeded scan with graph_json')
+    assert.equal((await h.latest('nope', P1)).statusCode, 400)
+    assert.equal((await h.latest(W1, 'nope')).statusCode, 400)
+    assert.equal((await h.latest(W1, P1, null)).statusCode, 401)
+    assert.equal((await h.latest(W1, PX)).statusCode, 404, 'project from another workspace')
+    assert.equal((await h.latest(W1, randomUUID())).statusCode, 404)
+    assert.equal((await h.latest(W1, PR, 's2')).statusCode, 404, 'restricted project for unlisted member')
+    assert.equal((await h.latest(W1, PR, 's1')).statusCode, 200, 'owner sees restricted project')
   } finally {
     await h.close()
   }
