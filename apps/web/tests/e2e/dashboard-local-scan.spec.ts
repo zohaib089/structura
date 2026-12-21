@@ -1,8 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
 
-const CAPTURE_DIR = process.env.CAPTURE_SHOTS ? '/workspace/graph-visual/dashboard-local-scan' : null
+const CAPTURE_DIR = process.env.CAPTURE_SHOTS || null
+const REPORT_SHOTS = process.env.BROWSER_SCAN_REPORT_SHOTS || null
 const REAL_ZIP = process.env.REAL_ZIP_PATH || null
+
+async function shootToolbar(page: Page, dir: string, tag: string) {
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: dir + '/' + tag + '-graph-full.png' })
+  const box = await page.getByTestId('graph-view-report').boundingBox()
+  if (!box) return
+  const x = Math.max(0, box.x - 520)
+  await page.screenshot({ path: dir + '/' + tag + '-toolbar-crop.png', clip: { x, y: Math.max(0, box.y - 24), width: Math.min(1280 - x, 760), height: 80 } })
+}
 
 function makeMacOsFixtureZip(): { name: string; mimeType: string; buffer: Buffer } {
   const bytes = zipSync({
@@ -186,18 +196,42 @@ test.describe('dashboard local Folder & Zip scan on Free workspace', () => {
     }
   })
 
+  test('new browser scan opens the Project Report and toggles Graph <-> View report', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await setupDashboard(page)
+    await page.goto('/en/w/workspace-1/new', { waitUntil: 'networkidle' })
+    await page.getByRole('tab', { name: /zip/i }).click()
+    await page.locator('[data-testid="open-zip-source"] input[type="file"]').setInputFiles(makeMacOsFixtureZip())
+    await page.waitForURL(/\/scans\/scan-browser-1$/, { timeout: 60000 })
+    await expect(page.getByText('We could not load this report')).toHaveCount(0)
+    await page.goto('/en/w/workspace-1/projects/default/scans/scan-browser-1/graph', { waitUntil: 'networkidle' })
+    const viewReport = page.getByTestId('graph-view-report')
+    await expect(viewReport).toBeVisible({ timeout: 15000 })
+    await expect(page.getByTestId('starter-config-open')).toBeVisible()
+    if (REPORT_SHOTS) await shootToolbar(page, REPORT_SHOTS, 'en')
+    await viewReport.click()
+    await page.waitForURL(/\/scans\/scan-browser-1$/, { timeout: 15000 })
+    await expect(page.getByText('We could not load this report')).toHaveCount(0)
+    if (REPORT_SHOTS) {
+      await page.goto('/ur/w/workspace-1/projects/default/scans/scan-browser-1/graph', { waitUntil: 'networkidle' })
+      await expect(page.getByTestId('graph-view-report')).toBeVisible({ timeout: 15000 })
+      await shootToolbar(page, REPORT_SHOTS, 'ur')
+    }
+  })
+
   test('browser scan report URL with no report (404) redirects to the graph without the connection error', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const state = await setupDashboard(page)
     await page.goto('/en/w/workspace-1/new', { waitUntil: 'networkidle' })
     await page.getByRole('tab', { name: /zip/i }).click()
     await page.locator('[data-testid="open-zip-source"] input[type="file"]').setInputFiles(makeMacOsFixtureZip())
-    await page.waitForURL(/\/scans\/scan-browser-1\/graph/, { timeout: 60000 })
+    await page.waitForURL(/\/scans\/scan-browser-1$/, { timeout: 60000 })
     state.reportMissing = true
     await page.goto('/en/w/workspace-1/projects/default/scans/scan-browser-1', { waitUntil: 'networkidle' })
     await page.waitForURL(/\/scans\/scan-browser-1\/graph$/, { timeout: 15000 })
     await expect(page.getByText('We could not load this report')).toHaveCount(0)
     await expect(page.getByTestId('graph-level-toggle')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByTestId('graph-view-report')).toHaveCount(0)
   })
 
   test('shows NoticeDialog with upgrade link on 403 PLAN_LIMIT_REACHED (desktop and mobile)', async ({ page }) => {

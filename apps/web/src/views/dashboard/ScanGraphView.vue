@@ -7,7 +7,8 @@ import { useRoute } from 'vue-router'
 import { GraphTooLargeError, ModuleNotFoundError, getScanGraph, getScanModuleSubgraph, listScans } from '../../api/scans'
 import { modulePathFromNodeId, resolveBoundaryModule, formatModuleSubgraphCounts, type ModuleSubgraphSummary } from '../../services/module-graph'
 import { getScanFileMeta } from '../../api/scan-file-meta'
-import { getScanReport } from '../../api/scan-report'
+import { ScanReportUnavailableError, getScanReport } from '../../api/scan-report'
+import { scanReportPath } from '../../services/dashboard-routes'
 import { resolveGraphFindings, resolvePathSeverityCounts } from '../../viewer/project-findings'
 import type { GraphDocument } from '../../viewer/graph-types'
 import type { ReportFinding } from '../../api/scan-report-types'
@@ -101,13 +102,24 @@ const findings = computed(() =>
 const severityCounts = computed(() =>
   resolvePathSeverityCounts({ passedCounts: props.pathSeverityCounts, findings: findings.value })
 )
+/** null = unknown yet; false = legacy browser scan without report_json (report endpoint 404). */
+const reportAvailable = ref<boolean | null>(null)
+const reportLink = computed(() => {
+  const scanId = resolvedScanId.value
+  if (!scanId || reportAvailable.value === false) return null
+  return scanReportPath(locale.value, props.workspaceId, props.projectId?.trim() || 'default', scanId)
+})
 async function loadFindings(scanId: string) {
   if (props.scanFindings) return
   try {
     const report = await getScanReport(props.workspaceId, scanId)
-    if (resolvedScanId.value === scanId) ownFindings.value = report.findings
-  } catch {
+    if (resolvedScanId.value === scanId) {
+      ownFindings.value = report.findings
+      reportAvailable.value = true
+    }
+  } catch (error) {
     ownFindings.value = null
+    if (resolvedScanId.value === scanId && error instanceof ScanReportUnavailableError) reportAvailable.value = false
   }
 }
 
@@ -291,14 +303,22 @@ watch(
           @click="openModule(boundaryModulePath)"
         >{{ scanCopy.openModule }} <bdi class="graph-module-path">{{ boundaryModulePath }}</bdi></button>
       </div>
-      <button
-        v-if="starterYaml && !loading"
-        type="button"
-        class="graph-starter-config"
-        data-testid="starter-config-open"
-        aria-haspopup="dialog"
-        @click="openStarterConfig"
-      >{{ scanCopy.starterConfigButton }}</button>
+      <div v-if="(starterYaml && !loading) || reportLink" class="graph-toolbar-actions">
+        <RouterLink
+          v-if="reportLink"
+          :to="reportLink"
+          class="graph-view-report"
+          data-testid="graph-view-report"
+        >{{ scanCopy.viewReportAction }}</RouterLink>
+        <button
+          v-if="starterYaml && !loading"
+          type="button"
+          class="graph-starter-config"
+          data-testid="starter-config-open"
+          aria-haspopup="dialog"
+          @click="openStarterConfig"
+        >{{ scanCopy.starterConfigButton }}</button>
+      </div>
       <p v-if="moduleNotice" class="graph-level-notice" role="status" data-testid="graph-module-notice">{{ moduleNotice }}</p>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
     </div>
@@ -413,8 +433,26 @@ watch(
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
 }
-.graph-starter-config {
+.graph-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin-inline-start: auto;
+}
+.graph-view-report {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: inherit;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.graph-view-report:hover,
+.graph-view-report:focus-visible {
+  border-color: var(--color-accent, currentColor);
+}
+.graph-starter-config {
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--r-sm);
