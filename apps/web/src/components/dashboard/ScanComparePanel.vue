@@ -26,6 +26,7 @@ import ErrorState from '../ui/ErrorState.vue'
 import HexLoader from '../ui/HexLoader.vue'
 import SeverityChip from '../ui/SeverityChip.vue'
 import Button from '../ui/Button.vue'
+import ScanCompareOverview from './ScanCompareOverview.vue'
 
 const props = defineProps<{
   locale: WebLocale
@@ -293,6 +294,15 @@ onBeforeUnmount(() => controller?.abort())
           <p v-else-if="baseIsLater" class="compare__note" data-testid="compare-later-note">{{ messages.compareBaseLaterNote }}</p>
         </div>
       </div>
+
+      <ScanCompareOverview
+        v-if="baseId && candidates.length > 0"
+        :locale="locale"
+        :workspace-id="workspaceId"
+        :project-id="projectId"
+        :base-id="baseId"
+        :head-id="scanId"
+      />
 
       <EmptyState
         v-if="candidates.length === 0"
