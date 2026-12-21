@@ -15,6 +15,9 @@ import {
   entryPoints,
   isTestPath,
   McpToolError,
+  PATH_BETWEEN_MAX_HOPS,
+  PATH_BETWEEN_MAX_PATHS,
+  pathBetween,
   symbolLookup,
   symbolMatchScore
 } from './tools.js'
@@ -368,4 +371,67 @@ test('entry_points ranks the hub first, reports the default entry and honours li
   assert.equal(entryPoints(graph, 10_000).limit, ENTRY_POINTS_MAX_LIMIT)
   assert.throws(() => entryPoints(graph, 0), McpToolError)
   assert.deepEqual(entryPoints(graph), all)
+})
+
+
+function pbGraph() {
+  const file = (path: string) => ({
+    id: 'file:' + path, kind: 'file' as const, path, label: path, language: 'typescript', lineCount: 1, parse: { status: 'parsed' as const }
+  })
+  const span = { start: { line: 1, col: 1 }, end: { line: 1, col: 1 } }
+  const edge = (a: string, b: string) => ({
+    source: 'file:' + a, type: 'imports' as const, target: 'file:' + b, provenance: 'EXTRACTED' as const, span, specifier: b
+  })
+  const sym = (path: string, label: string) => ({
+    id: 'sym:' + path + '#' + label, kind: 'symbol' as const, label, symbolKind: 'function' as const, exported: true, file: 'file:' + path, span
+  })
+  const paths = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts', 'lonely.ts', 'x1.ts', 'x2.ts', 'x3.ts', 'x4.ts', 'x5.ts']
+  return {
+    ...canary,
+    nodes: [...paths.map(file), sym('a.ts', 'start'), sym('e.ts', 'finish'), sym('d.ts', 'finish')] as typeof canary.nodes,
+    edges: [
+      // a -> c -> e and a -> b -> e are both 2 hops; a -> d direct; e -> x1 -> ... -> x5 is a long chain.
+      edge('a.ts', 'c.ts'), edge('a.ts', 'b.ts'), edge('b.ts', 'e.ts'), edge('c.ts', 'e.ts'), edge('a.ts', 'd.ts'),
+      edge('e.ts', 'x1.ts'), edge('x1.ts', 'x2.ts'), edge('x2.ts', 'x3.ts'), edge('x3.ts', 'x4.ts'), edge('x4.ts', 'x5.ts')
+    ]
+  }
+}
+
+test('path_between finds direct and multi-hop paths with lexicographic tie-breaking', () => {
+  const g = pbGraph()
+  const direct = pathBetween(g, 'a.ts', 'd.ts')
+  assert.equal(direct.reachable, true)
+  assert.equal(direct.shortestHops, 1)
+  assert.deepEqual(direct.paths, [{ hops: 1, files: ['a.ts', 'd.ts'] }])
+  const multi = pathBetween(g, 'a.ts', 'e.ts')
+  assert.equal(multi.shortestHops, 2)
+  assert.deepEqual(multi.paths.map(p => p.files), [['a.ts', 'b.ts', 'e.ts'], ['a.ts', 'c.ts', 'e.ts']])
+  assert.deepEqual(pathBetween(g, 'a.ts', 'e.ts'), multi)
+  const self = pathBetween(g, 'b.ts', 'b.ts')
+  assert.deepEqual([self.reachable, self.shortestHops, self.paths], [true, 0, [{ hops: 0, files: ['b.ts'] }]])
+})
+
+test('path_between resolves symbol names to defining files', () => {
+  const result = pathBetween(pbGraph(), 'start', 'finish')
+  assert.deepEqual(result.fromFiles, ['a.ts'])
+  assert.deepEqual(result.toFiles, ['d.ts', 'e.ts'])
+  assert.equal(result.shortestHops, 1)
+  assert.deepEqual(result.paths.map(p => p.files), [['a.ts', 'd.ts']])
+  assert.throws(() => pathBetween(pbGraph(), 'nope', 'a.ts'), McpToolError)
+})
+
+test('path_between honours maxHops and maxPaths with caps and reports unreachable', () => {
+  const g = pbGraph()
+  const one = pathBetween(g, 'a.ts', 'e.ts', { maxPaths: 1 })
+  assert.equal(one.paths.length, 1)
+  assert.equal(one.truncated, true)
+  const far = pathBetween(g, 'a.ts', 'x5.ts', { maxHops: 3 })
+  assert.deepEqual([far.reachable, far.paths], [false, []])
+  assert.equal(pathBetween(g, 'a.ts', 'x5.ts').shortestHops, 7)
+  const clamped = pathBetween(g, 'a.ts', 'e.ts', { maxHops: 999, maxPaths: 999 })
+  assert.deepEqual([clamped.maxHops, clamped.maxPaths], [PATH_BETWEEN_MAX_HOPS, PATH_BETWEEN_MAX_PATHS])
+  const none = pathBetween(g, 'e.ts', 'a.ts')
+  assert.deepEqual([none.reachable, none.paths, none.shortestHops], [false, [], undefined])
+  assert.equal(pathBetween(g, 'lonely.ts', 'a.ts').reachable, false)
+  assert.throws(() => pathBetween(g, 'a.ts', 'e.ts', { maxHops: 0 }), McpToolError)
 })

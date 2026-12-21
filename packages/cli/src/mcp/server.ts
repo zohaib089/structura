@@ -12,6 +12,9 @@ import {
   impactLite,
   listModules,
   McpToolError,
+  PATH_BETWEEN_MAX_HOPS,
+  PATH_BETWEEN_MAX_PATHS,
+  pathBetween,
   symbolLookup,
   toolErrorFromUnknown
 } from './tools.js'
@@ -112,6 +115,29 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     async ({ limit }) => {
       try {
         return jsonText(entryPoints(graph, limit))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'path_between',
+    {
+      description:
+        'Shortest directed import paths (imports/reexports between files) from one file to another. from/to accept a file path, node id, or symbol name (resolved to its defining files). ' +
+        'Returns reachable, shortestHops and up to maxPaths paths in lexicographic order.',
+      annotations: readOnly,
+      inputSchema: {
+        from: z.string().min(1).describe('Start file path, node id or symbol name'),
+        to: z.string().min(1).describe('Target file path, node id or symbol name'),
+        maxHops: z.number().int().positive().optional().describe('Max import hops (default 8, cap ' + PATH_BETWEEN_MAX_HOPS + ')'),
+        maxPaths: z.number().int().positive().optional().describe('Max paths returned (default 3, cap ' + PATH_BETWEEN_MAX_PATHS + ')')
+      }
+    },
+    async ({ from, to, maxHops, maxPaths }) => {
+      try {
+        return jsonText(pathBetween(graph, from, to, { maxHops, maxPaths }))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }

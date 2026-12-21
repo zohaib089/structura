@@ -32,6 +32,7 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
       'file_deps',
       'impact_lite',
       'list_modules',
+      'path_between',
       'plan_imports',
       'symbol_lookup'
     ])
