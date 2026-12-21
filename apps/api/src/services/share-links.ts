@@ -58,7 +58,9 @@ export function toShareLinkSummary(row: Record<string, unknown>) {
     expiresAt: iso(row.expires_at),
     revokedAt: iso(row.revoked_at),
     createdAt: iso(row.created_at),
-    createdBy: typeof row.created_by === 'string' ? row.created_by : null
+    createdBy: typeof row.created_by === 'string' ? row.created_by : null,
+    viewCount: Number(row.view_count ?? 0),
+    lastAccessedAt: iso(row.last_accessed_at)
   }
 }
 
