@@ -34,15 +34,17 @@ export interface TrendPoint {
  * Most recent N succeeded scans for (workspace, project). Finding severity defaults to 'info' and cycles match
  * /cycle/i over "rule section", mirroring services/scan-compare.ts.
  */
-export const TREND_SQL = `
-  SELECT s.id, s.created_at, s.source, s.source_branch,
+/** Per-scan summary columns over alias `s` (pair with SCAN_FINDINGS_LATERAL); shared with the weekly digest. */
+export const SCAN_SUMMARY_COLUMNS = `
          CASE WHEN jsonb_typeof(s.graph_json->'nodes') = 'array'
               THEN (SELECT COUNT(*) FROM jsonb_array_elements(s.graph_json->'nodes') n WHERE n->>'kind' = 'file')
               ELSE 0 END AS file_count,
          CASE WHEN jsonb_typeof(s.graph_json->'edges') = 'array' THEN jsonb_array_length(s.graph_json->'edges') ELSE 0 END AS edge_count,
          jsonb_typeof(s.report_json) = 'object' AS has_report,
-         f.total, f.critical, f.high, f.medium, f.low, f.info, f.cycles
-  FROM workspace_scans s
+         f.total, f.critical, f.high, f.medium, f.low, f.info, f.cycles`
+
+/** Finding aggregation over `s.report_json` (severity defaults to info; cycles match /cycle/i over "rule section"). */
+export const SCAN_FINDINGS_LATERAL = `
   LEFT JOIN LATERAL (
     SELECT COUNT(*) AS total,
            ${SEVERITIES.map(sev => `COUNT(*) FILTER (WHERE COALESCE(x->>'severity', 'info') = '${sev}') AS ${sev}`).join(',\n           ')},
@@ -51,7 +53,11 @@ export const TREND_SQL = `
       CASE WHEN jsonb_typeof(s.report_json->'findings') = 'array' THEN s.report_json->'findings' ELSE '[]'::jsonb END
     ) x
     WHERE jsonb_typeof(x) = 'object'
-  ) f ON TRUE
+  ) f ON TRUE`
+
+export const TREND_SQL = `
+  SELECT s.id, s.created_at, s.source, s.source_branch,${SCAN_SUMMARY_COLUMNS}
+  FROM workspace_scans s${SCAN_FINDINGS_LATERAL}
   WHERE s.workspace_id = $1 AND s.project_id = $2 AND s.status = 'succeeded' AND s.graph_json IS NOT NULL
   ORDER BY s.created_at DESC, s.id DESC
   LIMIT $3`
@@ -84,7 +90,7 @@ export function toLatestScan(rows: Array<Record<string, unknown>>): LatestScanSu
   }
 }
 
-function toTrendPoint(row: Record<string, unknown>): TrendPoint {
+export function toTrendPoint(row: Record<string, unknown>): TrendPoint {
   const hasReport = row.has_report === true
   const createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : typeof row.created_at === 'string' ? row.created_at : null
   return {
