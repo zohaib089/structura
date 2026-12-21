@@ -8,7 +8,6 @@ import {
   OUT_DIR,
   ChangeScopeUsageError,
   checkChangeScope,
-  escapeTerminal,
   normalizePlan,
   parseChangePlan,
   parseGitNameStatus,
@@ -22,6 +21,7 @@ import {
 import { GitRangeError, readGitRangeNameStatus, type ChangeScopePayload } from '@atlasmith/scan-analysis'
 import { GitRefError, exportGitRef, limitsFromEnv } from '@atlasmith/source-ingest'
 import { EXIT, UsageError, type RunIo } from './run.js'
+import { escapeTerminalLines } from './terminal.js'
 
 export interface ChangeScopeSource {
   planFiles: readonly string[]
@@ -134,7 +134,7 @@ function describe(change: ChangedFile): string {
   return STATUS_LETTER[change.status] + ' ' + path
 }
 
-export function formatChangeScopeHuman(result: ChangeScopeResult): string {
+function formatChangeScopeHumanLines(result: ChangeScopeResult): string[] {
   const lines = [
     'change scope: ' + String(result.changedFiles) + ' changed, ' + String(result.inPlan.length) + ' in plan, ' + String(result.outOfPlan.length) + ' outside plan'
   ]
@@ -155,7 +155,11 @@ export function formatChangeScopeHuman(result: ChangeScopeResult): string {
     lines.push('', 'plan entries not touched (info):')
     for (const entry of result.untouchedPlan) lines.push('  ' + entry)
   }
-  return lines.join('\n')
+  return lines
+}
+
+export function formatChangeScopeHuman(result: ChangeScopeResult): string {
+  return formatChangeScopeHumanLines(result).join('\n')
 }
 
 export async function runChangeScope(argv: readonly string[], io: RunIo): Promise<number> {
@@ -213,7 +217,7 @@ export async function runChangeScope(argv: readonly string[], io: RunIo): Promis
   if (parsed.values.json) {
     io.stdout(JSON.stringify(result) + '\n')
   } else {
-    io.stdout(escapeTerminal(formatChangeScopeHuman(result)) + '\n')
+    io.stdout(escapeTerminalLines(formatChangeScopeHumanLines(result)) + '\n')
   }
   if (result.outOfPlan.length > 0) {
     if (parsed.values['warn-only']) {

@@ -57,3 +57,62 @@ test('query exits 2 for invalid graph path usage', async () => {
 test('canary path matches engine fixture', () => {
   assert.equal(readFileSync(canary, 'utf8'), readFileSync(CANARY_GRAPH_PATH, 'utf8'))
 })
+
+test('query and explain human-readable stdout use real newlines without literal \\u{a}', async () => {
+  const queryCap = capture()
+  assert.equal(await run(['query', canary], queryCap.io), EXIT.ok)
+  assert.equal(queryCap.stdout.includes('\\u{a}'), false, 'query stdout must not contain literal \\u{a}')
+  const queryLines = queryCap.stdout.trimEnd().split('\n')
+  assert.ok(queryLines.length >= 2, `expected multi-line query stdout, got ${queryLines.length} line(s)`)
+  assert.ok(queryLines.some(line => line.includes('file:src/app.ts  file  app.ts')))
+
+  const explainCap = capture()
+  assert.equal(await run(['explain', canary, 'src/app.ts'], explainCap.io), EXIT.ok)
+  assert.equal(explainCap.stdout.includes('\\u{a}'), false, 'explain stdout must not contain literal \\u{a}')
+  const explainLines = explainCap.stdout.trimEnd().split('\n')
+  assert.ok(explainLines.length >= 5, `expected multi-line explain stdout, got ${explainLines.length} line(s)`)
+  assert.equal(explainLines[0], 'id: file:src/app.ts')
+  assert.equal(explainLines[1], 'kind: file')
+  assert.equal(explainLines[2], 'label: app.ts')
+  assert.ok(explainLines.includes('outbound imports:'))
+})
+
+test('query and explain escape ANSI, control chars, bidi overrides, and embedded newlines in untrusted labels', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'cli-qe-esc-'))
+  const graphPath = join(dir, 'graph.json')
+  const raw = JSON.parse(readFileSync(canary, 'utf8')) as {
+    nodes: Array<{ id: string; kind: string; label: string }>
+    edges: Array<{ source: string; target: string }>
+  }
+  const extNode = raw.nodes.find(node => node.kind === 'external')
+  assert.ok(extNode)
+  const maliciousLabel = 'left\x1b[31m\r\x07\u202e\nspoofed'
+  const oldId = extNode.id
+  extNode.label = maliciousLabel
+  extNode.id = `ext:npm:${maliciousLabel}`
+  for (const edge of raw.edges) {
+    if (edge.source === oldId) edge.source = extNode.id
+    if (edge.target === oldId) edge.target = extNode.id
+  }
+  writeFileSync(graphPath, JSON.stringify(raw))
+  const expectedEscaped = 'left\\u{1b}[31m\\u{d}\\u{7}\\u{202e}\\u{a}spoofed'
+  try {
+    const queryCap = capture()
+    assert.equal(await run(['query', graphPath, '--kind', 'external'], queryCap.io), EXIT.ok)
+    assert.deepEqual(queryCap.stdout.trimEnd().split('\n'), [
+      `ext:npm:${expectedEscaped}  external  ${expectedEscaped}`
+    ])
+
+    const explainCap = capture()
+    assert.equal(await run(['explain', graphPath, extNode.id], explainCap.io), EXIT.ok)
+    const explainLines = explainCap.stdout.trimEnd().split('\n')
+    assert.equal(explainLines[0], `id: ext:npm:${expectedEscaped}`)
+    assert.equal(explainLines[1], 'kind: external')
+    assert.equal(explainLines[2], `label: ${expectedEscaped}`)
+    assert.equal(explainLines.includes('spoofed'), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
