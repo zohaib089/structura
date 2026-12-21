@@ -49,9 +49,15 @@ describe('dashboard routes', () => {
     expect(resolveDashboardEntryPath('en', [])).toBe('/en/w/pending')
   })
 
-  it('opens browser scans on the graph and other scans on the report', () => {
+  it('opens scans (including browser scans) on the report and falls back to the graph when no report', () => {
     expect(scanOpenPath('en', 'ws-1', 'default', { id: 'scan-b', source: 'browser' })).toBe(
-      '/en/w/ws-1/projects/default/scans/scan-b/graph'
+      '/en/w/ws-1/projects/default/scans/scan-b'
+    )
+    expect(scanOpenPath('en', 'ws-1', 'default', { id: 'scan-b', source: 'browser', hasReport: true })).toBe(
+      '/en/w/ws-1/projects/default/scans/scan-b'
+    )
+    expect(scanOpenPath('ur', 'ws-1', 'default', { id: 'scan-l', source: 'browser', hasReport: false })).toBe(
+      '/ur/w/ws-1/projects/default/scans/scan-l/graph'
     )
     expect(scanOpenPath('pt', 'ws-1', 'p-1', { id: 'scan-g', source: 'git' })).toBe('/pt/w/ws-1/projects/p-1/scans/scan-g')
     expect(scanOpenPath('en', 'ws-1', 'default', { id: 'scan-u' })).toBe('/en/w/ws-1/projects/default/scans/scan-u')

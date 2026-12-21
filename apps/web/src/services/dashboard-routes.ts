@@ -84,14 +84,18 @@ export function scanGraphPath(
   return `${path}?${query.toString()}`
 }
 
-/** Where to open a scan: browser scans have no server report, so they open straight on the graph. */
+/**
+ * Where to open a scan: the Project Report. Browser scans saved since report_json is persisted have a
+ * report; legacy browser scans without one 404 and the report view silently redirects to the graph.
+ * Pass hasReport: false when a scan is already known to have no report to skip that round trip.
+ */
 export function scanOpenPath(
   locale: WebLocale,
   workspaceId: string,
   projectId: string,
-  scan: { id: string; source?: string | null }
+  scan: { id: string; source?: string | null; hasReport?: boolean | null }
 ) {
-  return scan.source === 'browser'
+  return scan.hasReport === false
     ? scanGraphPath(locale, workspaceId, projectId, scan.id)
     : scanReportPath(locale, workspaceId, projectId, scan.id)
 }
