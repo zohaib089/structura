@@ -345,6 +345,129 @@ export function entryPoints(graph: Graph, limit?: number): EntryPointsResult {
   }
 }
 
+export const PATH_BETWEEN_MAX_HOPS = 20
+export const PATH_BETWEEN_MAX_PATHS = 10
+
+export interface PathBetweenOptions {
+  maxHops?: number
+  maxPaths?: number
+}
+
+export interface ImportPath {
+  hops: number
+  files: string[]
+}
+
+export interface PathBetweenResult {
+  from: string
+  to: string
+  fromFiles: string[]
+  toFiles: string[]
+  maxHops: number
+  maxPaths: number
+  reachable: boolean
+  shortestHops?: number
+  truncated: boolean
+  paths: ImportPath[]
+}
+
+/** File ids for a file path / node id, or for the files defining symbols with that exact name. */
+function resolveEndpointFiles(graph: Graph, nodesById: Map<string, GraphNode>, ref: string, name: string): string[] {
+  if (typeof ref !== 'string' || ref.length === 0) throw new McpToolError(name + ' is required')
+  let resolvedId: string | undefined
+  try {
+    resolvedId = resolveNodeRef(graph, ref, nodesById)
+  } catch {
+    resolvedId = undefined
+  }
+  const resolvedNode = resolvedId ? nodesById.get(resolvedId) : undefined
+  if (resolvedNode?.kind === 'file') return [resolvedNode.id]
+  if (resolvedNode?.kind === 'symbol') return [resolvedNode.file]
+  const files = new Set<string>()
+  for (const node of graph.nodes) {
+    if (node.kind === 'symbol' && node.label === ref && nodesById.get(node.file)?.kind === 'file') files.add(node.file)
+  }
+  if (files.size === 0) throw new McpToolError(name + ': no file or symbol named "' + ref + '"')
+  return [...files]
+}
+
+/**
+ * Shortest directed import paths (imports/reexports between files) from one file or symbol to another.
+ * BFS; paths are returned in lexicographic order of their file path sequences.
+ */
+export function pathBetween(graph: Graph, from: string, to: string, options: PathBetweenOptions = {}): PathBetweenResult {
+  const maxHops = Math.min(positiveInt(options.maxHops, 'maxHops', 8), PATH_BETWEEN_MAX_HOPS)
+  const maxPaths = Math.min(positiveInt(options.maxPaths, 'maxPaths', 3), PATH_BETWEEN_MAX_PATHS)
+  const nodesById = indexNodes(graph)
+  const pathOf = (id: string): string => {
+    const node = nodesById.get(id)
+    return node?.kind === 'file' ? node.path : id
+  }
+  const byPath = (a: string, b: string) => compareStrings(pathOf(a), pathOf(b))
+  const sources = resolveEndpointFiles(graph, nodesById, from, 'from').sort(byPath)
+  const targets = resolveEndpointFiles(graph, nodesById, to, 'to').sort(byPath)
+  const targetSet = new Set(targets)
+  const outgoing = new Map<string, string[]>()
+  const incoming = new Map<string, string[]>()
+  for (const edge of graph.edges) {
+    if (!IMPORT_TYPES.has(edge.type) || edge.source === edge.target) continue
+    if (nodesById.get(edge.source)?.kind !== 'file' || nodesById.get(edge.target)?.kind !== 'file') continue
+    const out = outgoing.get(edge.source) ?? []
+    if (!out.includes(edge.target)) out.push(edge.target)
+    outgoing.set(edge.source, out)
+    const inc = incoming.get(edge.target) ?? []
+    if (!inc.includes(edge.source)) inc.push(edge.source)
+    incoming.set(edge.target, inc)
+  }
+  for (const list of outgoing.values()) list.sort(byPath)
+  const base = {
+    from,
+    to,
+    fromFiles: sources.map(pathOf),
+    toFiles: targets.map(pathOf),
+    maxHops,
+    maxPaths
+  }
+  // Distance from each node to the nearest target (reverse BFS), bounded by maxHops.
+  const toTarget = new Map<string, number>(targets.map(id => [id, 0]))
+  let frontier = [...targets]
+  for (let hop = 1; hop <= maxHops && frontier.length > 0; hop += 1) {
+    const next: string[] = []
+    for (const id of frontier) {
+      for (const prev of incoming.get(id) ?? []) {
+        if (toTarget.has(prev)) continue
+        toTarget.set(prev, hop)
+        next.push(prev)
+      }
+    }
+    frontier = next
+  }
+  let shortest = Infinity
+  for (const id of sources) shortest = Math.min(shortest, toTarget.get(id) ?? Infinity)
+  if (!Number.isFinite(shortest)) return { ...base, reachable: false, truncated: false, paths: [] }
+  const paths: ImportPath[] = []
+  let truncated = false
+  const walk = (id: string, trail: string[]): void => {
+    if (truncated) return
+    const remaining = toTarget.get(id)
+    if (remaining === 0 && targetSet.has(id)) {
+      if (paths.length >= maxPaths) {
+        truncated = true
+        return
+      }
+      paths.push({ hops: trail.length - 1, files: trail.map(pathOf) })
+      return
+    }
+    for (const next of outgoing.get(id) ?? []) {
+      if (toTarget.get(next) === (remaining ?? 0) - 1) walk(next, [...trail, next])
+    }
+  }
+  for (const id of sources) {
+    if (toTarget.get(id) === shortest) walk(id, [id])
+  }
+  return { ...base, reachable: true, shortestHops: shortest, truncated, paths }
+}
+
 export function architectureFindings(graph: Graph): ArchitectureFinding[] {
   return graph.architecture?.findings ? [...graph.architecture.findings] : []
 }

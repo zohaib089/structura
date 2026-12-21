@@ -28,6 +28,10 @@ test('MCP server registers entry_points and the upgraded tools as read-only', as
     const batch = await client.callTool({ name: 'symbol_lookup', arguments: { symbols: ['main'], match: 'substring' } })
     const batchParsed = JSON.parse((batch.content as Array<{ text: string }>)[0]?.text ?? '') as Array<{ query: string }>
     assert.equal(batchParsed[0]?.query, 'main')
+    const pb = await client.callTool({ name: 'path_between', arguments: { from: 'src/app.ts', to: 'src/app.ts' } })
+    const pbParsed = JSON.parse((pb.content as Array<{ text: string }>)[0]?.text ?? '') as { reachable: boolean; shortestHops: number }
+    assert.deepEqual([pbParsed.reachable, pbParsed.shortestHops], [true, 0])
+    assert.equal(byName.get('path_between')?.annotations?.readOnlyHint, true)
     const bad = await client.callTool({ name: 'symbol_lookup', arguments: {} })
     assert.equal(bad.isError, true)
   } finally {

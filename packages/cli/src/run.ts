@@ -33,6 +33,7 @@ import {
 } from './change-scope-command.js'
 import { runDiff } from './diff-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
+import { runInitConfig } from './init-config-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { loadReceiptKey, receiptCommandExitCode, receiptSignerFrom, receiptTimeFrom, runVerify } from './receipt-command.js'
 import { resolveScanTarget } from './scan-target.js'
@@ -87,6 +88,7 @@ function helpText(): string {
     `       ${CLI_BIN} verify <receipt> [--path <dir>] [--key-file <path>] [--require-signature] [--skip-outputs] [--json]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
+    `       ${CLI_BIN} init-config [dir] [--out <path>] [--stdout] [--force]`,
     '',
     'Options:',
     '  --out <path>          Output directory, or a .json file path (default: <root>/' + OUT_DIR + ')',
@@ -128,6 +130,7 @@ function helpText(): string {
     'Diff compares two graphs (a graph.json, a directory, or a git ref) and reports dependency, cycle, rule-violation and coupling changes. --head defaults to the current directory; exit ' + String(EXIT.strict) + ' with a --fail-on-new-* flag when it trips.',
     `Default export graph path: <cwd>/${OUT_DIR}/${GRAPH_FILE}. Obsidian requires --out directory.`,
     'MCP runs a read-only Model Context Protocol server over graph.json on stdio (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
+    'Init-config scans [dir] (default .) and writes a starter ' + CONFIG_FILE + ' that locks the current architecture (deny-undeclared, one module per top-level folder, allow = imports seen today). --stdout prints it; an existing file needs --force.',
     `Exit codes: 0 ok, 1 runtime, 2 usage or unsupported graph, 3 accounting failure, 4 --strict, 5 change-scope outside plan, 6 verify mismatch, 130 interrupted.`,
     `Repo config ${CONFIG_FILE} may only lower limits. graph.json is ${GRAPH_FILE}.`
   ].join('\n')
@@ -165,8 +168,9 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'verify') return await runVerify(rest, io)
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
+    if (command === 'init-config') return await runInitConfig(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp, init-config`)
     }
     let parsed
     try {
