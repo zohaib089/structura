@@ -31,7 +31,14 @@ export const messages = {
   showProjectGraphItem: 'Show whole project graph',
   webviewTitle: '{name} graph',
   impactNeedsFile: 'Open a file first to see what a change would affect.',
-  showImpactItem: 'Show what this change affects'
+  showImpactItem: 'Show what this change affects',
+  duplicateWarningSingle: '{name}: {sourceSymbol} in {target} looks similar to {existingSymbol} in {existingPath}.',
+  duplicateWarningMultiple:
+    '{name}: {sourceSymbol} in {target} looks similar to {existingSymbol} in {existingPath} (+{extra} more).',
+  duplicateOpenExisting: 'Open existing file',
+  duplicateMuteAction: 'Mute warnings',
+  duplicateWarningsMuted: '{name} duplicate-functionality warnings muted for this workspace.',
+  duplicateWarningsEnabled: '{name} duplicate-functionality warnings enabled for this workspace.'
 } as const
 
 export type MessageKey = keyof typeof messages

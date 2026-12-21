@@ -58,6 +58,10 @@
       {
         "command": "atlasmith.showImpact",
         "title": "Atlasmith: Show what this change affects"
+      },
+      {
+        "command": "atlasmith.toggleDuplicateWarnings",
+        "title": "Atlasmith: Toggle duplicate-functionality warnings"
       }
     ],
     "menus": {
@@ -85,6 +89,16 @@
           "name": "Atlasmith graph"
         }
       ]
+    },
+    "configuration": {
+      "title": "Atlasmith",
+      "properties": {
+        "atlasmith.duplicateWarnings.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Warn after saving a file when its symbols look similar to existing functionality elsewhere in the workspace."
+        }
+      }
     }
   },
   "scripts": {
