@@ -186,6 +186,7 @@ export function isWebviewToHostMessage(value: unknown): value is WebviewToHostMe
 
 /** Keep open-file paths inside the workspace: reject empty, absolute, or parent-escaping paths. */
 export function sanitizeWorkspaceRelativePath(path: string): string | null {
+  if (path.includes('\0')) return null
   const normalized = path.replace(/\\/g, '/').replace(/^\.\/+/, '').trim()
   if (!normalized) return null
   if (normalized.startsWith('/') || /^[a-zA-Z]:\//.test(normalized)) return null

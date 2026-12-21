@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Crosshair, Waypoints } from '@lucide/vue'
+import { Crosshair, FileCode, Waypoints } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import type { ViewerReportFinding, ViewerReportSeverity } from '../report-types'
 import SeverityChip from '../../components/ui/SeverityChip.vue'
@@ -63,6 +63,8 @@ const props = defineProps<{
   symbolKindCountLabels?: Record<SymbolKindGroup, { one: string; other: string }>
   /** Symbol rows open the file at their line (editor hosts); otherwise rows are read-only. */
   canOpenSymbols?: boolean
+  /** Editor hosts only: label for the explicit "open this file in the editor" action. */
+  openInEditorLabel?: string
   showAllSymbolsLabel?: string
   functionsLabel?: string
   functionsHint?: string
@@ -125,6 +127,7 @@ const emit = defineEmits<{
   retrySummary: []
   openSymbol: [row: SymbolRow]
   openCall: [ref: CallRef]
+  openInEditor: [path: string]
 }>()
 
 /** Long files: show the first rows, the rest behind one "Show all" button. */
@@ -472,6 +475,14 @@ const riskLine = computed(() => {
       </section>
 
       <div class="actions">
+        <button
+          v-if="canOpenSymbols && openInEditorLabel && detail.kind === 'file' && detail.path"
+          type="button"
+          class="ghost action-ghost"
+          data-testid="open-in-editor"
+          :title="openInEditorLabel"
+          @click="emit('openInEditor', detail.path)"
+        ><FileCode :size="14" aria-hidden="true" /><span>{{ openInEditorLabel }}</span></button>
         <button type="button" class="primary" :title="recentreTooltip" @click="emit('recentre')"><Crosshair :size="14" aria-hidden="true" /><span>{{ recentreLabel }}</span></button>
         <button type="button" class="ghost action-ghost" :title="focusTooltip" @click="emit('focus')"><Waypoints :size="14" aria-hidden="true" /><span>{{ focusLabel }}</span></button>
       </div>
