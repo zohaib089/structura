@@ -35,6 +35,7 @@ import { runDiff } from './diff-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { runInitConfig } from './init-config-command.js'
 import { runCompare } from './compare-command.js'
+import { runExportHtml } from './export-html-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { loadReceiptKey, receiptCommandExitCode, receiptSignerFrom, receiptTimeFrom, runVerify } from './receipt-command.js'
 import { resolveScanTarget } from './scan-target.js'
@@ -91,6 +92,7 @@ function helpText(): string {
     `       ${CLI_BIN} mcp [--graph <path>]`,
     `       ${CLI_BIN} init-config [dir] [--out <path>] [--stdout] [--force]`,
     `       ${CLI_BIN} compare <base> <head> [--format markdown|json] [--fail-on-new-findings]`,
+    `       ${CLI_BIN} export-html <scan-dir|graph.json> [--out <file.html>] [--stdout]`,
     '',
     'Options:',
     '  --out <path>          Output directory, or a .json file path (default: <root>/' + OUT_DIR + ')',
@@ -172,8 +174,9 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'mcp') return await runMcp(rest, io)
     if (command === 'init-config') return await runInitConfig(rest, io)
     if (command === 'compare') return await runCompare(rest, io)
+    if (command === 'export-html') return await runExportHtml(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp, init-config, compare`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp, init-config, compare, export-html`)
     }
     let parsed
     try {
