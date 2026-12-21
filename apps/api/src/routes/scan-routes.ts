@@ -19,6 +19,7 @@ import { PLAN_CONFIG } from '../config/plans.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
+import { compareScans } from '../services/scan-compare.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -48,6 +49,8 @@ async function authenticatedUserId(authorization: string | undefined, database: 
   const userId = result.rows[0]?.user_id
   return typeof userId === 'string' ? userId : null
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function loadWorkspaceMembership(
   database: WorkspaceDatabase,
@@ -546,6 +549,62 @@ export function registerWorkspaceScanRoutes(
         base: { scanId: String(base.id), createdAt: base.created_at ?? null },
         head: { scanId: String(head.id), createdAt: head.created_at ?? null },
         diff
+      }
+    }
+  )
+
+  app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { base?: string; head?: string } }>(
+    '/api/workspaces/:workspaceId/projects/:projectId/scans/compare',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, projectId } = request.params
+      const baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
+      const headId = typeof request.query.head === 'string' ? request.query.head.trim() : ''
+      if (![workspaceId, projectId, baseId, headId].every(value => UUID_RE.test(value))) {
+        return reply.code(400).send({
+          success: false,
+          message: 'workspaceId, projectId, base and head must be scan UUIDs (?base=<scanId>&head=<scanId>).'
+        })
+      }
+      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      if (!membership) {
+        return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      }
+      // Same Pro/Team gate as GET .../scans/:scanId/diff.
+      const diffFeature = await checkFeature(database.query, workspaceId, 'archDiff')
+      if (!diffFeature.ok) return reply.code(403).send(diffFeature.error)
+
+      const project = await database.query(
+        `SELECT p.access_restricted,
+                EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
+         FROM projects p WHERE p.workspace_id = $1 AND p.id = $2`,
+        [workspaceId, projectId, userId]
+      )
+      const projectRow = project.rows[0]
+      if (!projectRow || !hasProjectAccess(membership.role, projectRow.access_restricted, projectRow.is_listed)) {
+        return reply.code(404).send({ success: false, message: 'Project not found.' })
+      }
+
+      const scans = await database.query(
+        `SELECT id, created_at, graph_json, report_json FROM workspace_scans
+         WHERE workspace_id = $1 AND project_id = $2 AND id = ANY($3::text[]) AND graph_json IS NOT NULL`,
+        [workspaceId, projectId, [baseId, headId]]
+      )
+      const base = scans.rows.find(row => row.id === baseId)
+      const head = scans.rows.find(row => row.id === headId)
+      if (!base || !head || !isGraphLike(base.graph_json) || !isGraphLike(head.graph_json)) {
+        return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      }
+      return {
+        success: true,
+        projectId,
+        base: { scanId: baseId, createdAt: base.created_at ?? null },
+        head: { scanId: headId, createdAt: head.created_at ?? null },
+        compare: compareScans(
+          { graph: base.graph_json, report: base.report_json ?? null },
+          { graph: head.graph_json, report: head.report_json ?? null }
+        )
       }
     }
   )
