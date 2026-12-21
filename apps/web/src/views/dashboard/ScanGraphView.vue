@@ -13,6 +13,7 @@ import type { GraphDocument } from '../../viewer/graph-types'
 import type { ReportFinding } from '../../api/scan-report-types'
 import type { SeverityCounts } from '../../services/scan-report-tree'
 import ViewerApp from '../../viewer/ViewerApp.vue'
+import { STARTER_CONFIG_FILE, generateStarterArchitectureYaml } from '../../services/starter-architecture-config'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { scanMessages } from '../../services/scan-messages'
 import { resolveGraphFocusQuery } from '../../services/graph-node-focus'
@@ -65,6 +66,31 @@ const activeModuleSummary = computed(() => {
 /** Boundary neighbour picked inside a module subgraph, offered as a direct jump. */
 const boundaryModulePath = ref<string | null>(null)
 const moduleDepth = ref<ModuleDepth>(2)
+const starterDialog = ref<HTMLDialogElement | null>(null)
+const starterCopied = ref(false)
+const starterYaml = computed(() => (graphLevel.value === 'full' ? generateStarterArchitectureYaml(graphDocument.value) : null))
+function openStarterConfig() {
+  starterCopied.value = false
+  starterDialog.value?.showModal()
+}
+async function copyStarterConfig() {
+  if (!starterYaml.value) return
+  try {
+    await navigator.clipboard.writeText(starterYaml.value)
+    starterCopied.value = true
+  } catch {
+    starterCopied.value = false
+  }
+}
+function downloadStarterConfig() {
+  if (!starterYaml.value) return
+  const url = URL.createObjectURL(new Blob([starterYaml.value], { type: 'text/yaml' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = STARTER_CONFIG_FILE
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
 const fellBack = ref(false)
 
 /** Project route: no report around it, so read the same scan report payload for disc colours/legend. */
@@ -265,6 +291,14 @@ watch(
           @click="openModule(boundaryModulePath)"
         >{{ scanCopy.openModule }} <bdi class="graph-module-path">{{ boundaryModulePath }}</bdi></button>
       </div>
+      <button
+        v-if="starterYaml && !loading"
+        type="button"
+        class="graph-starter-config"
+        data-testid="starter-config-open"
+        aria-haspopup="dialog"
+        @click="openStarterConfig"
+      >{{ scanCopy.starterConfigButton }}</button>
       <p v-if="moduleNotice" class="graph-level-notice" role="status" data-testid="graph-module-notice">{{ moduleNotice }}</p>
       <p v-if="fellBack" class="graph-level-notice" role="status" data-testid="graph-level-notice">{{ scanCopy.moduleFallbackNotice }}</p>
     </div>
@@ -287,6 +321,17 @@ watch(
       :load-file-summary="loadFileSummary"
       @select-node="onSelectNode"
     />
+    <dialog ref="starterDialog" class="starter-config-dialog" data-testid="starter-config-dialog" aria-labelledby="starter-config-title" :dir="isRtl ? 'rtl' : undefined">
+      <h2 id="starter-config-title">{{ scanCopy.starterConfigTitle }} · <bdi>{{ STARTER_CONFIG_FILE }}</bdi></h2>
+      <p class="starter-config-intro">{{ scanCopy.starterConfigIntro }}</p>
+      <pre class="starter-config-preview" dir="ltr" tabindex="0" data-testid="starter-config-preview">{{ starterYaml }}</pre>
+      <div class="starter-config-actions">
+        <span class="starter-config-status" role="status">{{ starterCopied ? scanCopy.starterConfigCopied : '' }}</span>
+        <button type="button" class="graph-crumb-back" data-testid="starter-config-copy" @click="copyStarterConfig">{{ scanCopy.starterConfigCopy }}</button>
+        <button type="button" class="graph-open-module" data-testid="starter-config-download" @click="downloadStarterConfig">{{ scanCopy.starterConfigDownload }} <bdi>{{ STARTER_CONFIG_FILE }}</bdi></button>
+        <button type="button" class="graph-crumb-back" data-testid="starter-config-close" @click="starterDialog?.close()">{{ scanCopy.starterConfigClose }}</button>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -368,6 +413,41 @@ watch(
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
 }
+.graph-starter-config {
+  margin-inline-start: auto;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.starter-config-dialog {
+  inline-size: min(42rem, calc(100vw - 2rem));
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md, 0.5rem);
+  background: var(--color-surface);
+  color: inherit;
+}
+.starter-config-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.starter-config-dialog h2 { margin: 0 0 var(--space-2); font-size: 1rem; }
+.starter-config-intro { margin: 0 0 var(--space-3); font-size: 0.8125rem; line-height: 1.45; }
+.starter-config-preview {
+  max-block-size: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2, #8881);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: start;
+}
+.starter-config-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-block-start: var(--space-3); }
+.starter-config-status { margin-inline-end: auto; font-size: 0.8125rem; }
 .graph-open-module,
 .graph-crumb-back {
   display: inline-flex;

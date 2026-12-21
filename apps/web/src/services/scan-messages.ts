@@ -71,6 +71,13 @@ export interface ScanMessages {
   moduleDepthLabel: string
   moduleDepthShort: string
   openModule: string
+  starterConfigButton: string
+  starterConfigTitle: string
+  starterConfigIntro: string
+  starterConfigCopy: string
+  starterConfigCopied: string
+  starterConfigDownload: string
+  starterConfigClose: string
   backToModuleOverview: string
   moduleSubgraphSummary: string
   moduleFileOne: string
@@ -190,6 +197,13 @@ const en: ScanMessages = {
   moduleDepthLabel: 'Module depth',
   moduleDepthShort: 'Depth',
   openModule: "Open module",
+  starterConfigButton: "Lock architecture",
+  starterConfigTitle: "Starter config",
+  starterConfigIntro: "Generated from this scan: one module per top-level folder, allowing only the imports between modules that exist today. Commit it at the repo root so Atlasmith flags new cross-module imports.",
+  starterConfigCopy: "Copy",
+  starterConfigCopied: "Copied",
+  starterConfigDownload: "Download",
+  starterConfigClose: "Close",
   backToModuleOverview: "Module overview",
   moduleSubgraphSummary: "{files}, {neighbors}",
   moduleFileOne: "{count} file",
