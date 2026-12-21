@@ -247,6 +247,7 @@ export interface ViewerMessages extends ViewerEngineMessages {
   findingsSectionLabel: string
   summaryRetry: string
   openDetailsLabel: string
+  openInEditor: string
   noFindingsNeedScan: string
   depthTooltip: string
   kindTagFolder: string
@@ -531,6 +532,7 @@ const en: ViewerMessages = {
   noIssuesStat: 'None',
   findingsSectionLabel: 'Findings',
   openDetailsLabel: 'Open details',
+  openInEditor: 'Open in editor',
   depthTooltip: 'How many steps this item is from the centre of the map',
   kindTagFolder: 'Folder',
   kindTagFile: 'File',

@@ -2,6 +2,7 @@
  * Test-only stand-in for the `vscode` module. Not used by the extension at runtime.
  */
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export class Uri {
@@ -222,12 +223,17 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
         treeProviders.set(id, provider)
         return new Disposable(() => treeProviders.delete(id))
       },
-      showTextDocument: async (uri: Uri, opts?: { preview?: boolean; selection?: Range; viewColumn?: number }) => {
+      showTextDocument: async (target: Uri | { uri: Uri }, opts?: { preview?: boolean; selection?: Range; viewColumn?: number }) => {
+        const uri = target instanceof Uri ? target : target.uri
         documents.push({ uri, preview: opts?.preview, selection: opts?.selection, viewColumn: opts?.viewColumn })
         return {}
       }
     },
     workspace: {
+      openTextDocument: async (uri: Uri) => {
+        const text = readFileSync(uri.fsPath, 'utf8')
+        return { uri, lineCount: text.split('\n').length }
+      },
       onDidSaveTextDocument: (listener: (doc: { uri: Uri }) => void) => {
         saveListeners.push(listener)
         return new Disposable(() => saveListeners.splice(saveListeners.indexOf(listener), 1))

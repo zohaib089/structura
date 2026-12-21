@@ -8,7 +8,7 @@ import {
   type HostToWebviewMessage,
   type ViewerState
 } from './protocol.js'
-import { resolveFileInFolder } from './workspace-paths.js'
+import { clampLine, resolveOpenableFile } from './workspace-paths.js'
 
 export const WEBVIEW_DIST_DIR = 'dist-webview'
 export const WEBVIEW_SCRIPT = 'assets/webview.js'
@@ -104,18 +104,24 @@ export async function handleHostMessage(
       return
     case 'openFile': {
       if (!host.folder) return
-      const uri = resolveFileInFolder(vs, host.folder, message.path)
+      const uri = await resolveOpenableFile(vs, host.folder, message.path)
       if (!uri) return
       // Open next to the graph (the column left of it, or a new one beside), never over the graph tab.
       const column = host.panelColumn?.()
       const viewColumn = column === undefined ? undefined : column > 1 ? column - 1 : vs.ViewColumn.Beside
-      if (message.line) {
-        // Symbol jump: open with the cursor at the symbol's start line (VS Code positions are 0-based).
-        const position = new vs.Position(message.line - 1, 0)
-        await vs.window.showTextDocument(uri, { preview: true, preserveFocus: false, selection: new vs.Range(position, position), viewColumn })
+      let document: vscode.TextDocument
+      try {
+        document = await vs.workspace.openTextDocument(uri)
+      } catch {
         return
       }
-      await vs.window.showTextDocument(uri, { preview: true, preserveFocus: false, viewColumn })
+      if (message.line) {
+        // Symbol jump: cursor on the symbol's start line (1-based in, 0-based out), clamped to the file.
+        const position = new vs.Position(clampLine(message.line, document.lineCount), 0)
+        await vs.window.showTextDocument(document, { preview: true, preserveFocus: false, selection: new vs.Range(position, position), viewColumn })
+        return
+      }
+      await vs.window.showTextDocument(document, { preview: true, preserveFocus: false, viewColumn })
     }
   }
 }

@@ -1820,6 +1820,8 @@ const snippet = 'layers: []\nrules: []\n'
         :risk-to-change-value="messages.riskToChangeValue"
         :hotspot-band-labels="messages.hotspotBandLabels"
         :can-open-symbols="canOpenFiles"
+        :open-in-editor-label="messages.openInEditor"
+        @open-in-editor="(path: string) => emit('openFile', path)"
         @open-symbol="onOpenSymbol"
         @open-call="onOpenCall"
         :summary-state="fileSummaryStatus"

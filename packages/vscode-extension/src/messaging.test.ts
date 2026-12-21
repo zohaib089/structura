@@ -1,8 +1,25 @@
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { handleHostMessage, localResourceRoots, webviewBundlePath, webviewHtml, WEBVIEW_DIST_DIR } from './graph-panel.js'
 import { buildWebviewCsp } from './csp.js'
 import { createVsCodeMock, Uri } from './test-support/vscode-mock.js'
+
+
+// Real files on disk: openFile follows symlinks (realpath) and only opens regular files in the folder.
+const fixtureBase = realpathSync(mkdtempSync(join(tmpdir(), 'click-to-code-')))
+const fixtureRoot = join(fixtureBase, 'demo')
+const outsideSecret = join(fixtureBase, 'secret.ts')
+mkdirSync(join(fixtureRoot, 'src'), { recursive: true })
+mkdirSync(join(fixtureBase, 'outside'), { recursive: true })
+writeFileSync(join(fixtureRoot, 'src/app.ts'), Array.from({ length: 60 }, (_, i) => 'line ' + (i + 1)).join('\n'))
+writeFileSync(outsideSecret, 'secret')
+writeFileSync(join(fixtureBase, 'outside/secret.ts'), 'secret')
+symlinkSync(outsideSecret, join(fixtureRoot, 'src/escape.ts'))
+symlinkSync(join(fixtureBase, 'outside'), join(fixtureRoot, 'src/escape-dir'))
+symlinkSync(join(fixtureRoot, 'src/app.ts'), join(fixtureRoot, 'src/inner-link.ts'))
 
 test('webview HTML uses the strict CSP, a nonce script, and local stylesheet', () => {
   const nonce = 'NonceTestValue01'
@@ -82,7 +99,7 @@ test('handleHostMessage routes ready, scan, showProjectGraph, and openFolder', a
 })
 
 test('openFile opens a workspace-relative file in preview and rejects escapes', async () => {
-  const folder = { uri: Uri.file('/repo/demo'), name: 'demo', index: 0 }
+  const folder = { uri: Uri.file(fixtureRoot), name: 'demo', index: 0 }
   const vs = createVsCodeMock({ folders: [folder] })
   const host = {
     folder,
@@ -94,7 +111,7 @@ test('openFile opens a workspace-relative file in preview and rejects escapes', 
   }
   await handleHostMessage(vs as unknown as typeof import('vscode'), { type: 'openFile', path: 'src/app.ts' }, host)
   assert.equal(vs._documents.length, 1)
-  assert.equal(vs._documents[0]?.uri.fsPath, '/repo/demo/src/app.ts')
+  assert.equal(vs._documents[0]?.uri.fsPath, join(fixtureRoot, 'src/app.ts'))
   assert.equal(vs._documents[0]?.preview, true)
 
   await handleHostMessage(vs as unknown as typeof import('vscode'), { type: 'openFile', path: '../secret.ts' }, host)
@@ -103,7 +120,7 @@ test('openFile opens a workspace-relative file in preview and rejects escapes', 
 })
 
 test('openFile with a line opens the file with the cursor on that line (0-based position)', async () => {
-  const folder = { uri: Uri.file('/repo/demo'), name: 'demo', index: 0 }
+  const folder = { uri: Uri.file(fixtureRoot), name: 'demo', index: 0 }
   const vs = createVsCodeMock({ folders: [folder] })
   const host = {
     folder,
@@ -115,7 +132,7 @@ test('openFile with a line opens the file with the cursor on that line (0-based 
   }
   await handleHostMessage(vs as unknown as typeof import('vscode'), { type: 'openFile', path: 'src/app.ts', line: 42 }, host)
   assert.equal(vs._documents.length, 1)
-  assert.equal(vs._documents[0]?.uri.fsPath, '/repo/demo/src/app.ts')
+  assert.equal(vs._documents[0]?.uri.fsPath, join(fixtureRoot, 'src/app.ts'))
   assert.equal(vs._documents[0]?.selection?.start.line, 41)
   assert.equal(vs._documents[0]?.selection?.start.character, 0)
   await handleHostMessage(vs as unknown as typeof import('vscode'), { type: 'openFile', path: '../secret.ts', line: 3 }, host)
@@ -123,7 +140,7 @@ test('openFile with a line opens the file with the cursor on that line (0-based 
 })
 
 test('openFile lands beside the graph panel instead of replacing its tab', async () => {
-  const folder = { uri: Uri.file('/repo/demo'), name: 'demo', index: 0 }
+  const folder = { uri: Uri.file(fixtureRoot), name: 'demo', index: 0 }
   const vs = createVsCodeMock({ folders: [folder] })
   let column: number | undefined = 2
   const host = {
@@ -140,6 +157,31 @@ test('openFile lands beside the graph panel instead of replacing its tab', async
   column = 1
   await handleHostMessage(vs as unknown as typeof import('vscode'), { type: 'openFile', path: 'src/app.ts' }, host)
   assert.equal(vs._documents[1]?.viewColumn, -2)
+})
+
+test('openFile clamps the line to the document and rejects symlink escapes, folders, missing files and null bytes', async () => {
+  const folder = { uri: Uri.file(fixtureRoot), name: 'demo', index: 0 }
+  const vs = createVsCodeMock({ folders: [folder] })
+  const host = {
+    folder,
+    mode: 'file' as const,
+    getState: () => ({ kind: 'empty-folder' as const }),
+    onScan: () => undefined,
+    onShowProjectGraph: () => undefined,
+    onOpenFolder: () => undefined
+  }
+  const send = (path: string, line?: number) =>
+    handleHostMessage(vs as unknown as typeof import('vscode'), line ? { type: 'openFile', path, line } : { type: 'openFile', path }, host)
+  await send('src/app.ts', 9999)
+  assert.equal(vs._documents.length, 1)
+  assert.equal(vs._documents[0]?.selection?.start.line, 59)
+  await send('src/inner-link.ts', 2)
+  assert.equal(vs._documents.length, 2)
+  assert.equal(vs._documents[1]?.selection?.start.line, 1)
+  for (const bad of ['src/escape.ts', 'src/escape-dir/secret.ts', 'a/../../secret.ts', '..\\secret.ts', '/etc/passwd', outsideSecret, 'src', 'src/missing.ts', 'src/app.ts\0', '']) {
+    await send(bad)
+  }
+  assert.equal(vs._documents.length, 2)
 })
 
 test('a new graph reuses an empty editor group instead of adding another split', async () => {
