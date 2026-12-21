@@ -19,6 +19,8 @@ import type { WebLocale } from '../../../services/locale'
 import { pricingMessages } from '../../../services/pricing-messages'
 import ProBadge from '../../ui/ProBadge.vue'
 import ProUpgradePrompt from '../ProUpgradePrompt.vue'
+import { downloadScanFindingsExport, type FindingsExportFormat } from '../../../api/scan-export'
+import { findingsExportMessages } from '../../../services/findings-export-messages'
 
 type ExportFormat = 'json' | 'markdown'
 
@@ -29,6 +31,8 @@ const props = defineProps<{
   buildPayload: () => FilteredScanReportExport
   findingCount: number
   locale?: WebLocale
+  /** Needed for the server-side Findings (CSV / SARIF) downloads; hidden when omitted. */
+  workspaceId?: string
 }>()
 
 const entitlements = useEntitlements()
@@ -61,6 +65,29 @@ async function chooseDiagram(format: { id: DiagramExportFormat; pro: boolean }) 
 }
 
 const toast = useToast()
+const findingsCopy = computed(() => findingsExportMessages(props.locale ?? 'en'))
+/** Set while a server download runs so a double click cannot start a second request. */
+const downloading = ref<FindingsExportFormat | null>(null)
+
+async function downloadFindings(format: FindingsExportFormat) {
+  if (!props.workspaceId || downloading.value) return
+  close(true)
+  document.removeEventListener('pointerdown', onDocumentPointer)
+  downloading.value = format
+  try {
+    const filename = await downloadScanFindingsExport(props.workspaceId, props.scanId, format)
+    toast.success(findingsCopy.value.successTitle, { body: filename, key: 'report-findings-export' })
+  } catch {
+    toast.error(findingsCopy.value.errorTitle, {
+      body: findingsCopy.value.errorBody,
+      key: 'report-findings-export',
+      action: { label: props.messages.exportRetry, onAction: () => void downloadFindings(format) },
+      focusAction: true
+    })
+  } finally {
+    downloading.value = null
+  }
+}
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
@@ -177,6 +204,25 @@ function onMenuKeydown(event: KeyboardEvent) {
         <span class="export-menu__label">{{ messages.exportMarkdownLabel }}</span>
         <span class="export-menu__hint">{{ messages.exportMarkdownHint }}</span>
       </button>
+      <template v-if="workspaceId">
+        <p class="export-menu__group" aria-hidden="true">{{ findingsCopy.group }}</p>
+        <button
+          v-for="f in (['csv', 'sarif'] as const)"
+          :key="f"
+          type="button"
+          role="menuitem"
+          class="export-menu__item"
+          :disabled="downloading !== null"
+          :aria-busy="downloading === f ? 'true' : undefined"
+          :data-testid="'report-export-findings-' + f"
+          @click="downloadFindings(f)"
+        >
+          <span class="export-menu__label">{{ f === 'csv' ? findingsCopy.csvLabel : findingsCopy.sarifLabel }}</span>
+          <span class="export-menu__hint">{{
+            downloading === f ? findingsCopy.downloading : f === 'csv' ? findingsCopy.csvHint : findingsCopy.sarifHint
+          }}</span>
+        </button>
+      </template>
       <p class="export-menu__group" aria-hidden="true">{{ gateCopy.gateExportsGroup }}</p>
       <button
         v-for="format in DIAGRAM_EXPORTS"

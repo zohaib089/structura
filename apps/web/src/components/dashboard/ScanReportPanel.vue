@@ -170,6 +170,7 @@ function showAllFindings() {
       :compare-tooltip="compareText.compareEntryTooltip"
       :build-export="buildExport"
       :export-count="exportCount"
+      :workspace-id="workspaceId"
     />
 
     <ReportTabs

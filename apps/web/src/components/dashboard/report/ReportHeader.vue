@@ -25,6 +25,7 @@ const props = defineProps<{
   compareTooltip?: string
   buildExport: () => FilteredScanReportExport
   exportCount: number
+  workspaceId?: string
 }>()
 
 const entitlements = useEntitlements()
@@ -67,6 +68,7 @@ const gateCopy = computed(() => pricingMessages(props.locale ?? 'en'))
         :scan-id="scanId"
         :build-payload="buildExport"
         :finding-count="exportCount"
+        :workspace-id="workspaceId"
       />
     </div>
   </header>
