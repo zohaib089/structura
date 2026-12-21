@@ -471,6 +471,20 @@ const migrations: Migration[] = [
       ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check
         CHECK (target_type IN ('invitation', 'member', 'project', 'share_link', 'digest_settings'));
     `
+  },
+  {
+    version: '022_workspace_digest_last_sent_at',
+    sql: `
+      ALTER TABLE workspace_digest_settings ADD COLUMN IF NOT EXISTS last_sent_at TIMESTAMPTZ;
+      CREATE INDEX IF NOT EXISTS workspace_digest_settings_due_idx
+        ON workspace_digest_settings (day_of_week, hour_utc) WHERE enabled = TRUE;
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent'
+      ));
+    `
   }
 ]
 
