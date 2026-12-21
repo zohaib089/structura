@@ -24,7 +24,7 @@ const preview = {
   ]
 }
 
-async function mockApi(page: Page, role: 'owner' | 'admin' | 'member', options: { empty?: boolean } = {}) {
+async function mockApi(page: Page, role: 'owner' | 'admin' | 'member', options: { empty?: boolean; mailer?: boolean } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem('structura-auth-session-v2', JSON.stringify({
       token: 'e2e', expiresAt: new Date(Date.now() + 3600e3).toISOString(),
@@ -48,6 +48,10 @@ async function mockApi(page: Page, role: 'owner' | 'admin' | 'member', options: 
       return json({ success: true, settings: { workspaceId: 'workspace-1', ...state, updatedBy: 'user-1', updatedAt: now } })
     }
     if (path.endsWith('/digest-settings')) return json({ success: true, settings: { workspaceId: 'workspace-1', ...state, updatedBy: null, updatedAt: null } })
+    if (path.endsWith('/digest/send-test') && request.method() === 'POST') {
+      const mailer = options.mailer !== false
+      return json({ ...preview, success: true, sent: mailer, deliveredTo: 't@example.test', mailerConfigured: mailer, preview })
+    }
     if (path.endsWith('/digest/preview')) {
       return json(options.empty ? { success: true, generatedAt: now, windowDays: 7, summary: { projectCount: 0 }, projects: [] } : preview)
     }
@@ -116,4 +120,30 @@ test('regular members do not see the section and trigger no digest calls', async
   await expect(page.locator('.settings-section')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('weekly-digest-section')).toHaveCount(0)
   expect(calls).toEqual([])
+})
+
+test('send test email shows the sent confirmation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await mockApi(page, 'owner')
+  await page.goto('/en/w/workspace-1/settings')
+  const section = page.getByTestId('weekly-digest-section')
+  await expect(section.getByTestId('digest-send-test')).toBeVisible({ timeout: 20_000 })
+  await section.getByTestId('digest-send-test').click()
+  const sent = section.getByTestId('digest-send-test-sent')
+  await expect(sent).toHaveText('Test digest sent to t@example.test')
+  await expect(sent.locator('bdi')).toHaveAttribute('dir', 'ltr')
+  await snap(page, 'en-send-test', section)
+})
+
+test('unconfigured mailer shows a notice and the preview in Urdu RTL', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await mockApi(page, 'owner', { mailer: false })
+  await page.goto('/ur/w/workspace-1/settings')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  const section = page.getByTestId('weekly-digest-section')
+  await expect(section.getByTestId('digest-send-test')).toHaveText('ٹیسٹ ای میل بھیجیں', { timeout: 20_000 })
+  await section.getByTestId('digest-send-test').click()
+  await expect(section.getByTestId('digest-send-test-unconfigured')).toBeVisible()
+  await expect(section.getByTestId('digest-preview-panel').locator('[data-stat="findings"] bdi')).toHaveText('17')
+  await snap(page, 'ur-send-test', section)
 })
