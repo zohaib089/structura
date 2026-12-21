@@ -6,6 +6,8 @@ import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import ReportGitInsightSection from './ReportGitInsight.vue'
 import FindingsTable from './FindingsTable.vue'
 import type { RouteLocationRaw } from 'vue-router'
+import type { WebLocale } from '../../../services/locale'
+import ScanTrendStrip from './ScanTrendStrip.vue'
 
 const LIST_LIMIT = 50
 
@@ -16,10 +18,14 @@ defineProps<{
   messages: ScanReportMessages
   tabLabel: string
   graphHref: (path: string) => RouteLocationRaw
+  workspaceId?: string
+  projectId?: string
+  locale?: WebLocale
 }>()
 </script>
 
 <template>
+  <ScanTrendStrip v-if="workspaceId && projectId && locale" :workspace-id="workspaceId" :project-id="projectId" :locale="locale" />
   <div v-if="!history" class="empty" role="status">
     <History class="empty__icon" :size="20" aria-hidden="true" />
     <p class="empty__title">{{ messages.historyEmptyTitle }}</p>

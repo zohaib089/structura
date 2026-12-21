@@ -259,6 +259,9 @@ function showAllFindings() {
         :messages="messages"
         :tab-label="messages.tabHistory"
         :graph-href="graphHref"
+        :workspace-id="workspaceId"
+        :project-id="projectId"
+        :locale="locale"
       />
     </div>
   </section>
