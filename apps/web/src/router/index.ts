@@ -58,6 +58,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
           localizedDashboardRedirect('/w/pending', to.query, to.hash ?? '')
       },
       {
+        path: '/shared/:token',
+        name: 'shared-scan',
+        component: () => import('../views/SharedScanView.vue'),
+        meta: { public: true }
+      },
+      {
         path: '/auth/:view?',
         name: 'auth',
         component: () => import('../views/AuthView.vue'),
@@ -77,6 +83,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         path: `${localePath}/scan`,
         name: 'localized-local-scan',
         component: () => import('../views/LocalScanView.vue')
+      },
+      {
+        path: `${localePath}/shared/:token`,
+        name: 'localized-shared-scan',
+        component: () => import('../views/SharedScanView.vue'),
+        meta: { public: true }
       },
       {
         path: `${localePath}/pricing`,
