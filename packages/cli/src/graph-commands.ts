@@ -6,7 +6,6 @@ import {
   GraphNodeNotFoundError,
   GraphReadError,
   QueryUsageError,
-  escapeTerminal,
   explainGraphNode,
   queryGraph,
   readGraph,
@@ -16,6 +15,7 @@ import {
 } from '@atlasmith/engine'
 import { UsageError, type RunIo } from './run.js'
 import { EXIT } from './run.js'
+import { escapeTerminalLines } from './terminal.js'
 
 function readGraphAt(cwd: string, graphPath: string) {
   let text: string
@@ -35,11 +35,11 @@ function integerFlag(value: string | undefined, flag: string): number | undefine
   return parsed
 }
 
-function formatQueryHuman(result: QueryGraphResult): string {
+function formatQueryHumanLines(result: QueryGraphResult): string[] {
   if (result.mode === 'nodes') {
-    return result.nodes.map(node => `${node.id}  ${node.kind}  ${node.label}`).join('\n')
+    return result.nodes.map(node => `${node.id}  ${node.kind}  ${node.label}`)
   }
-  return result.edges.map(edge => `${edge.source}  ${edge.type}  ${edge.target}  ${edge.provenance}`).join('\n')
+  return result.edges.map(edge => `${edge.source}  ${edge.type}  ${edge.target}  ${edge.provenance}`)
 }
 
 function formatCoverage(parse: ExplainNodeResult['coverage']): string {
@@ -48,7 +48,7 @@ function formatCoverage(parse: ExplainNodeResult['coverage']): string {
   return `${parse.status} (${parse.reason})`
 }
 
-function formatExplainHuman(result: ExplainNodeResult): string {
+function formatExplainHumanLines(result: ExplainNodeResult): string[] {
   const lines: string[] = [
     `id: ${result.id}`,
     `kind: ${result.kind}`,
@@ -88,7 +88,7 @@ function formatExplainHuman(result: ExplainNodeResult): string {
       }
     }
   }
-  return lines.join('\n')
+  return lines
 }
 
 export async function runQuery(argv: readonly string[], io: RunIo): Promise<number> {
@@ -130,8 +130,8 @@ export async function runQuery(argv: readonly string[], io: RunIo): Promise<numb
   if (parsed.values.json) {
     io.stdout(`${JSON.stringify(result)}\n`)
   } else {
-    const text = formatQueryHuman(result)
-    io.stdout(text ? `${escapeTerminal(text)}\n` : '')
+    const lines = formatQueryHumanLines(result)
+    io.stdout(lines.length > 0 ? `${escapeTerminalLines(lines)}\n` : '')
   }
   return EXIT.ok
 }
@@ -162,8 +162,8 @@ export async function runExplain(argv: readonly string[], io: RunIo): Promise<nu
   if (parsed.values.json) {
     io.stdout(`${JSON.stringify(result)}\n`)
   } else {
-    const text = formatExplainHuman(result)
-    io.stdout(`${escapeTerminal(text)}\n`)
+    const lines = formatExplainHumanLines(result)
+    io.stdout(`${escapeTerminalLines(lines)}\n`)
   }
   return EXIT.ok
 }

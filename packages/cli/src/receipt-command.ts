@@ -9,13 +9,13 @@ import {
   ReceiptFormatError,
   ReceiptKeyError,
   createReceiptSigner,
-  escapeTerminal,
   parseReceipt,
   verifyReceipt,
   type ReceiptMismatch,
   type ReceiptSigner
 } from '@atlasmith/engine'
 import { EXIT, UsageError, type RunIo } from './run.js'
+import { escapeTerminalLines } from './terminal.js'
 
 export const RECEIPT_KEY_ENV = `${ENV_PREFIX}RECEIPT_KEY`
 export const RECEIPT_KEY_FILE_ENV = `${ENV_PREFIX}RECEIPT_KEY_FILE`
@@ -141,7 +141,7 @@ export async function runVerify(args: readonly string[], io: RunIo): Promise<num
       for (const mismatch of result.mismatches) lines.push(`  ${describe(mismatch)}`)
     }
     for (const note of result.notes) lines.push(`note: ${note}`)
-    io.stdout(`${escapeTerminal(lines.join('\n'))}\n`)
+    io.stdout(`${escapeTerminalLines(lines)}\n`)
   }
   return result.ok ? EXIT.ok : EXIT.mismatch
 }

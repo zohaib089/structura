@@ -146,3 +146,25 @@ test('doc summaries are off by default and written only with --doc-summaries', a
     rmSync(outOn, { recursive: true, force: true })
   }
 })
+
+test('scan human-readable stdout uses real newlines and still escapes ANSI/control sequences', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cli-scan-nl-'))
+  const out = join(root, 'out\x1b[31m\x07\u202edir')
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(root, 'main.ts'), 'export const x = 1\n')
+  const cap = capture()
+  try {
+    assert.equal(await run(['scan', root, '--out', out, '--no-cache', '--jobs', '1'], cap.io), EXIT.ok)
+    assert.equal(cap.stdout.includes('\\u{a}'), false, 'stdout must not contain literal \\u{a}')
+    const lines = cap.stdout.trimEnd().split('\n')
+    assert.ok(lines.length >= 3, `expected multi-line scan stdout, got ${lines.length} line(s)`)
+    assert.match(lines[0] ?? '', /^files: discovered /)
+    assert.ok(lines.some(line => line.startsWith('accounting: ')))
+    assert.ok(lines.some(line => line.startsWith('wrote ')))
+    assert.match(cap.stdout, /\\u\{1b\}\[31m/)
+    assert.match(cap.stdout, /\\u\{7\}/)
+    assert.match(cap.stdout, /\\u\{202e\}/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

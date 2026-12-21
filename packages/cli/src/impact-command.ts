@@ -8,7 +8,6 @@ import {
   ImpactTargetAmbiguousError,
   ImpactTargetNotFoundError,
   ImpactUsageError,
-  escapeTerminal,
   graphImpact,
   impactNodeLabel,
   readGraph,
@@ -17,6 +16,7 @@ import {
   type ImpactPath
 } from '@atlasmith/engine'
 import { EXIT, UsageError, type RunIo } from './run.js'
+import { escapeTerminalLines } from './terminal.js'
 
 function defaultGraphPath(cwd: string): string {
   return join(cwd, OUT_DIR, GRAPH_FILE)
@@ -45,7 +45,7 @@ function formatPathLine(graph: Graph, path: ImpactPath): string {
   return `  depth ${path.depth} ${path.status}: ${labels.join(' -> ')}`
 }
 
-function formatImpactHuman(graph: Graph, result: GraphImpactResult): string {
+function formatImpactHumanLines(graph: Graph, result: GraphImpactResult): string[] {
   const targetLine = result.target.kind === 'symbol'
     ? `target: ${result.target.id} (symbol ${result.target.label}, ${result.target.filePath ?? result.target.file})`
     : `target: ${result.target.id} (${result.target.path})`
@@ -63,7 +63,7 @@ function formatImpactHuman(graph: Graph, result: GraphImpactResult): string {
       ? result.downstream.map(path => formatPathLine(graph, path))
       : ['  (none)'])
   ]
-  return lines.join('\n')
+  return lines
 }
 
 export async function runImpact(argv: readonly string[], io: RunIo): Promise<number> {
@@ -99,7 +99,7 @@ export async function runImpact(argv: readonly string[], io: RunIo): Promise<num
   if (parsed.values.json) {
     io.stdout(`${JSON.stringify(result)}\n`)
   } else {
-    io.stdout(`${escapeTerminal(formatImpactHuman(graph, result))}\n`)
+    io.stdout(`${escapeTerminalLines(formatImpactHumanLines(graph, result))}\n`)
   }
   return EXIT.ok
 }

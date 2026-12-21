@@ -40,6 +40,7 @@ import { runExportSarif } from './export-sarif-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { loadReceiptKey, receiptCommandExitCode, receiptSignerFrom, receiptTimeFrom, runVerify } from './receipt-command.js'
 import { resolveScanTarget } from './scan-target.js'
+import { escapeTerminalLines, escapeTerminalMultiline } from './terminal.js'
 
 export const EXIT = { ok: 0, runtime: 1, usage: 2, accounting: 3, strict: 4, scope: 5, mismatch: 6, interrupted: 130 } as const
 
@@ -312,14 +313,14 @@ export async function run(argv: readonly string[], io: RunIo = {
     const summary = output.run.redactions > 0 ? `${output.summary}\nredactions: ${output.run.redactions}` : output.summary
     if (parsed.values.json) {
       io.stdout(`${JSON.stringify({ ...output.run, coverage: output.graph.coverage })}\n`)
-      io.stderr(`${escapeTerminal(summary)}\n`)
+      io.stderr(`${escapeTerminalMultiline(summary)}\n`)
     } else {
-      io.stdout(`${escapeTerminal(summary)}\n`)
+      io.stdout(`${escapeTerminalMultiline(summary)}\n`)
       io.stdout(`${escapeTerminal(`wrote ${output.graphPath}`)}\n`)
       if (output.receiptPath) io.stdout(`${escapeTerminal(`wrote ${output.receiptPath}${output.receipt?.signature ? ' (signed)' : ''}`)}\n`)
     }
     if (output.strictFailures.length > 0) {
-      io.stderr(`${escapeTerminal(output.strictFailures.join('\n'))}\n`)
+      io.stderr(`${escapeTerminalLines(output.strictFailures)}\n`)
       return EXIT.strict
     }
     if (parsed.values.report) {
@@ -352,7 +353,7 @@ export async function run(argv: readonly string[], io: RunIo = {
   } catch (error) {
     const code = exitCodeFor(error)
     const message = error instanceof Error ? error.message : String(error)
-    io.stderr(`${escapeTerminal(message)}\n`)
+    io.stderr(`${escapeTerminalMultiline(message)}\n`)
     return code
   }
 }

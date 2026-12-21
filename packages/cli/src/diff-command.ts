@@ -6,7 +6,6 @@ import { GitRefError, exportGitRef, limitsFromEnv } from '@atlasmith/source-inge
 import {
   CLI_BIN,
   diffGraphs,
-  escapeTerminal,
   readGraph,
   scanRepository,
   type Graph,
@@ -14,6 +13,7 @@ import {
   type GraphDiffModule
 } from '@atlasmith/engine'
 import { EXIT, UsageError, type RunIo } from './run.js'
+import { escapeTerminalLines } from './terminal.js'
 
 /** Lines of added or removed edges shown in the human report before it says "N more". The JSON output is never cut. */
 const HUMAN_EDGE_LIMIT = 50
@@ -85,7 +85,7 @@ function limited(lines: string[], limit: number): string[] {
   return lines.length <= limit ? lines : [...lines.slice(0, limit), `  ... ${lines.length - limit} more`]
 }
 
-export function formatDiffHuman(diff: GraphDiff): string {
+function formatDiffHumanLines(diff: GraphDiff): string[] {
   const { summary } = diff
   const edgeLine = (sign: '+' | '-') => (edge: GraphDiff['edges']['added'][number]) => `  ${sign} ${edge.from} -> ${edge.to}${edge.type === 'reexports' ? ' (reexport)' : ''}`
   const lines = [
@@ -107,7 +107,11 @@ export function formatDiffHuman(diff: GraphDiff): string {
     `Coupling (${diff.moduleSource === 'declared' ? 'declared modules' : 'top-level folders'}): ${summary.modulesChanged} changed`,
     ...diff.modules.map(moduleLine)
   ]
-  return lines.join('\n')
+  return lines
+}
+
+export function formatDiffHuman(diff: GraphDiff): string {
+  return formatDiffHumanLines(diff).join('\n')
 }
 
 /** Reasons `--fail-on-*` flags trip, in a stable order. Empty when the diff passes. */
@@ -149,7 +153,7 @@ export async function runDiff(argv: readonly string[], io: RunIo): Promise<numbe
   const head = await loadGraphInput(parsed.values.head ?? '.', '--head', io.cwd)
   const diff = diffGraphs(base, head, { maxEdges })
   if (parsed.values.json) io.stdout(`${JSON.stringify(diff)}\n`)
-  else io.stdout(`${escapeTerminal(formatDiffHuman(diff))}\n`)
+  else io.stdout(`${escapeTerminalLines(formatDiffHumanLines(diff))}\n`)
   const failures = diffFailures(diff, parsed.values['fail-on-new-cycles'] === true, parsed.values['fail-on-new-violations'] === true)
   if (failures.length > 0) {
     io.stderr(`${CLI_BIN} diff: failing on ${failures.join(' and ')}\n`)
