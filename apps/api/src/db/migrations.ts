@@ -492,6 +492,35 @@ const migrations: Migration[] = [
       ALTER TABLE scan_share_links ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE scan_share_links ADD COLUMN IF NOT EXISTS last_accessed_at TIMESTAMPTZ;
     `
+  },
+  {
+    version: '024_workspace_api_tokens',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_api_tokens (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+        label TEXT NOT NULL,
+        token_prefix TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        scopes TEXT[] NOT NULL DEFAULT ARRAY['scans:read'],
+        expires_at TIMESTAMPTZ,
+        last_used_at TIMESTAMPTZ,
+        revoked_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS workspace_api_tokens_workspace_created_idx
+        ON workspace_api_tokens (workspace_id, created_at DESC);
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent', 'api_token.created', 'api_token.revoked'
+      ));
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_target_type_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check
+        CHECK (target_type IN ('invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token'));
+    `
   }
 ]
 

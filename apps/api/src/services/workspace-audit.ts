@@ -13,12 +13,14 @@ export const AUDIT_ACTIONS = [
   'share_link.created',
   'share_link.revoked',
   'digest_settings.updated',
-  'digest.test_sent'
+  'digest.test_sent',
+  'api_token.created',
+  'api_token.revoked'
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
-export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings'] as const
+export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token'] as const
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number]
 
