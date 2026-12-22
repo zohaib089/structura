@@ -369,6 +369,7 @@ onBeforeUnmount(() => {
       <p class="open-project__hint">{{ messages.openProjectHint }}</p>
     </header>
 
+    <div class="open-project__card" data-testid="open-project-card">
     <div class="open-project__seg" role="tablist" :aria-label="messages.openProjectTitle">
       <button
         type="button"
@@ -442,6 +443,7 @@ onBeforeUnmount(() => {
         :url-hint="messages.gitUrlHint"
         @submit="startGitScan"
       />
+    </div>
     </div>
 
     <div
@@ -560,20 +562,35 @@ onBeforeUnmount(() => {
   line-height: var(--text-14-lh);
 }
 
+.open-project__card {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: 100%;
+  max-inline-size: 60rem;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-lg, 12px);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 6%));
+  box-sizing: border-box;
+}
+
 .open-project__seg {
   display: inline-flex;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--r-sm);
-  overflow: hidden;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  background: var(--gray-2, var(--color-canvas));
   width: fit-content;
 }
 
 .open-project__seg-btn {
-  height: 2rem;
+  height: 2.25rem;
   padding: 0 var(--space-4);
   background: transparent;
   border: 0;
-  border-right: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm);
   color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
@@ -581,8 +598,8 @@ onBeforeUnmount(() => {
   font-weight: var(--font-weight-medium);
 }
 
-.open-project__seg-btn:last-child {
-  border-right: 0;
+.open-project__seg-btn:hover:not(:disabled):not(.open-project__seg-btn--active) {
+  color: var(--color-text-primary);
 }
 
 .open-project__seg-btn:disabled {
@@ -598,12 +615,52 @@ onBeforeUnmount(() => {
 }
 
 .open-project__seg-btn--active {
-  background: var(--gray-3);
+  background: var(--color-surface);
   color: var(--color-text-primary);
+  box-shadow: 0 0 0 1px var(--color-border-strong), 0 1px 2px rgb(0 0 0 / 10%);
 }
 
 .open-project__panel {
   width: 100%;
+}
+
+.open-project__panel :deep(.open-source__drop) {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-block-size: 16rem;
+  padding: var(--space-8) var(--space-5);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--r-lg, 12px);
+  background: color-mix(in srgb, var(--gray-2, var(--color-canvas)) 70%, var(--color-surface));
+  transition: border-color var(--dur-1, 120ms) ease, background var(--dur-1, 120ms) ease;
+}
+
+.open-project__panel :deep(.open-source__drop:hover:not([aria-disabled='true'])) {
+  border-color: var(--color-brand-amber-ui);
+}
+
+.open-project__panel :deep(.open-source__drop--active) {
+  border-color: var(--color-brand-amber-ui);
+  background: color-mix(in srgb, var(--color-brand-amber-ui) 8%, var(--color-surface));
+}
+
+.open-project__panel :deep(.open-source__icon) {
+  font-size: 2rem;
+  opacity: 0.8;
+  margin: 0;
+}
+
+.open-project__panel :deep(.open-source__title) {
+  font-size: var(--text-14);
+  margin: 0;
+}
+
+.open-project__panel :deep(.open-source__hint) {
+  max-inline-size: 34rem;
+  font-size: var(--text-13);
+  line-height: var(--text-13-lh);
 }
 
 .open-project__local-progress {

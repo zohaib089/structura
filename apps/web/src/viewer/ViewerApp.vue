@@ -1359,7 +1359,7 @@ const snippet = 'layers: []\nrules: []\n'
 </script>
 
 <template>
-  <div ref="viewerEl" class="viewer viewer-radial" :class="{ 'viewer-embedded': embedded, 'is-inspector-open': inspectorOpen, 'is-panel-collapsed': inspectorOpen && panelCollapsed, 'is-focusing': Boolean(focus && focusSummary), 'is-narrow-host': isNarrowHost, 'has-hotspot-legend': showHotspots && hasHotspots }" :style="panelBottomInset ? { '--viewer-sheet-cover': `${panelBottomInset}px` } : undefined" :dir="direction">
+  <div ref="viewerEl" class="viewer viewer-radial" :class="{ 'viewer-embedded': embedded, 'is-inspector-open': inspectorOpen, 'is-rail-open': railOpen, 'is-panel-collapsed': inspectorOpen && panelCollapsed, 'is-focusing': Boolean(focus && focusSummary), 'is-narrow-host': isNarrowHost, 'has-hotspot-legend': showHotspots && hasHotspots }" :style="panelBottomInset ? { '--viewer-sheet-cover': `${panelBottomInset}px` } : undefined" :dir="direction">
     <a v-if="!embedded" class="skip" href="#graph-canvas">{{ messages.skip }}</a>
     <header v-if="!embedded" class="topbar" role="banner">
       <BrandMark :size="24" />
@@ -2053,6 +2053,15 @@ const snippet = 'layers: []\nrules: []\n'
 .viewer.viewer-radial .inspector.is-open {
   transform: none;
 }
+/* Standalone viewer: the filter rail opens below the top bar and above the status bar, so it
+   never covers the brand/header row. */
+.viewer.viewer-radial:not(.viewer-embedded) .rail {
+  inset-block: var(--viewer-topbar-height) var(--viewer-statusbar-height);
+}
+/* While the rail is open, tell the floating toolbar how much of the start edge it covers. */
+.viewer.viewer-radial.is-rail-open {
+  --graph-controls-inset-start: calc(min(var(--viewer-rail-width), 88vw) + var(--space-3));
+}
 /* The open drawer overlays the stage: move the zoom controls beside it so they stay usable,
    and tell the floating toolbar how much of the right edge is covered so it centres left of it. */
 .viewer.viewer-radial.is-inspector-open {
@@ -2445,6 +2454,7 @@ button:disabled { opacity: var(--alpha-40); }
   /* Phone: the panel is a bottom sheet over a full-height graph. Collapsed = peek (handle, tab icons,
    * file name); expanded = half the pane. The toolbar and chip stay above it, uncovered. */
   .viewer.viewer-radial.is-inspector-open { --graph-controls-inset-end: 0px; }
+  .viewer.viewer-radial.is-rail-open { --graph-controls-inset-start: 0px; }
   /* Keep the graph in the area above the sheet so the expanded sheet cannot cover the lower nodes. */
   .viewer.viewer-radial.is-inspector-open .stage {
     padding-block-end: var(--viewer-sheet-cover, 0px);
