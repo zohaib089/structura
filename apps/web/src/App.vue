@@ -3,8 +3,11 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import HexLoader from './components/ui/HexLoader.vue'
 import ToastStack from './components/ui/ToastStack.vue'
+import { useThemeStore } from './stores/theme'
 
 const router = useRouter()
+// Initialize global theme store immediately so data-theme stays consistent across every route.
+useThemeStore()
 
 // App boot: until the first navigation resolves (lazy route chunk + auth guard), show the lg loader
 // on the blank shell background. HexLoader's own 200ms delay keeps fast boots flicker-free.

@@ -73,7 +73,7 @@ function onInput(event: Event) {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  text-align: left;
+  text-align: start;
 }
 
 .input-wrap {
@@ -101,13 +101,13 @@ input {
 }
 
 input.has-password-toggle {
-  padding-right: var(--space-12);
+  padding-inline-end: var(--space-12);
 }
 
 .password-toggle {
   position: absolute;
   top: 50%;
-  right: var(--space-2);
+  inset-inline-end: var(--space-2);
   display: grid;
   width: var(--space-8);
   height: var(--space-8);

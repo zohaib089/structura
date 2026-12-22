@@ -918,6 +918,54 @@ onBeforeUnmount(() => {
   color: var(--gray-6, var(--gray-5));
   vertical-align: middle;
 }
+/* Dark-mode contrast polish for pricing cards, feature lists, and comparison table */
+:root:not([data-theme='light']) .pricing-page .tier {
+  background: linear-gradient(180deg, #182133 0%, #131822 52%, #11151d 100%);
+  border-color: #2f3b52;
+}
+:root:not([data-theme='light']) .pricing-page .tier--highlight {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #e0a040) 78%, transparent);
+}
+:root:not([data-theme='light']) .pricing-page .tier__name,
+:root:not([data-theme='light']) .pricing-page .tier__amount,
+:root:not([data-theme='light']) .pricing-page .tier__feature,
+:root:not([data-theme='light']) .pricing-page .open-core__title,
+:root:not([data-theme='light']) .pricing-page .compare__table th,
+:root:not([data-theme='light']) .pricing-page .compare__table td {
+  color: #f3f5f8;
+}
+:root:not([data-theme='light']) .pricing-page .pricing__lead,
+:root:not([data-theme='light']) .pricing-page .tier__tagline,
+:root:not([data-theme='light']) .pricing-page .tier__per,
+:root:not([data-theme='light']) .pricing-page .tier__billed,
+:root:not([data-theme='light']) .pricing-page .tier__detail,
+:root:not([data-theme='light']) .pricing-page .pricing__note,
+:root:not([data-theme='light']) .pricing-page .open-core__body,
+:root:not([data-theme='light']) .pricing-page .compare__text {
+  color: #c5cdd8;
+}
+:root:not([data-theme='light']) .pricing-page .billing-toggle {
+  background: #141923;
+  border-color: #344156;
+}
+:root:not([data-theme='light']) .pricing-page .billing-toggle__option {
+  color: #c5cdd8;
+}
+:root:not([data-theme='light']) .pricing-page .billing-toggle__option[aria-checked='true'] {
+  background: #232c3d;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 1px #42526d;
+}
+:root:not([data-theme='light']) .pricing-page .compare__scroll {
+  border-color: #2f3b52;
+  background: #11151d;
+}
+:root:not([data-theme='light']) .pricing-page .compare__table thead th {
+  background: #182030;
+}
+:root:not([data-theme='light']) .pricing-page .compare__no {
+  color: #828e9f;
+}
 @media (max-width: 960px) {
   .pricing__tiers {
     grid-template-columns: minmax(0, 1fr);

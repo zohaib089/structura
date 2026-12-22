@@ -214,10 +214,12 @@ const entryTitle = computed(() => {
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 32%, var(--color-border));
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, color-mix(in srgb, var(--color-brand-navy) 28%, var(--color-surface-raised) 72%) 94%, transparent);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-brand-navy) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 38%, var(--viewer-control-border, var(--color-border-strong)));
+  border-radius: var(--r-lg, 12px);
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.48), 0 2px 8px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.08);
   transform: translateX(-50%);
   /* Size to the controls (never wider than the pane), so the last button stays inside the border. */
   inline-size: max-content;

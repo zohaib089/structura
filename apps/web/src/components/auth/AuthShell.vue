@@ -234,6 +234,12 @@ const props = defineProps({
     var(--gray-1);
 }
 
+[data-theme='dark'] .form-panel__inner {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand-navy) 18%, var(--gray-1)) 0%, var(--gray-1) 52%);
+  border-color: color-mix(in srgb, #4a6fa8 34%, var(--gray-4));
+  color: var(--gray-10);
+}
+
 [data-theme='light'] .form-panel__inner {
   background: #ffffff;
   border-color: color-mix(in srgb, #4a6fa8 20%, var(--gray-4));

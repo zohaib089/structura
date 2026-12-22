@@ -13,44 +13,48 @@ const LINE: Record<string, { dash?: string; width: number; cap?: 'round'; hollow
 </script>
 
 <template>
-  <LandingSection id="product" labelledby="landing-edge-h">
+  <LandingSection id="product" labelledby="landing-edge-h" tone="raised">
     <div class="conn">
-      <div>
+      <div class="conn__head">
         <p class="landing-kicker">{{ copy.connections.kicker }}</p>
         <h2 id="landing-edge-h" class="landing-h2">{{ copy.connections.title }}</h2>
         <p class="landing-lead">{{ copy.connections.lead }}</p>
       </div>
-      <div class="conn__rows landing-card">
-        <div v-for="row in copy.connections.rows" :key="row.kind" class="conn__row">
-          <svg viewBox="0 0 150 28" aria-hidden="true">
-            <circle
-              v-for="cx in [8, 142]"
-              :key="cx"
-              :cx="cx"
-              cy="14"
-              r="5"
-              :fill="LINE[row.kind]?.hollow ? 'var(--gray-0)' : 'var(--gray-2)'"
-              stroke="var(--gray-8)"
-              stroke-width="1.6"
-              :stroke-dasharray="LINE[row.kind]?.hollow ? '2 3' : undefined"
-            />
-            <line
-              x1="13"
-              y1="14"
-              x2="137"
-              y2="14"
-              stroke="var(--gray-8)"
-              :stroke-width="LINE[row.kind]?.width"
-              :stroke-dasharray="LINE[row.kind]?.dash"
-              :stroke-linecap="LINE[row.kind]?.cap"
-            />
-          </svg>
-          <div>
-            <h3>{{ row.title }} <span class="conn__tag">{{ row.tag }}</span></h3>
-            <p>{{ row.body }}</p>
-            <code dir="ltr"><span class="conn__comment">{{ row.commentLine }}</span><span class="conn__line">{{ row.codeLine }}</span></code>
+
+      <div class="conn__grid" data-testid="landing-connections-grid">
+        <article v-for="row in copy.connections.rows" :key="row.kind" class="conn__card conn__row landing-card">
+          <div class="conn__visual">
+            <svg viewBox="0 0 150 28" aria-hidden="true">
+              <circle
+                v-for="cx in [8, 142]"
+                :key="cx"
+                :cx="cx"
+                cy="14"
+                r="5"
+                :fill="LINE[row.kind]?.hollow ? 'var(--gray-0)' : 'var(--gray-2)'"
+                stroke="var(--gray-8)"
+                stroke-width="1.6"
+                :stroke-dasharray="LINE[row.kind]?.hollow ? '2 3' : undefined"
+              />
+              <line
+                x1="13"
+                y1="14"
+                x2="137"
+                y2="14"
+                stroke="var(--gray-8)"
+                :stroke-width="LINE[row.kind]?.width"
+                :stroke-dasharray="LINE[row.kind]?.dash"
+                :stroke-linecap="LINE[row.kind]?.cap"
+              />
+            </svg>
+            <span class="conn__tag">{{ row.tag }}</span>
           </div>
-        </div>
+
+          <h3>{{ row.title }}</h3>
+          <p>{{ row.body }}</p>
+
+          <code dir="ltr"><span class="conn__comment">{{ row.commentLine }}</span><span class="conn__line">{{ row.codeLine }}</span></code>
+        </article>
       </div>
     </div>
   </LandingSection>
@@ -59,64 +63,91 @@ const LINE: Record<string, { dash?: string; width: number; cap?: 'round'; hollow
 <style scoped>
 .conn {
   display: grid;
-  grid-template-columns: 5fr 7fr;
-  gap: clamp(32px, 6vw, 96px);
-  align-items: start;
+  gap: clamp(32px, 4.5vw, 52px);
 }
-.conn > div:first-child {
-  position: sticky;
-  inset-block-start: calc(var(--landing-nav-h) + 32px);
-}
-.conn__rows {
-  overflow: hidden;
-}
-.conn__row {
+.conn__head {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
-  padding: var(--space-6) 28px;
+  justify-items: center;
+  text-align: center;
+  max-inline-size: 680px;
+  margin-inline: auto;
 }
-.conn__row + .conn__row {
-  border-block-start: 1px solid var(--gray-4);
+.conn__head .landing-kicker {
+  justify-content: center;
 }
-.conn__row > svg {
+.conn__head .landing-lead {
+  max-inline-size: 56ch;
+  margin-inline: auto;
+}
+.conn__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+}
+.conn__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 24px 22px;
+  min-inline-size: 0;
+  text-align: start;
+  transition: border-color var(--dur-2) var(--easing-product);
+}
+.conn__card:hover {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui) 45%, var(--landing-card-border));
+}
+.conn__visual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--gray-4);
+  border-radius: 10px;
+  background: var(--gray-0);
+}
+.conn__visual > svg {
   display: block;
-  inline-size: 150px;
+  inline-size: min(140px, 58%);
   block-size: 28px;
+  flex: 1 1 auto;
 }
 h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-1);
-  font: 600 18px/1.3 var(--font-family-sans);
+  margin: 2px 0 0;
+  color: var(--gray-10);
+  font: 600 19px/1.28 var(--font-family-sans);
+  letter-spacing: -0.015em;
 }
 .conn__tag {
-  padding: 1px var(--space-2);
+  flex: 0 0 auto;
+  padding: 3px 9px;
   border: 1px solid var(--gray-5);
-  border-radius: var(--r-xs);
-  color: var(--gray-8);
-  font: 500 11px/16px var(--landing-font-mono);
+  border-radius: var(--r-full);
+  background: var(--gray-1);
+  color: var(--gray-10);
+  font: 600 11px/16px var(--landing-font-mono);
   letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
-.conn__row p {
+.conn__card p {
   margin: 0;
   color: var(--gray-8);
   font-size: 15px;
+  line-height: 1.6;
 }
 code {
   display: block;
-  margin-block-start: 10px;
-  padding: var(--space-2) var(--space-3);
+  margin-block-start: auto;
+  padding: 12px 14px;
   overflow-x: auto;
   border: 1px solid var(--gray-4);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--gray-0);
   color: var(--gray-10);
-  font: 400 12.5px/1.5 var(--landing-font-mono);
-  white-space: pre;
+  font: 400 12px/1.55 var(--landing-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .conn__comment,
 .conn__line {
@@ -126,17 +157,18 @@ code {
   color: var(--gray-7);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .conn__card {
+    transition: none;
+  }
+}
 @media (max-width: 900px) {
-  .conn {
+  .conn__grid {
     grid-template-columns: 1fr;
+    gap: var(--space-4);
   }
-  .conn > div:first-child {
-    position: static;
-  }
-  .conn__row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: 20px;
+  .conn__card {
+    padding: 22px 20px 20px;
   }
 }
 </style>

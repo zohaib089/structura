@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AlertCircle, CheckCircle2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthField from '../components/auth/AuthField.vue'
@@ -356,9 +357,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </template>
 
-    <form v-if="activeView === 'login'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-if="activeView === 'login'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="email" :label="coreMessages.workEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
       <AuthField v-model="password" :label="coreMessages.password" type="password" :placeholder="coreMessages.enterPassword" autocomplete="current-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
@@ -386,9 +387,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </p>
     </form>
 
-    <form v-else-if="activeView === 'signup'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else-if="activeView === 'signup'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <div class="row two-col">
         <AuthField v-model="fullName" :label="coreMessages.fullName" :placeholder="coreMessages.namePlaceholder" />
@@ -417,9 +418,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
 
     </form>
 
-    <form v-else-if="activeView === 'forgot-password'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else-if="activeView === 'forgot-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="email" :label="coreMessages.recoveryEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
 
@@ -439,9 +440,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       <button class="text-button back-link" type="button" @click="setView('login')">{{ coreMessages.backToLogin }}</button>
     </form>
 
-    <form v-else-if="activeView === 'reset-password'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else-if="activeView === 'reset-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="resetPasswordValue" :label="coreMessages.newPassword" type="password" :placeholder="coreMessages.createPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
       <AuthField v-model="confirmResetPassword" :label="coreMessages.confirmNewPassword" type="password" :placeholder="coreMessages.repeatPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
@@ -453,9 +454,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       <button class="text-button back-link" type="button" @click="setView('login')">{{ coreMessages.backToLogin }}</button>
     </form>
 
-    <form v-else-if="activeView === 'verify-email'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else-if="activeView === 'verify-email'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="verificationCode" :label="coreMessages.verificationCode" :placeholder="coreMessages.enterSixDigitCode" />
 
@@ -473,9 +474,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </form>
 
-    <form v-else-if="activeView === 'otp'" class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else-if="activeView === 'otp'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="email" :label="coreMessages.emailAddress" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
       <AuthField v-model="otpCode" :label="coreMessages.oneTimePassword" :placeholder="coreMessages.enterSixDigitOtp" />
@@ -490,9 +491,9 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </form>
 
-    <form v-else class="auth-form" @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error">{{ formError }}</div>
-      <div v-if="formMessage" class="alert success">{{ formMessage }}</div>
+    <form v-else class="auth-form" novalidate @submit.prevent="handleSubmit">
+      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
+      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
 
       <AuthField v-model="email" :label="coreMessages.accountEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
       <AuthField v-model="deletePassword" :label="coreMessages.confirmPassword" type="password" :placeholder="coreMessages.enterPassword" autocomplete="current-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
@@ -713,31 +714,61 @@ button {
 
 .alert {
   position: relative;
-  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + 6px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 11px;
+  padding-inline-start: calc(var(--space-3) + 6px);
+  padding-inline-end: var(--space-3);
   border-radius: 10px;
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-relaxed);
+  text-align: start;
   overflow: hidden;
 }
 
 .alert::before {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3.5px;
   background: currentColor;
 }
 
+.alert__icon {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+}
+
+.alert__text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .alert.success {
-  background: color-mix(in srgb, var(--color-success) var(--alpha-08), transparent);
-  border: 1px solid color-mix(in srgb, var(--color-success) var(--alpha-20), transparent);
-  color: var(--color-success);
+  background: color-mix(in srgb, #16a34a 16%, var(--gray-1));
+  border: 1px solid color-mix(in srgb, #22c55e 42%, var(--gray-4));
+  color: #86efac;
 }
 
 .alert.error {
-  background: color-mix(in srgb, var(--color-danger) var(--alpha-08), transparent);
-  border: 1px solid color-mix(in srgb, var(--color-danger) var(--alpha-16), transparent);
-  color: var(--color-danger);
+  background: color-mix(in srgb, #dc2626 18%, var(--gray-1));
+  border: 1px solid color-mix(in srgb, #f87171 45%, var(--gray-4));
+  color: #fecaca;
+}
+
+[data-theme='light'] .alert.success {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+[data-theme='light'] .alert.error {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 
 .success-box {
