@@ -5,7 +5,8 @@
  * workspace has a billing customer, and "Upgrade" on Free. Members see the details and who manages billing.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import WorkspacePlanPicker from './WorkspacePlanPicker.vue'
 import { PLAN_NAMES } from '../../config/pricing'
 import {
   checkoutReturnFrom,
@@ -16,7 +17,7 @@ import {
   type WorkspacePlanDetails
 } from '../../services/billing'
 import { billingMessages, billingStatusText } from '../../services/billing-messages'
-import { localizedPath, type WebLocale } from '../../services/locale'
+import type { WebLocale } from '../../services/locale'
 import type { Workspace } from '../../services/workspaces'
 
 const props = defineProps<{
@@ -64,8 +65,7 @@ const usageText = computed(() => {
 })
 
 const showPortal = computed(() => manager.value && details.value?.billing.configured === true && details.value.billing.hasCustomer)
-const showUpgrade = computed(() => manager.value && details.value?.plan === 'free')
-const pricingHref = computed(() => localizedPath(props.locale, '/pricing') + '?workspace=' + encodeURIComponent(props.workspaceId))
+const showPicker = computed(() => manager.value && details.value !== null && details.value.plan !== 'team')
 
 async function load(): Promise<void> {
   if (!props.workspaceId) return
@@ -146,7 +146,7 @@ watch(() => props.workspaceId, () => void load())
         <dd data-testid="billing-usage">{{ usageText }}</dd>
       </div>
     </dl>
-    <div v-if="details" class="billing-panel__actions">
+    <div v-if="details && showPortal" class="billing-panel__actions">
       <button
         v-if="showPortal"
         type="button"
@@ -155,14 +155,15 @@ watch(() => props.workspaceId, () => void load())
         data-testid="billing-manage"
         @click="manage"
       >{{ portalBusy ? copy.opening : copy.manageBilling }}</button>
-      <RouterLink
-        v-if="showUpgrade"
-        class="billing-panel__button"
-        :class="{ 'billing-panel__button--secondary': showPortal }"
-        :to="pricingHref"
-        data-testid="billing-upgrade"
-      >{{ copy.upgrade }}</RouterLink>
     </div>
+    <WorkspacePlanPicker
+      v-if="showPicker && details"
+      :locale="locale"
+      :workspace-id="workspaceId"
+      :current-plan="details.plan"
+      :configured="details.billing.configured === true"
+      @not-configured="load"
+    />
     <p v-if="portalError" class="billing-panel__error" role="alert" data-testid="billing-portal-error">{{ portalError }}</p>
     <p v-if="details && !manager" class="billing-panel__muted" data-testid="billing-admin-only">{{ copy.adminOnly }}</p>
   </section>
@@ -177,7 +178,6 @@ watch(() => props.workspaceId, () => void load())
   padding: 20px;
   border: 1px solid var(--color-border, var(--gray-4));
   border-radius: 12px;
-  max-inline-size: 44rem;
 }
 .billing-panel__title {
   margin: 0;
@@ -186,7 +186,11 @@ watch(() => props.workspaceId, () => void load())
 }
 .billing-panel__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: start;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--gray-2, transparent);
   gap: var(--space-3) var(--space-4);
   margin: 0;
 }

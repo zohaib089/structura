@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import { localizedPath, type WebLocale } from '../../services/locale'
+import { workspaceBillingPath } from '../../services/dashboard-routes'
 import { pricingMessages } from '../../services/pricing-messages'
 import ProBadge from '../ui/ProBadge.vue'
 
@@ -28,9 +29,9 @@ const props = withDefaults(
 
 const copy = computed(() => pricingMessages(props.locale))
 const pricingHref = computed(() => {
-  const base = localizedPath(props.locale, '/pricing')
   const id = props.workspaceId?.trim()
-  return id ? base + '?workspace=' + encodeURIComponent(id) : base
+  // Signed-in workspace users stay in the dashboard; the public pricing page is only for logged-out visitors.
+  return id ? workspaceBillingPath(props.locale, id) : localizedPath(props.locale, '/pricing')
 })
 </script>
 

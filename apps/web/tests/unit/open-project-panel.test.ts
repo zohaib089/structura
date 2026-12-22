@@ -192,7 +192,7 @@ describe('OpenProjectPanel local browser scan + save', () => {
     expect(dialog!.textContent).toContain('3')
     const upgradeLink = document.body.querySelector('[data-testid="notice-dialog-upgrade"]') as HTMLAnchorElement | null
     expect(upgradeLink).not.toBeNull()
-    expect(upgradeLink!.getAttribute('href')).toBe('/en/pricing')
+    expect(upgradeLink!.getAttribute('href')).toMatch(/^\/en\/w\/[^/]+\/billing$/)
   })
 
   it('falls back to server upload on a paid workspace when local scan hits browser limits', async () => {

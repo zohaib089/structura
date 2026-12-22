@@ -80,11 +80,11 @@ function formatDate(value: string) {
     <EmptyState v-else-if="scans.length === 0" :title="messages.scanListEmpty" />
 
     <ul v-else class="rows">
-      <li v-for="scan in scans" :key="scan.id">
+      <li v-for="scan in scans" :key="scan.id" class="scan-item" :class="{ selected: selectedScanId === scan.id }" data-testid="scan-row">
         <button
           type="button"
           class="scan-row"
-          :class="{ selected: selectedScanId === scan.id }"
+          :aria-current="selectedScanId === scan.id ? 'true' : undefined"
           @click="emit('select', scan.id)"
         >
           <span class="scan-source">{{ messages.scanSourceLabel(scan) }}</span>
@@ -104,15 +104,15 @@ function formatDate(value: string) {
               :loading="deletingId === scan.id"
               :disabled="deletingId !== null"
               :aria-describedby="'scan-delete-q-' + scan.id"
-              @click="confirmDelete(scan.id)"
+              @click.stop="confirmDelete(scan.id)"
             >
               {{ deletingId === scan.id ? sharedMessages.scanDeleting : sharedMessages.scanDeleteYes }}
             </Button>
-            <Button variant="secondary" size="sm" data-testid="scan-delete-cancel" :disabled="deletingId !== null" @click="confirmingId = null">
+            <Button variant="secondary" size="sm" data-testid="scan-delete-cancel" :disabled="deletingId !== null" @click.stop="confirmingId = null">
               {{ sharedMessages.scanDeleteCancel }}
             </Button>
           </template>
-          <Button v-else variant="ghost" size="sm" data-testid="scan-delete-button" @click="askDelete(scan.id)">
+          <Button v-else variant="secondary" size="sm" class="scan-delete__trigger" data-testid="scan-delete-button" @click.stop="askDelete(scan.id)">
             {{ sharedMessages.scanDelete }}
           </Button>
           <p v-if="deleteErrorId === scan.id" class="scan-delete__error" role="alert" data-testid="scan-delete-error">
@@ -161,8 +161,30 @@ function formatDate(value: string) {
   border-top: 1px solid var(--color-border);
 }
 
+.scan-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline-end: var(--space-4);
+}
+
+.scan-item:hover {
+  background: var(--gray-3);
+}
+
+.scan-item.selected {
+  background: color-mix(in srgb, var(--color-brand-amber-ui) var(--alpha-08), var(--color-surface));
+  box-shadow: inset 2px 0 0 var(--color-brand-amber-ui);
+}
+
+:dir(rtl) .scan-item.selected {
+  box-shadow: inset -2px 0 0 var(--color-brand-amber-ui);
+}
+
 .scan-row {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: grid;
   gap: var(--space-1);
   text-align: start;
@@ -175,13 +197,9 @@ function formatDate(value: string) {
   color: inherit;
 }
 
-.scan-row:hover {
-  background: var(--gray-3);
-}
-
-.scan-row.selected {
-  background: color-mix(in srgb, var(--color-brand-amber-ui) var(--alpha-08), var(--color-surface));
-  box-shadow: inset 2px 0 0 var(--color-brand-amber-ui);
+.scan-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .scan-source {
@@ -199,11 +217,30 @@ function formatDate(value: string) {
 }
 
 .scan-delete {
+  flex: 0 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-3);
+}
+
+.scan-delete__trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
+  color: var(--color-danger);
+}
+
+@media (max-width: 560px) {
+  .scan-item {
+    flex-wrap: wrap;
+    padding-block-end: var(--space-3);
+  }
+  .scan-delete {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-inline-start: var(--space-4);
+  }
 }
 
 .scan-delete__question {
@@ -214,6 +251,7 @@ function formatDate(value: string) {
 
 .scan-delete__error {
   flex-basis: 100%;
+  text-align: end;
   margin: 0;
   color: var(--color-danger);
   font-size: var(--text-12);

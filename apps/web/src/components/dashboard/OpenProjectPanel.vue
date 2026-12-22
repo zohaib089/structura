@@ -14,8 +14,8 @@ import { validateZipUpload } from '../../services/upload-archive'
 import { scanMessages } from '../../services/scan-messages'
 import { fillLocalScanText, localScanMessages } from '../../services/local-scan-messages'
 import { dashboardMessages } from '../../services/dashboard-messages'
-import { scanOpenPath, workspaceScansPath } from '../../services/dashboard-routes'
-import { localizedPath, type WebLocale } from '../../services/locale'
+import { scanOpenPath, workspaceScansPath, workspaceBillingPath } from '../../services/dashboard-routes'
+import type { WebLocale } from '../../services/locale'
 import { useScanRun } from '../../composables/useScanRun'
 import { useToast } from '../../composables/useToast'
 import { isScanInFlight } from '../../services/scan-step-display'
@@ -203,7 +203,7 @@ function saveFailureNotice(result: Extract<SaveScanResult, { ok: false }>): {
         text: fillLocalScanText(localMessages.value.localScanSaveErrPlanLimit, {
           limit: new Intl.NumberFormat(props.locale).format(limit)
         }),
-        upgradePath: localizedPath(props.locale, '/pricing')
+        upgradePath: workspaceBillingPath(props.locale, props.workspaceId)
       }
     }
     case 'signed-out':

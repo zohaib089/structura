@@ -110,7 +110,7 @@ test('shows the Pro upgrade card on 403 PLAN_UPGRADE_REQUIRED', async ({ page })
   await page.goto(comparePath('en'))
   const upgrade = page.getByTestId('compare-overview-upgrade')
   await expect(upgrade).toContainText('Compare project totals with Pro')
-  await expect(upgrade.getByRole('link', { name: 'Upgrade to Pro' })).toHaveAttribute('href', '/en/pricing?workspace=workspace-1')
+  await expect(upgrade.getByRole('link', { name: 'Upgrade to Pro' })).toHaveAttribute('href', '/en/w/workspace-1/billing')
   await upgrade.screenshot(shot('free-403-upgrade-crop.png'))
 })
 

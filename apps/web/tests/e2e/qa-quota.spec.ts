@@ -79,7 +79,7 @@ test('Free: counts down three questions, then shows Upgrade to Pro', async ({ pa
   const upgrade = page.getByTestId('ask-limit').getByTestId('pro-upgrade-link')
   await expect(upgrade).toHaveText('Upgrade to Pro')
   await upgrade.click()
-  await expect(page).toHaveURL(/\/en\/pricing\?workspace=workspace-1$/)
+  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
 })
 
 test('Free in Urdu: the at-limit card reads right to left', async ({ page }) => {
