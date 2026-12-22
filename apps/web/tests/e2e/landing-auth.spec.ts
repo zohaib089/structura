@@ -61,7 +61,8 @@ test('landing page presents the product, the three calls to action and its secti
 
   const hero = page.locator('#top')
   await expect(hero.getByRole('link', { name: 'Try the viewer' })).toBeVisible()
-  await expect(hero.getByRole('link', { name: 'Self-host' })).toBeVisible()
+  await expect(hero.getByRole('link', { name: 'Self-host' })).toHaveCount(0)
+  await expect(page.locator('#self-host')).toHaveCount(0)
   await expect(hero.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', BRAND.repoUrl)
   await expect(page.locator('[data-testid="landing-radial"]')).toBeVisible()
   await expect(page.getByText('Sample data — a made-up project')).toBeVisible()

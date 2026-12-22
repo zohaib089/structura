@@ -28,6 +28,7 @@ const props = defineProps<{
   initialScanId?: string | null
   projectId?: string | null
   initialInsightView?: InsightView
+  canDeleteScans?: boolean
 }>()
 
 const router = useRouter()
@@ -166,6 +167,11 @@ function onScanFinished(scan: Scan) {
   if (scan.status === 'succeeded') selectedScanId.value = scan.id
 }
 
+function onScanDeleted(scanId: string) {
+  scans.value = scans.value.filter(scan => scan.id !== scanId)
+  if (selectedScanId.value === scanId) selectedScanId.value = scans.value[0]?.id ?? null
+}
+
 function selectScan(scanId: string) {
   selectedScanId.value = scanId
   insightView.value = 'report'
@@ -234,6 +240,9 @@ watch(
       :selected-scan-id="selectedScanId"
       @refresh="loadScans"
       @select="selectScan"
+      :can-delete="canDeleteScans"
+      :workspace-id="workspaceId"
+      @deleted="onScanDeleted"
     />
 
     <div

@@ -6,7 +6,7 @@ export const zhHans: LandingStrings = {
   skipLink: '跳到正文',
   homeLabel: '{name} 首页',
   nav: { label: '主导航', product: '产品', how: '工作原理', docs: '文档', githubLabel: 'GitHub 上的 {name}' },
-  cta: { viewer: '试用查看器', selfHost: '自托管', scan: '扫描项目', projects: '前往你的项目', selfHostGuide: '自托管指南' },
+  cta: { viewer: '试用查看器', scan: '扫描项目', projects: '前往你的项目' },
   hero: {
     eyebrow: '{name} \u00b7 本地优先',
     titleLead: '看清代码如何组织 \u2014 ',
@@ -105,17 +105,8 @@ export const zhHans: LandingStrings = {
       ['你要求忽略的文件 ', '（如 node_modules）', '已列出']
     ]
   },
-  selfHost: {
-    kicker: '自托管',
-    title: '在你自己的电脑或服务器上运行。',
-    lead: '{name} 本地优先。自行托管，代码永远不会离开你的网络。',
-    bullets: ['使用 Docker Compose 运行', '数据和访问规则由你掌握', '源代码托管在 GitHub'],
-    terminalLabel: '启动命令示例',
-    terminalBadge: '示意',
-    comments: ['# 1. 获取 {name}', '# 2. 启动', '# 3. 打开']
-  },
   closing: { title: '准备好把项目看成一张地图了吗？', lead: '先在浏览器中试用示例，或自行托管。' },
-  footer: { label: '页脚', docs: '文档', selfHost: '自托管', resources: '资源' },
+  footer: { label: '页脚', docs: '文档', resources: '资源' },
   severity: { critical: '严重', high: '高', medium: '中', low: '低', info: '无问题' },
   linkKind: { extracted: '在代码中找到', inferred: '推断', unresolved: '无法确认', start: '入口点' }
 }

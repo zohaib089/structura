@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Scan } from '../../api/scans'
+import { computed, ref } from 'vue'
+import { deleteScan, type Scan } from '../../api/scans'
 import Button from '../ui/Button.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import ErrorState from '../ui/ErrorState.vue'
@@ -16,15 +16,43 @@ const props = defineProps<{
   loading: boolean
   error: string
   selectedScanId: string | null
+  /** Owners and admins: show Delete with inline confirmation. Needs workspaceId. */
+  canDelete?: boolean
+  workspaceId?: string
 }>()
 
 const emit = defineEmits<{
   refresh: []
   select: [scanId: string]
+  deleted: [scanId: string]
 }>()
 
 const messages = computed(() => scanMessages(props.locale))
 const sharedMessages = computed(() => dashboardMessages(props.locale))
+
+const confirmingId = ref<string | null>(null)
+const deletingId = ref<string | null>(null)
+const deleteErrorId = ref<string | null>(null)
+
+function askDelete(scanId: string) {
+  confirmingId.value = scanId
+  deleteErrorId.value = null
+}
+
+async function confirmDelete(scanId: string) {
+  if (!props.workspaceId || deletingId.value) return
+  deletingId.value = scanId
+  deleteErrorId.value = null
+  try {
+    await deleteScan(props.workspaceId, scanId)
+    confirmingId.value = null
+    emit('deleted', scanId)
+  } catch {
+    deleteErrorId.value = scanId
+  } finally {
+    deletingId.value = null
+  }
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -66,6 +94,31 @@ function formatDate(value: string) {
           </span>
           <span v-if="scan.status === 'failed' && scan.errorMessage" class="scan-error">{{ scan.errorMessage }}</span>
         </button>
+        <div v-if="canDelete && workspaceId" class="scan-delete" data-testid="scan-delete">
+          <template v-if="confirmingId === scan.id">
+            <span :id="'scan-delete-q-' + scan.id" class="scan-delete__question">{{ sharedMessages.scanDeleteConfirm }}</span>
+            <Button
+              variant="danger"
+              size="sm"
+              data-testid="scan-delete-yes"
+              :loading="deletingId === scan.id"
+              :disabled="deletingId !== null"
+              :aria-describedby="'scan-delete-q-' + scan.id"
+              @click="confirmDelete(scan.id)"
+            >
+              {{ deletingId === scan.id ? sharedMessages.scanDeleting : sharedMessages.scanDeleteYes }}
+            </Button>
+            <Button variant="secondary" size="sm" data-testid="scan-delete-cancel" :disabled="deletingId !== null" @click="confirmingId = null">
+              {{ sharedMessages.scanDeleteCancel }}
+            </Button>
+          </template>
+          <Button v-else variant="ghost" size="sm" data-testid="scan-delete-button" @click="askDelete(scan.id)">
+            {{ sharedMessages.scanDelete }}
+          </Button>
+          <p v-if="deleteErrorId === scan.id" class="scan-delete__error" role="alert" data-testid="scan-delete-error">
+            {{ sharedMessages.scanDeleteError }}
+          </p>
+        </div>
       </li>
     </ul>
   </section>
@@ -141,6 +194,28 @@ function formatDate(value: string) {
   flex-wrap: wrap;
   gap: var(--space-3);
   color: var(--color-text-secondary);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+
+.scan-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.scan-delete__question {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--font-weight-semibold);
+}
+
+.scan-delete__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-danger);
   font-size: var(--text-12);
   line-height: var(--text-12-lh);
 }

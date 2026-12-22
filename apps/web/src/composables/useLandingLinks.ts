@@ -45,7 +45,6 @@ export function useLandingLinks() {
     /** In-page anchors (#how) work on the landing page; other pages link back to it. */
     section: (hash: string) => (isLandingHome(route.name) ? hash : localizedPath(locale.value, '/') + hash),
     docs: LANDING_LINKS.docsUrl,
-    selfHostDocs: LANDING_LINKS.selfHostDocsUrl,
     repo: LANDING_LINKS.repoUrl
   }
 }

@@ -6,7 +6,7 @@ export const ur: LandingStrings = {
   skipLink: 'مواد پر جائیں',
   homeLabel: '{name} ہوم',
   nav: { label: 'مرکزی', product: 'پروڈکٹ', how: 'یہ کیسے کام کرتا ہے', docs: 'دستاویزات', githubLabel: 'GitHub پر {name}' },
-  cta: { viewer: 'ویور آزمائیں', selfHost: 'خود ہوسٹ کریں', scan: 'پروجیکٹ اسکین کریں', projects: 'اپنے پروجیکٹس پر جائیں', selfHostGuide: 'سیلف ہوسٹ گائیڈ' },
+  cta: { viewer: 'ویور آزمائیں', scan: 'پروجیکٹ اسکین کریں', projects: 'اپنے پروجیکٹس پر جائیں' },
   hero: {
     eyebrow: '{name} \u00b7 پہلے لوکل',
     titleLead: 'دیکھیں آپ کا کوڈ کیسے جڑا ہے \u2014 ',
@@ -105,17 +105,8 @@ export const ur: LandingStrings = {
       ['فائلیں جنہیں آپ نے نظر انداز کرنے کو کہا ', '(مثلاً node_modules)', 'درج']
     ]
   },
-  selfHost: {
-    kicker: 'سیلف ہوسٹ',
-    title: 'اسے اپنے کمپیوٹر یا سرور پر چلائیں۔',
-    lead: '{name} پہلے لوکل ہے۔ اسے خود ہوسٹ کریں اور آپ کا کوڈ کبھی آپ کے نیٹ ورک سے باہر نہیں جاتا۔',
-    bullets: ['Docker Compose کے ساتھ چلتا ہے', 'آپ کا ڈیٹا اور رسائی کے اصول آپ کے پاس رہتے ہیں', 'سورس کوڈ GitHub پر ہے'],
-    terminalLabel: 'شروع کرنے کی مثالی کمانڈز',
-    terminalBadge: 'مثالی',
-    comments: ['# 1. {name} حاصل کریں', '# 2. شروع کریں', '# 3. کھولیں']
-  },
   closing: { title: 'اپنے پروجیکٹ کو نقشے کی صورت میں دیکھنے کے لیے تیار ہیں؟', lead: 'پہلے اپنے براؤزر میں نمونہ آزمائیں، یا اسے خود ہوسٹ کریں۔' },
-  footer: { label: 'فوٹر', docs: 'دستاویزات', selfHost: 'خود ہوسٹ کریں', resources: 'وسائل' },
+  footer: { label: 'فوٹر', docs: 'دستاویزات', resources: 'وسائل' },
   severity: { critical: 'سنگین', high: 'زیادہ', medium: 'درمیانہ', low: 'کم', info: 'کوئی مسئلہ نہیں' },
   linkKind: { extracted: 'کوڈ میں ملا', inferred: 'ممکنہ', unresolved: 'تصدیق نہ ہو سکی', start: 'انٹری پوائنٹ' }
 }

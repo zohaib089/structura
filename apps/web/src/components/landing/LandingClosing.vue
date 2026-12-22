@@ -21,7 +21,6 @@ const links = useLandingLinks()
       <p class="landing-lead closing__lead">{{ copy.closing.lead }}</p>
       <div class="closing__ctas">
         <LandingCta :to="links.viewer.value" variant="amber" size="lg">{{ copy.cta.viewer }}</LandingCta>
-        <LandingCta to="#self-host" variant="ghost" size="lg">{{ copy.cta.selfHost }}</LandingCta>
         <LandingCta :to="links.repo" variant="ghost" size="lg"><GithubMark />{{ copy.cta.github }}</LandingCta>
       </div>
     </div>
@@ -34,7 +33,7 @@ const links = useLandingLinks()
   border-block-start: 1px solid var(--gray-4);
   text-align: center;
 }
-/* The CTA band: a navy panel with the hero's rings and glow, dark in both themes like the self-host band. */
+/* The CTA band: a navy panel with the hero's rings and glow, dark in both themes. */
 .closing__card {
   position: relative;
   isolation: isolate;

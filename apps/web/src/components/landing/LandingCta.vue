@@ -2,7 +2,7 @@
 /**
  * LandingCta - the one button pattern on the marketing page.
  *  amber   = the single marketing primary ("Try the viewer"). Marketing only.
- *  neutral = product-style primary (nav "Scan a project", self-host band).
+ *  neutral = product-style primary (nav "Scan a project", navy band).
  *  ghost   = secondary.
  * `to` starting with "/" is an in-app route; anything else is a plain link (hash or external).
  */

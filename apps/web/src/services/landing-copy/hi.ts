@@ -6,7 +6,7 @@ export const hi: LandingStrings = {
   skipLink: 'सामग्री पर जाएँ',
   homeLabel: '{name} होम',
   nav: { label: 'मुख्य', product: 'प्रोडक्ट', how: 'यह कैसे काम करता है', docs: 'दस्तावेज़', githubLabel: 'GitHub पर {name}' },
-  cta: { viewer: 'व्यूअर आज़माएँ', selfHost: 'खुद होस्ट करें', scan: 'प्रोजेक्ट स्कैन करें', projects: 'अपने प्रोजेक्ट पर जाएँ', selfHostGuide: 'सेल्फ़-होस्ट गाइड' },
+  cta: { viewer: 'व्यूअर आज़माएँ', scan: 'प्रोजेक्ट स्कैन करें', projects: 'अपने प्रोजेक्ट पर जाएँ' },
   hero: {
     eyebrow: '{name} \u00b7 लोकल-फ़र्स्ट',
     titleLead: 'देखें कि आपका कोड कैसे जुड़ा है \u2014 ',
@@ -105,17 +105,8 @@ export const hi: LandingStrings = {
       ['फ़ाइलें जिन्हें आपने अनदेखा करने को कहा ', '(जैसे node_modules)', 'सूचीबद्ध']
     ]
   },
-  selfHost: {
-    kicker: 'सेल्फ़-होस्ट',
-    title: 'इसे अपने कंप्यूटर या सर्वर पर चलाएँ।',
-    lead: '{name} लोकल-फ़र्स्ट है। इसे खुद होस्ट करें और आपका कोड कभी आपके नेटवर्क से बाहर नहीं जाता।',
-    bullets: ['Docker Compose के साथ चलता है', 'आपका डेटा और एक्सेस नियम आपके पास रहते हैं', 'सोर्स कोड GitHub पर है'],
-    terminalLabel: 'शुरू करने के उदाहरण कमांड',
-    terminalBadge: 'उदाहरण',
-    comments: ['# 1. {name} प्राप्त करें', '# 2. शुरू करें', '# 3. खोलें']
-  },
   closing: { title: 'अपने प्रोजेक्ट को नक्शे के रूप में देखने के लिए तैयार हैं?', lead: 'पहले अपने ब्राउज़र में नमूना आज़माएँ, या इसे खुद होस्ट करें।' },
-  footer: { label: 'फ़ुटर', docs: 'दस्तावेज़', selfHost: 'खुद होस्ट करें', resources: 'संसाधन' },
+  footer: { label: 'फ़ुटर', docs: 'दस्तावेज़', resources: 'संसाधन' },
   severity: { critical: 'गंभीर', high: 'उच्च', medium: 'मध्यम', low: 'कम', info: 'कोई समस्या नहीं' },
   linkKind: { extracted: 'कोड में मिली', inferred: 'संभावित', unresolved: 'पुष्टि नहीं हो सकी', start: 'एंट्री पॉइंट' }
 }

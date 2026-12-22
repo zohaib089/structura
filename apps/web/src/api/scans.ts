@@ -190,6 +190,19 @@ export async function createUploadScan(
   return parseScan(result.scan)
 }
 
+/** DELETE /api/workspaces/:workspaceId/scans/:scanId (owners and admins). Accepts 204 or { success: true }. */
+export async function deleteScan(workspaceId: string, scanId: string): Promise<void> {
+  const session = getCurrentSession()
+  if (!session) throw new Error('Your session has expired. Please sign in again.')
+  const response = await fetch(`/api${workspacePath(workspaceId)}/${encodeURIComponent(scanId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${session.token}` }
+  })
+  if (response.status === 204) return
+  const result = await readJsonResponse(response)
+  if (!response.ok || result.success !== true) throw new Error(apiFailureMessage(result, response.status))
+}
+
 export async function getScan(workspaceId: string, scanId: string): Promise<Scan> {
   const result = await requestJson(
     `${workspacePath(workspaceId)}/${encodeURIComponent(scanId)}`

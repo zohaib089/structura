@@ -6,7 +6,7 @@ export const pt: LandingStrings = {
   skipLink: 'Saltar para o conteúdo',
   homeLabel: 'Início do {name}',
   nav: { label: 'Principal', product: 'Produto', how: 'Como funciona', docs: 'Documentação', githubLabel: '{name} no GitHub' },
-  cta: { viewer: 'Experimentar o visualizador', selfHost: 'Alojar localmente', scan: 'Analisar um projeto', projects: 'Ir para os seus projetos', selfHostGuide: 'Guia de alojamento' },
+  cta: { viewer: 'Experimentar o visualizador', scan: 'Analisar um projeto', projects: 'Ir para os seus projetos' },
   hero: {
     eyebrow: '{name} \u00b7 primeiro local',
     titleLead: 'Veja como o seu código se encaixa \u2014 ',
@@ -105,17 +105,8 @@ export const pt: LandingStrings = {
       ['Ficheiros que pediu para ignorar ', '(p. ex. node_modules)', 'listados']
     ]
   },
-  selfHost: {
-    kicker: 'Alojamento próprio',
-    title: 'Execute-o no seu computador ou servidor.',
-    lead: 'O {name} funciona primeiro em local. Aloje-o você mesmo e o seu código nunca sai da sua rede.',
-    bullets: ['Funciona com Docker Compose', 'Mantém os seus dados e as suas regras de acesso', 'O código-fonte está no GitHub'],
-    terminalLabel: 'Exemplo de comandos de arranque',
-    terminalBadge: 'Ilustrativo',
-    comments: ['# 1. obter o {name}', '# 2. iniciar', '# 3. abrir']
-  },
   closing: { title: 'Pronto para ver o seu projeto como um mapa?', lead: 'Experimente primeiro um exemplo no navegador, ou aloje-o você mesmo.' },
-  footer: { label: 'Rodapé', docs: 'Documentação', selfHost: 'Alojar localmente', resources: 'Recursos' },
+  footer: { label: 'Rodapé', docs: 'Documentação', resources: 'Recursos' },
   severity: { critical: 'Crítico', high: 'Alto', medium: 'Médio', low: 'Baixo', info: 'Sem problemas' },
   linkKind: { extracted: 'Encontrada no código', inferred: 'Provável', unresolved: 'Não confirmada', start: 'Ponto de entrada' }
 }

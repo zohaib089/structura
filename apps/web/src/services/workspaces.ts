@@ -425,7 +425,11 @@ export const WORKSPACE_AUDIT_ACTIONS = [
   'member.role_changed',
   'member.removed',
   'ownership.transferred',
-  'project.access_changed'
+  'project.access_changed',
+  'project.created',
+  'project.deleted',
+  'scan.created',
+  'scan.deleted'
 ] as const
 
 export type WorkspaceAuditAction = (typeof WORKSPACE_AUDIT_ACTIONS)[number]

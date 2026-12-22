@@ -52,7 +52,6 @@ const inspectBody = computed(() =>
           {{ copy.cta.viewer }} <ArrowRight class="cta-arrow" aria-hidden="true" />
         </LandingCta>
         <LandingCta :to="links.localScan.value" variant="ghost" size="lg" data-testid="hero-local-scan">{{ localScanLabel }}</LandingCta>
-        <LandingCta to="#self-host" variant="ghost" size="lg">{{ copy.cta.selfHost }}</LandingCta>
         <LandingCta :to="links.repo" variant="ghost" size="lg"><GithubMark />{{ copy.cta.github }}</LandingCta>
       </div>
       <RouterLink v-if="links.app.value" :to="links.app.value.to" class="landing-hero__scan">

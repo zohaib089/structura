@@ -131,7 +131,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
             path: 'settings',
             name: 'workspace-settings',
             component: dashboardView,
-            meta: { dashboardSection: 'settings' }
+            meta: { dashboardSection: 'settings' },
+            // Legacy "Plan & billing" links pointed at settings#billing: send them to the dedicated page.
+            beforeEnter: to =>
+              to.hash === '#billing'
+                ? { name: 'workspace-billing', params: to.params, query: to.query, hash: '' }
+                : true
+          },
+          {
+            path: 'billing',
+            name: 'workspace-billing',
+            component: dashboardView,
+            meta: { dashboardSection: 'billing' }
           },
           {
             path: 'members',

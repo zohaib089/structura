@@ -12,7 +12,6 @@ import LandingHero from '../components/landing/LandingHero.vue'
 import LandingHow from '../components/landing/LandingHow.vue'
 import LandingNav from '../components/landing/LandingNav.vue'
 import LandingProof from '../components/landing/LandingProof.vue'
-import LandingSelfHost from '../components/landing/LandingSelfHost.vue'
 import { useToast } from '../composables/useToast'
 import { useLandingCopy } from '../composables/useLandingCopy'
 
@@ -73,7 +72,6 @@ onBeforeUnmount(() => {
       <LandingHow />
       <LandingConnections />
       <LandingCoverage />
-      <LandingSelfHost />
       <LandingClosing />
     </main>
     <LandingFooter />

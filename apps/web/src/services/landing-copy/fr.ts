@@ -6,7 +6,7 @@ export const fr: LandingStrings = {
   skipLink: 'Aller au contenu',
   homeLabel: 'Accueil {name}',
   nav: { label: 'Principal', product: 'Produit', how: 'Fonctionnement', docs: 'Documentation', githubLabel: '{name} sur GitHub' },
-  cta: { viewer: 'Essayer la visionneuse', selfHost: 'Auto-héberger', scan: 'Analyser un projet', projects: 'Voir vos projets', selfHostGuide: 'Guide d\u2019auto-hébergement' },
+  cta: { viewer: 'Essayer la visionneuse', scan: 'Analyser un projet', projects: 'Voir vos projets' },
   hero: {
     eyebrow: '{name} \u00b7 local d\u2019abord',
     titleLead: 'Voyez comment votre code s\u2019articule \u2014 ',
@@ -105,17 +105,8 @@ export const fr: LandingStrings = {
       ['Fichiers que vous avez demandé d\u2019ignorer ', '(p. ex. node_modules)', 'listés']
     ]
   },
-  selfHost: {
-    kicker: 'Auto-hébergement',
-    title: 'Exécutez-le sur votre ordinateur ou votre serveur.',
-    lead: '{name} fonctionne d\u2019abord en local. Hébergez-le vous-même : votre code ne quitte jamais votre réseau.',
-    bullets: ['Fonctionne avec Docker Compose', 'Vous gardez vos données et vos règles d\u2019accès', 'Le code source est sur GitHub'],
-    terminalLabel: 'Exemple de commandes de démarrage',
-    terminalBadge: 'Illustratif',
-    comments: ['# 1. récupérer {name}', '# 2. le démarrer', '# 3. l\u2019ouvrir']
-  },
   closing: { title: 'Prêt à voir votre projet sous forme de carte ?', lead: 'Essayez d\u2019abord un exemple dans votre navigateur, ou hébergez-le vous-même.' },
-  footer: { label: 'Pied de page', docs: 'Documentation', selfHost: 'Auto-héberger', resources: 'Ressources' },
+  footer: { label: 'Pied de page', docs: 'Documentation', resources: 'Ressources' },
   severity: { critical: 'Critique', high: 'Élevé', medium: 'Moyen', low: 'Faible', info: 'Aucun problème' },
   linkKind: { extracted: 'Trouvé dans le code', inferred: 'Probable', unresolved: 'Non confirmé', start: 'Point d\u2019entrée' }
 }

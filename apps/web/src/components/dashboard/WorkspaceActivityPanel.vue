@@ -3,6 +3,10 @@ import { computed, ref, watch, type Component } from 'vue'
 import {
   BadgeCheck,
   Crown,
+  FilePlus2,
+  FileX2,
+  FolderMinus,
+  FolderPlus,
   Lock,
   MailPlus,
   MailX,
@@ -78,7 +82,11 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'member.role_changed': BadgeCheck,
   'member.removed': UserMinus,
   'ownership.transferred': Crown,
-  'project.access_changed': Lock
+  'project.access_changed': Lock,
+  'project.created': FolderPlus,
+  'project.deleted': FolderMinus,
+  'scan.created': FilePlus2,
+  'scan.deleted': FileX2
 }
 
 const rows = computed<ActivityRow[]>(() =>

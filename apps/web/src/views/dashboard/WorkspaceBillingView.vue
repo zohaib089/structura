@@ -1,0 +1,38 @@
+<script setup lang="ts">
+/**
+ * Plan & billing page (/:locale/w/:workspace/billing): its own heading and the workspace billing panel,
+ * kept apart from Settings. Stripe checkout returns (?checkout=success|canceled) are handled by the panel.
+ */
+import { computed } from 'vue'
+import WorkspaceBillingPanel from '../../components/dashboard/WorkspaceBillingPanel.vue'
+import { dashboardMessages } from '../../services/dashboard-messages'
+import type { WebLocale } from '../../services/locale'
+import type { Workspace } from '../../services/workspaces'
+
+const props = defineProps<{
+  locale: WebLocale
+  workspaceId: string
+  workspaceName: string
+  role: Workspace['role']
+}>()
+
+const messages = computed(() => dashboardMessages(props.locale))
+</script>
+
+<template>
+  <section class="billing-section" data-testid="workspace-billing-view">
+    <p class="eyebrow">{{ workspaceName }}</p>
+    <p>{{ messages.billingDescription }}</p>
+    <WorkspaceBillingPanel :locale="locale" :workspace-id="workspaceId" :role="role" />
+  </section>
+</template>
+
+<style scoped>
+.billing-section {
+  display: grid;
+  gap: 12px;
+}
+.billing-section > p {
+  margin: 0;
+}
+</style>

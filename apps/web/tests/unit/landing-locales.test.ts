@@ -127,9 +127,7 @@ describe('RTL code direction and light navy band palette', () => {
     expect(codes.length).toBe(3)
     for (const code of codes) expect(code.attributes('dir')).toBe('ltr')
     expect(codes[0].text()).toContain("import { auth } from './auth'")
-    const commands = wrapper.findAll('.sh__command')
-    expect(commands.map(c => c.attributes('dir'))).toEqual(['ltr', 'ltr', 'ltr'])
-    expect(commands.map(c => c.text())).toEqual(['git clone <atlasmith-repo-url>', 'docker compose up --build', 'http://localhost:5173'])
+    expect(wrapper.findAll('.sh__command')).toHaveLength(0)
     wrapper.unmount()
   })
 

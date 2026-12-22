@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * WorkspaceBillingPanel - plan, billing status, renewal date and server-scan usage for one workspace,
- * shown in workspace settings. Owners and admins get "Manage billing" (Stripe customer portal) when the
+ * shown on the workspace Plan & billing page. Owners and admins get "Manage billing" (Stripe customer portal) when the
  * workspace has a billing customer, and "Upgrade" on Free. Members see the details and who manages billing.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { PLAN_NAMES } from '../../config/pricing'
 import {
@@ -100,35 +100,17 @@ function dismissReturn(): void {
   void router.replace({ query })
 }
 
-const panel = ref<HTMLElement | null>(null)
-function revealIfLinked(): void {
-  if (route.hash !== '#billing') return
-  const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  // Next frame: the mobile drawer has just closed, so layout has settled before we scroll.
-  requestAnimationFrame(() => panel.value?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }))
-}
-/** Re-tapping "Plan & billing" while already on #billing does not navigate, so reveal again. */
-function onDocumentClick(event: MouseEvent): void {
-  const link = event.target instanceof Element ? event.target.closest('a[href$="#billing"]') : null
-  if (link && route.hash === '#billing') void nextTick(revealIfLinked)
-}
-watch(() => route.hash, revealIfLinked)
-watch(loading, done => { if (!done) void nextTick(revealIfLinked) })
-
 onMounted(() => {
-  document.addEventListener('click', onDocumentClick)
   void load()
-  void nextTick(revealIfLinked)
   if (returnState.value === 'success') {
     window.setTimeout(() => void load(), 3000)
   }
 })
 watch(() => props.workspaceId, () => void load())
-onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 </script>
 
 <template>
-  <section id="billing" ref="panel" class="billing-panel" aria-labelledby="billing-panel-title" data-testid="billing-panel">
+  <section id="billing" class="billing-panel" aria-labelledby="billing-panel-title" data-testid="billing-panel">
     <div
       v-if="returnState"
       class="billing-panel__banner"

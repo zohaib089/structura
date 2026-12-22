@@ -6,7 +6,7 @@ export const it: LandingStrings = {
   skipLink: 'Vai al contenuto',
   homeLabel: 'Home di {name}',
   nav: { label: 'Principale', product: 'Prodotto', how: 'Come funziona', docs: 'Documentazione', githubLabel: '{name} su GitHub' },
-  cta: { viewer: 'Prova il visualizzatore', selfHost: 'Self-hosting', scan: 'Analizza un progetto', projects: 'Vai ai tuoi progetti', selfHostGuide: 'Guida al self-hosting' },
+  cta: { viewer: 'Prova il visualizzatore', scan: 'Analizza un progetto', projects: 'Vai ai tuoi progetti' },
   hero: {
     eyebrow: '{name} \u00b7 prima in locale',
     titleLead: 'Guarda come si incastra il tuo codice \u2014 ',
@@ -105,17 +105,8 @@ export const it: LandingStrings = {
       ['File che hai chiesto di ignorare ', '(ad es. node_modules)', 'elencati']
     ]
   },
-  selfHost: {
-    kicker: 'Self-hosting',
-    title: 'Eseguilo sul tuo computer o server.',
-    lead: '{name} è pensato prima per il locale. Ospitalo tu e il tuo codice non lascia mai la tua rete.',
-    bullets: ['Funziona con Docker Compose', 'Mantieni i tuoi dati e le tue regole di accesso', 'Il codice sorgente è su GitHub'],
-    terminalLabel: 'Esempio di comandi di avvio',
-    terminalBadge: 'Illustrativo',
-    comments: ['# 1. scarica {name}', '# 2. avvialo', '# 3. aprilo']
-  },
   closing: { title: 'Pronto a vedere il tuo progetto come una mappa?', lead: 'Prova prima un esempio nel browser, oppure ospitalo tu.' },
-  footer: { label: 'Piè di pagina', docs: 'Documentazione', selfHost: 'Self-hosting', resources: 'Risorse' },
+  footer: { label: 'Piè di pagina', docs: 'Documentazione', resources: 'Risorse' },
   severity: { critical: 'Critico', high: 'Alto', medium: 'Medio', low: 'Basso', info: 'Nessun problema' },
   linkKind: { extracted: 'Trovato nel codice', inferred: 'Probabile', unresolved: 'Non confermato', start: 'Punto di ingresso' }
 }

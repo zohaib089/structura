@@ -47,8 +47,6 @@ const CONNECTION_ROWS = [
   { kind: 'unresolved' as SampleLinkKind, tag: 'UNRESOLVED', commentLine: '// plugins.ts', codeLine: 'require(process.env.PLUGIN_PATH)' }
 ]
 const COVERAGE_ICONS = ['alert', 'alert', 'check'] as const
-/** Commands follow the repository README (Docker Compose). Shown as Illustrative until the self-host guide is published. */
-const TERMINAL_COMMANDS = ['git clone <atlasmith-repo-url>', 'docker compose up --build', 'http://localhost:5173']
 
 function buildCopy(raw: LandingStrings) {
   const t = deepFill(raw)
@@ -110,16 +108,6 @@ function buildCopy(raw: LandingStrings) {
       barLabel: t.coverage.barLabel,
       checkedPercent: 94.7,
       rows: t.coverage.rows.map(([text, why, count], index) => ({ icon: COVERAGE_ICONS[index], text, why, count }))
-    },
-    selfHost: {
-      kicker: t.selfHost.kicker,
-      title: t.selfHost.title,
-      lead: t.selfHost.lead,
-      bullets: [...t.selfHost.bullets],
-      terminalLabel: t.selfHost.terminalLabel,
-      terminalBadge: t.selfHost.terminalBadge,
-      terminalTitle: 'terminal',
-      terminalLines: TERMINAL_COMMANDS.map((command, index) => ({ comment: t.selfHost.comments[index], command }))
     },
     closing: t.closing,
     footer: { ...t.footer, github: 'GitHub' },

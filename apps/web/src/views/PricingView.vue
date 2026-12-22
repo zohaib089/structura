@@ -31,7 +31,7 @@ import { billingMessages } from '../services/billing-messages'
 import { hostedAppEnabled } from '../hosted-app'
 import { getCurrentSession } from '../services/auth'
 import { listWorkspaces, type Workspace } from '../services/workspaces'
-import { workspaceSettingsPath } from '../services/dashboard-routes'
+import { workspaceBillingPath } from '../services/dashboard-routes'
 import { resolvePlan } from '../services/entitlements'
 import {
   MAX_CHECKOUT_SEATS,
@@ -181,7 +181,7 @@ const signInToUpgradeHref = computed(() => {
   return '/' + locale.value + '/auth/login?redirect=' + encodeURIComponent(back)
 })
 const manageBillingHref = computed(() =>
-  selectedWorkspace.value ? workspaceSettingsPath(locale.value, selectedWorkspace.value.id) + '#billing' : ''
+  selectedWorkspace.value ? workspaceBillingPath(locale.value, selectedWorkspace.value.id) : ''
 )
 const showManageBilling = computed(() => (currentPlan.value === 'pro' || currentPlan.value === 'team') && canManage.value)
 const maxSeatsText = computed(() => numberFormat.value.format(MAX_CHECKOUT_SEATS))
