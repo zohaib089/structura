@@ -14,6 +14,7 @@ import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
 import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
 import WorkspaceBillingPanel from '../components/dashboard/WorkspaceBillingPanel.vue'
 import WeeklyDigestSection from '../components/dashboard/WeeklyDigestSection.vue'
+import ApiTokensSection from '../components/dashboard/ApiTokensSection.vue'
 import { useEntitlements } from '../services/entitlements'
 import { pricingMessages } from '../services/pricing-messages'
 import { compareScansMessages } from '../services/compare-scans-messages'
@@ -402,6 +403,12 @@ onMounted(loadDashboard)
               :role="selectedWorkspace.role"
             />
             <WeeklyDigestSection
+              v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
+              :locale="locale"
+              :workspace-id="selectedWorkspaceId"
+              :role="selectedWorkspace.role"
+            />
+            <ApiTokensSection
               v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
               :locale="locale"
               :workspace-id="selectedWorkspaceId"

@@ -1,0 +1,271 @@
+<script setup lang="ts">
+/** Workspace Settings: owner/admin-only CI/API tokens (create, copy once, list, revoke). Never uses v-html. */
+import { computed, ref, watch } from 'vue'
+import {
+  API_TOKEN_EXPIRY_PRESETS,
+  API_TOKEN_LABEL_MAX,
+  API_TOKEN_SCOPES,
+  createApiToken,
+  deriveApiTokenStatus,
+  listApiTokens,
+  revokeApiToken,
+  type ApiTokenExpiry,
+  type ApiTokenScope,
+  type ApiTokenStatus,
+  type ApiTokenSummary,
+  type CreatedApiToken
+} from '../../api/api-tokens'
+import { apiTokenMessages, type ApiTokenMessages } from '../../services/api-token-messages'
+import type { WebLocale } from '../../services/locale'
+
+const props = defineProps<{
+  locale: WebLocale
+  workspaceId: string
+  role: 'owner' | 'admin' | 'member' | string | null | undefined
+}>()
+
+const copy = computed(() => apiTokenMessages(props.locale))
+const canManage = computed(() => props.role === 'owner' || props.role === 'admin')
+
+const tokens = ref<ApiTokenSummary[]>([])
+const loading = ref(false)
+const loadError = ref('')
+
+const label = ref('')
+const expiresInDays = ref<ApiTokenExpiry>(90)
+const scopes = ref<ApiTokenScope[]>(['scans:read'])
+const touched = ref(false)
+const creating = ref(false)
+const createError = ref('')
+const created = ref<CreatedApiToken | null>(null)
+const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
+
+const confirmingId = ref<string | null>(null)
+const revokingId = ref<string | null>(null)
+const revokeError = ref('')
+
+const EXPIRY_KEY: Record<string, keyof ApiTokenMessages> = { '30': 'expiry30', '90': 'expiry90', '365': 'expiry365', null: 'expiryNever' }
+const expiryOptions = computed(() => API_TOKEN_EXPIRY_PRESETS.map(v => ({ value: v, label: copy.value[EXPIRY_KEY[String(v)]] })))
+const SCOPE_KEY: Record<ApiTokenScope, 'scopeRead' | 'scopeWrite'> = { 'scans:read': 'scopeRead', 'scans:write': 'scopeWrite' }
+const scopeLabel = (scope: ApiTokenScope) => copy.value[SCOPE_KEY[scope]]
+const STATUS_KEY: Record<ApiTokenStatus, 'statusActive' | 'statusRevoked' | 'statusExpired'> = {
+  active: 'statusActive', revoked: 'statusRevoked', expired: 'statusExpired'
+}
+const statusOf = (token: ApiTokenSummary): ApiTokenStatus => token.status === 'active' ? deriveApiTokenStatus(token) : token.status
+
+const trimmedLabel = computed(() => label.value.trim())
+const labelInvalid = computed(() => !trimmedLabel.value || trimmedLabel.value.length > API_TOKEN_LABEL_MAX)
+const scopesInvalid = computed(() => scopes.value.length === 0)
+const canSubmit = computed(() => !labelInvalid.value && !scopesInvalid.value && !creating.value)
+
+const dateFmt = computed(() => new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium' }))
+function when(value: string | null) {
+  if (!value) return '—'
+  const t = Date.parse(value)
+  return Number.isNaN(t) ? '—' : dateFmt.value.format(t)
+}
+
+async function load() {
+  tokens.value = []
+  created.value = null
+  confirmingId.value = null
+  revokeError.value = ''
+  if (!canManage.value || !props.workspaceId) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    tokens.value = await listApiTokens(props.workspaceId)
+  } catch {
+    loadError.value = copy.value.loadError
+  } finally {
+    loading.value = false
+  }
+}
+watch(() => [props.workspaceId, canManage.value], load, { immediate: true })
+
+async function create() {
+  touched.value = true
+  if (!canManage.value || !canSubmit.value) return
+  creating.value = true
+  createError.value = ''
+  try {
+    const token = await createApiToken(props.workspaceId, { label: trimmedLabel.value, expiresInDays: expiresInDays.value, scopes: scopes.value })
+    created.value = token
+    copyState.value = 'idle'
+    const { token: _raw, ...summary } = token
+    tokens.value = [summary, ...tokens.value.filter(t => t.id !== token.id)]
+    label.value = ''
+    touched.value = false
+  } catch (err) {
+    createError.value = err instanceof Error && err.message ? `${copy.value.createError} (${err.message})` : copy.value.createError
+  } finally {
+    creating.value = false
+  }
+}
+
+async function copyToken() {
+  if (!created.value) return
+  try {
+    await navigator.clipboard.writeText(created.value.token)
+    copyState.value = 'copied'
+  } catch {
+    copyState.value = 'failed'
+  }
+}
+
+async function revoke(id: string) {
+  if (!canManage.value || revokingId.value) return
+  revokingId.value = id
+  revokeError.value = ''
+  try {
+    const updated = await revokeApiToken(props.workspaceId, id)
+    tokens.value = tokens.value.map(t => (t.id === id ? updated : t))
+    confirmingId.value = null
+  } catch {
+    revokeError.value = copy.value.revokeError
+  } finally {
+    revokingId.value = null
+  }
+}
+</script>
+
+<template>
+  <section v-if="canManage" class="tokens" data-testid="api-tokens-section" aria-labelledby="api-tokens-title">
+    <h2 id="api-tokens-title" class="tokens__title">{{ copy.sectionTitle }}</h2>
+    <p class="tokens__intro">{{ copy.sectionIntro }}</p>
+
+    <form class="tokens__form" data-testid="api-token-form" novalidate @submit.prevent="create">
+      <h3 class="tokens__subtitle">{{ copy.createTitle }}</h3>
+      <div class="tokens__controls">
+        <label class="tokens__field tokens__field--grow">
+          <span>{{ copy.labelLabel }}</span>
+          <input
+            v-model="label"
+            type="text"
+            data-testid="api-token-label"
+            :maxlength="API_TOKEN_LABEL_MAX"
+            :placeholder="copy.labelPlaceholder"
+            :aria-invalid="touched && labelInvalid"
+            @blur="touched = true"
+          />
+        </label>
+        <label class="tokens__field">
+          <span>{{ copy.expiryLabel }}</span>
+          <select v-model="expiresInDays" data-testid="api-token-expiry">
+            <option v-for="o in expiryOptions" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
+          </select>
+        </label>
+      </div>
+      <fieldset class="tokens__scopes">
+        <legend>{{ copy.scopesLabel }}</legend>
+        <label v-for="scope in API_TOKEN_SCOPES" :key="scope" class="tokens__check">
+          <input v-model="scopes" type="checkbox" :value="scope" :data-testid="'api-token-scope-' + scope.replace(':', '-')" />
+          <span>{{ scopeLabel(scope) }} <bdi dir="ltr" class="tokens__code">{{ scope }}</bdi></span>
+        </label>
+      </fieldset>
+      <p v-if="touched && labelInvalid" class="tokens__error" role="alert" data-testid="api-token-label-error">{{ copy.labelRequired }}</p>
+      <p v-if="scopesInvalid" class="tokens__error" role="alert" data-testid="api-token-scope-error">{{ copy.scopeRequired }}</p>
+      <div>
+        <button type="submit" class="tokens__primary" data-testid="api-token-create" :disabled="!canSubmit" :aria-busy="creating">
+          {{ creating ? copy.creating : copy.create }}
+        </button>
+      </div>
+      <p v-if="createError" class="tokens__error" role="alert" data-testid="api-token-create-error">{{ createError }}</p>
+    </form>
+
+    <div v-if="created" class="tokens__banner" role="status" data-testid="api-token-created">
+      <strong>{{ copy.createdTitle }}</strong>
+      <p class="tokens__warn">{{ copy.createdWarning }}</p>
+      <div class="tokens__secret-row">
+        <code class="tokens__secret" data-testid="api-token-raw"><bdi dir="ltr">{{ created.token }}</bdi></code>
+        <button type="button" class="tokens__secondary" data-testid="api-token-copy" @click="copyToken">
+          {{ copyState === 'copied' ? copy.copied : copy.copy }}
+        </button>
+        <button type="button" class="tokens__ghost" data-testid="api-token-dismiss" @click="created = null">{{ copy.dismiss }}</button>
+      </div>
+      <p v-if="copyState === 'failed'" class="tokens__error" role="alert">{{ copy.copyFailed }}</p>
+    </div>
+
+    <h3 class="tokens__subtitle">{{ copy.listTitle }}</h3>
+    <p v-if="loading" class="tokens__muted" role="status">{{ copy.loading }}</p>
+    <p v-else-if="loadError" class="tokens__error" role="alert" data-testid="api-token-load-error">{{ loadError }}</p>
+    <p v-else-if="tokens.length === 0" class="tokens__empty" data-testid="api-token-empty">{{ copy.empty }}</p>
+    <ul v-else class="tokens__list" data-testid="api-token-list">
+      <li v-for="t in tokens" :key="t.id" class="tokens__row" data-testid="api-token-row" :data-status="statusOf(t)">
+        <div class="tokens__row-head">
+          <strong class="tokens__label">{{ t.label }}</strong>
+          <code class="tokens__prefix" data-testid="api-token-prefix"><bdi dir="ltr">{{ t.tokenPrefix }}…</bdi></code>
+          <span class="tokens__badge" :class="'tokens__badge--' + statusOf(t)" data-testid="api-token-status">{{ copy[STATUS_KEY[statusOf(t)]] }}</span>
+        </div>
+        <div class="tokens__pills">
+          <span v-for="s in t.scopes" :key="s" class="tokens__pill" data-testid="api-token-scope">{{ scopeLabel(s) }}</span>
+        </div>
+        <dl class="tokens__meta">
+          <div><dt>{{ copy.created }}</dt><dd><bdi>{{ when(t.createdAt) }}</bdi></dd></div>
+          <div><dt>{{ copy.expires }}</dt><dd data-testid="api-token-expires"><bdi v-if="t.expiresAt">{{ when(t.expiresAt) }}</bdi><template v-else>{{ copy.noExpiry }}</template></dd></div>
+          <div><dt>{{ copy.lastUsed }}</dt><dd data-testid="api-token-last-used"><bdi v-if="t.lastUsedAt">{{ when(t.lastUsedAt) }}</bdi><template v-else>{{ copy.neverUsed }}</template></dd></div>
+        </dl>
+        <div v-if="statusOf(t) === 'active'" class="tokens__actions">
+          <template v-if="confirmingId === t.id">
+            <span class="tokens__warn" data-testid="api-token-revoke-confirm">{{ copy.revokeConfirm }}</span>
+            <button type="button" class="tokens__danger" data-testid="api-token-revoke-yes" :disabled="revokingId === t.id" @click="revoke(t.id)">
+              {{ revokingId === t.id ? copy.revoking : copy.revokeConfirmButton }}
+            </button>
+            <button type="button" class="tokens__ghost" data-testid="api-token-revoke-cancel" @click="confirmingId = null">{{ copy.cancel }}</button>
+          </template>
+          <button v-else type="button" class="tokens__secondary" data-testid="api-token-revoke" @click="confirmingId = t.id">{{ copy.revoke }}</button>
+        </div>
+      </li>
+    </ul>
+    <p v-if="revokeError" class="tokens__error" role="alert" data-testid="api-token-revoke-error">{{ revokeError }}</p>
+  </section>
+</template>
+
+<style scoped>
+.tokens { margin-block-start: var(--space-5, 1.25rem); padding: var(--space-4, 1rem); border: 1px solid var(--color-border-strong); border-radius: var(--r-md, 8px); background: var(--color-surface); color: var(--color-text-primary); }
+.tokens__title { margin: 0 0 var(--space-1); font-size: 1.0625rem; }
+.tokens__subtitle { margin: var(--space-4, 1rem) 0 var(--space-2); font-size: 0.9375rem; }
+.tokens__form .tokens__subtitle { margin-block-start: 0; }
+.tokens__intro, .tokens__muted { margin: 0 0 var(--space-3); color: var(--color-text-secondary); font-size: 0.8125rem; }
+.tokens__error { margin: var(--space-1) 0 0; color: #f97066; font-size: 0.8125rem; }
+.tokens__warn { margin: var(--space-1) 0; color: #fdb022; font-size: 0.8125rem; }
+.tokens__empty { margin: 0; padding: var(--space-3); border: 1px dashed var(--color-border-strong); border-radius: var(--r-sm); font-size: 0.875rem; color: var(--color-text-secondary); }
+.tokens__form { display: flex; flex-direction: column; gap: var(--space-2); }
+.tokens__controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.tokens__field { display: flex; flex-direction: column; gap: var(--space-1); flex: 0 1 12rem; font-size: 0.8125rem; color: var(--color-text-secondary); }
+.tokens__field--grow { flex: 1 1 16rem; }
+.tokens__field input, .tokens__field select { min-block-size: 2rem; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-canvas); color: var(--color-text-primary); font: inherit; }
+.tokens__field input[aria-invalid='true'] { border-color: #f97066; }
+.tokens__scopes { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+.tokens__scopes legend { margin-block-end: var(--space-1); padding: 0; font-size: 0.8125rem; color: var(--color-text-secondary); }
+.tokens__check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.tokens__check input { accent-color: var(--button-primary-bg); }
+.tokens__code { color: var(--color-text-secondary); font-family: var(--font-mono, monospace); font-size: 0.75rem; }
+.tokens__primary, .tokens__secondary, .tokens__ghost, .tokens__danger { min-block-size: 2rem; padding: 0 var(--space-3); border-radius: var(--r-sm); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.tokens__primary { border: 1px solid transparent; background: var(--button-primary-bg); color: var(--button-primary-text, #fff); }
+.tokens__secondary { border: 1px solid var(--color-border-strong); background: var(--color-canvas); color: var(--color-text-primary); }
+.tokens__ghost { border: 1px solid transparent; background: transparent; color: var(--color-text-secondary); }
+.tokens__danger { border: 1px solid #f97066; background: transparent; color: #f97066; }
+.tokens__primary:disabled, .tokens__danger:disabled { opacity: 0.55; cursor: not-allowed; }
+.tokens__primary:focus-visible, .tokens__secondary:focus-visible, .tokens__ghost:focus-visible, .tokens__danger:focus-visible { outline: 2px solid var(--button-primary-bg); outline-offset: 2px; }
+.tokens__banner { margin-block-start: var(--space-3); padding: var(--space-3); border: 1px solid #47cd89; border-radius: var(--r-sm); background: color-mix(in srgb, #47cd89 8%, transparent); font-size: 0.875rem; }
+.tokens__secret-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tokens__secret { flex: 1 1 18rem; min-inline-size: 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-canvas); font-family: var(--font-mono, monospace); font-size: 0.8125rem; overflow-wrap: anywhere; user-select: all; }
+.tokens__list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.tokens__row { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); }
+.tokens__row[data-status='revoked'], .tokens__row[data-status='expired'] { opacity: 0.75; }
+.tokens__row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tokens__label { font-size: 0.9375rem; }
+.tokens__prefix { font-family: var(--font-mono, monospace); font-size: 0.8125rem; color: var(--color-text-secondary); }
+.tokens__badge { margin-inline-start: auto; padding: 0.125rem var(--space-2); border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+.tokens__badge--active { background: color-mix(in srgb, #47cd89 18%, transparent); color: #47cd89; }
+.tokens__badge--revoked { background: color-mix(in srgb, #f97066 18%, transparent); color: #f97066; }
+.tokens__badge--expired { background: color-mix(in srgb, #fdb022 18%, transparent); color: #fdb022; }
+.tokens__pills { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.tokens__pill { padding: 0.125rem var(--space-2); border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 0.75rem; color: var(--color-text-secondary); }
+.tokens__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; font-size: 0.8125rem; }
+.tokens__meta div { display: flex; gap: var(--space-1); }
+.tokens__meta dt { color: var(--color-text-secondary); }
+.tokens__meta dd { margin: 0; }
+.tokens__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+</style>
