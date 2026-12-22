@@ -15,7 +15,7 @@ import { compareScansMessages } from '../../services/compare-scans-messages'
 import { reportTabBreadcrumbLabel } from '../../services/report-tab-label'
 import { shortScanId } from '../../services/scan-report-format'
 import { navigationMessages } from '../../services/navigation-messages'
-import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
+import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
 import {
   getProject,
   listWorkspaces,
@@ -105,7 +105,7 @@ provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(selectedPlan.value)))
 
 const upgradeHref = computed(() =>
   selectedWorkspace.value && selectedPlan.value === 'free'
-    ? localizedPath(locale.value, '/pricing') + '?workspace=' + encodeURIComponent(selectedWorkspace.value.id)
+    ? workspaceBillingPath(locale.value, selectedWorkspace.value.id)
     : ''
 )
 provide('dashboardWorkspaceId', workspaceParam)

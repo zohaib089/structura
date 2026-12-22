@@ -246,7 +246,7 @@ test.describe('dashboard local Folder & Zip scan on Free workspace', () => {
     await expect(dialog).toContainText('3')
     const upgradeLink = page.getByTestId('notice-dialog-upgrade')
     await expect(upgradeLink).toBeVisible()
-    await expect(upgradeLink).toHaveAttribute('href', '/en/pricing')
+    await expect(upgradeLink).toHaveAttribute('href', '/en/w/workspace-1/billing')
 
     if (CAPTURE_DIR) {
       await page.screenshot({ path: CAPTURE_DIR + '/desktop-plan-limit-dialog.png' })

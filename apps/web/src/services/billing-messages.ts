@@ -39,6 +39,8 @@ export interface BillingMessages {
   seatsInPlan: (seats: string) => string
   manageBilling: string
   upgrade: string
+  plansTitle: string
+  checkoutUnavailable: string
   loadError: string
   portalError: string
   noCustomer: string
@@ -72,6 +74,8 @@ const en: BillingMessages = {
   seatsInPlan: (seats) => seats + ' seats',
   manageBilling: 'Manage billing',
   upgrade: 'Upgrade',
+  plansTitle: 'Choose a plan',
+  checkoutUnavailable: 'Online checkout is not set up on this server yet. Contact us to change plans.',
   loadError: 'Plan details could not be loaded.',
   portalError: 'Billing could not be opened. Please try again.',
   noCustomer: 'This workspace has no billing account yet.',
@@ -114,6 +118,8 @@ const pt: BillingMessages = {
   seatsInPlan: (seats) => seats + ' lugares',
   manageBilling: 'Gerir faturação',
   upgrade: 'Mudar de plano',
+  plansTitle: 'Escolha um plano',
+  checkoutUnavailable: 'O pagamento online ainda não está configurado neste servidor. Contacte-nos para mudar de plano.',
   loadError: 'Não foi possível carregar os detalhes do plano.',
   portalError: 'Não foi possível abrir a faturação. Tente novamente.',
   noCustomer: 'Este espaço de trabalho ainda não tem conta de faturação.',
@@ -156,6 +162,8 @@ const it: BillingMessages = {
   seatsInPlan: (seats) => seats + ' posti',
   manageBilling: 'Gestisci fatturazione',
   upgrade: 'Cambia piano',
+  plansTitle: 'Scegli un piano',
+  checkoutUnavailable: 'Il pagamento online non è ancora configurato su questo server. Contattaci per cambiare piano.',
   loadError: 'Non è stato possibile caricare i dettagli del piano.',
   portalError: 'Non è stato possibile aprire la fatturazione. Riprova.',
   noCustomer: 'Questo spazio di lavoro non ha ancora un account di fatturazione.',
@@ -198,6 +206,8 @@ const fr: BillingMessages = {
   seatsInPlan: (seats) => seats + ' sièges',
   manageBilling: 'Gérer la facturation',
   upgrade: 'Changer de forfait',
+  plansTitle: 'Choisir un forfait',
+  checkoutUnavailable: "Le paiement en ligne n'est pas encore configuré sur ce serveur. Contactez-nous pour changer de forfait.",
   loadError: "Les détails du forfait n'ont pas pu être chargés.",
   portalError: "La facturation n'a pas pu être ouverte. Veuillez réessayer.",
   noCustomer: "Cet espace de travail n'a pas encore de compte de facturation.",
@@ -240,6 +250,8 @@ const nl: BillingMessages = {
   seatsInPlan: (seats) => seats + ' plaatsen',
   manageBilling: 'Facturering beheren',
   upgrade: 'Upgraden',
+  plansTitle: 'Kies een abonnement',
+  checkoutUnavailable: 'Online afrekenen is op deze server nog niet ingesteld. Neem contact op om van abonnement te wisselen.',
   loadError: 'De abonnementsgegevens konden niet worden geladen.',
   portalError: 'De facturering kon niet worden geopend. Probeer het opnieuw.',
   noCustomer: 'Deze werkruimte heeft nog geen factureringsaccount.',
@@ -282,6 +294,8 @@ const es: BillingMessages = {
   seatsInPlan: (seats) => seats + ' puestos',
   manageBilling: 'Gestionar facturación',
   upgrade: 'Cambiar de plan',
+  plansTitle: 'Elige un plan',
+  checkoutUnavailable: 'El pago en línea aún no está configurado en este servidor. Contáctanos para cambiar de plan.',
   loadError: 'No se pudieron cargar los detalles del plan.',
   portalError: 'No se pudo abrir la facturación. Inténtalo de nuevo.',
   noCustomer: 'Este espacio de trabajo aún no tiene cuenta de facturación.',
@@ -324,6 +338,8 @@ const ja: BillingMessages = {
   seatsInPlan: (seats) => seats + ' シート',
   manageBilling: '請求を管理',
   upgrade: 'アップグレード',
+  plansTitle: 'プランを選択',
+  checkoutUnavailable: 'このサーバーではオンライン決済がまだ設定されていません。プラン変更はお問い合わせください。',
   loadError: 'プランの詳細を読み込めませんでした。',
   portalError: '請求ページを開けませんでした。もう一度お試しください。',
   noCustomer: 'このワークスペースにはまだ請求アカウントがありません。',
@@ -366,6 +382,8 @@ const zhHans: BillingMessages = {
   seatsInPlan: (seats) => seats + ' 个席位',
   manageBilling: '管理账单',
   upgrade: '升级',
+  plansTitle: '选择方案',
+  checkoutUnavailable: '此服务器尚未设置在线结账。如需更改方案，请联系我们。',
   loadError: '无法加载方案详情。',
   portalError: '无法打开账单页面，请重试。',
   noCustomer: '此工作区还没有账单账户。',
@@ -408,6 +426,8 @@ const hi: BillingMessages = {
   seatsInPlan: (seats) => seats + ' सीटें',
   manageBilling: 'बिलिंग प्रबंधित करें',
   upgrade: 'अपग्रेड करें',
+  plansTitle: 'प्लान चुनें',
+  checkoutUnavailable: 'इस सर्वर पर ऑनलाइन चेकआउट अभी सेट नहीं है। प्लान बदलने के लिए हमसे संपर्क करें।',
   loadError: 'प्लान की जानकारी लोड नहीं हो सकी।',
   portalError: 'बिलिंग नहीं खुल सकी। कृपया फिर से कोशिश करें।',
   noCustomer: 'इस वर्कस्पेस का अभी कोई बिलिंग खाता नहीं है।',
@@ -450,6 +470,8 @@ const ur: BillingMessages = {
   seatsInPlan: (seats) => seats + ' نشستیں',
   manageBilling: 'بلنگ کا انتظام کریں',
   upgrade: 'اپ گریڈ کریں',
+  plansTitle: 'پلان منتخب کریں',
+  checkoutUnavailable: 'اس سرور پر آن لائن چیک آؤٹ ابھی سیٹ نہیں ہے۔ پلان بدلنے کے لیے ہم سے رابطہ کریں۔',
   loadError: 'پلان کی تفصیلات لوڈ نہیں ہو سکیں۔',
   portalError: 'بلنگ نہیں کھل سکی۔ براہ کرم دوبارہ کوشش کریں۔',
   noCustomer: 'اس ورک اسپیس کا ابھی کوئی بلنگ اکاؤنٹ نہیں ہے۔',

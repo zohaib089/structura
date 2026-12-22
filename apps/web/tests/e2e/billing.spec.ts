@@ -155,7 +155,7 @@ test('sidebar shows the Free plan badge, Plan & billing and Upgrade', async ({ p
   await page.goto('/en/w/workspace-1/settings')
   await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
   await expect(page.getByTestId('nav-billing')).toHaveText('Plan & billing')
-  await expect(page.getByTestId('sidebar-upgrade')).toHaveAttribute('href', '/en/pricing?workspace=workspace-1')
+  await expect(page.getByTestId('sidebar-upgrade')).toHaveAttribute('href', '/en/w/workspace-1/billing')
   await page.getByTestId('nav-billing').click()
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing')
@@ -252,15 +252,45 @@ test('Plan & billing shows plan, status, renewal and usage, and open the billing
   expect(await billingUrls(page)).toEqual(['https://billing.stripe.com/p/session/e2e'])
 })
 
-test('a Free workspace shows Upgrade on Plan & billing and links to pricing', async ({ page }) => {
-  await setup(page, { plan: 'free' })
+test('a Free workspace picks Pro or Team inside the dashboard and checkout returns to Plan & billing', async ({ page }) => {
+  const calls = await setup(page, { plan: 'free' })
   await page.goto('/en/w/workspace-1/billing')
   await expect(page.getByTestId('billing-plan')).toContainText('Free')
   await expect(page.getByTestId('billing-status')).toHaveText('No subscription')
   await expect(page.getByTestId('billing-usage')).toContainText('not included')
   await expect(page.getByTestId('billing-manage')).toHaveCount(0)
-  await page.getByTestId('billing-upgrade').click()
-  await expect(page).toHaveURL(/\/en\/pricing\?workspace=workspace-1$/)
+  await expect(page.getByTestId('workspace-billing-view')).toBeVisible()
+  await expect(page.getByTestId('plan-card-pro')).toBeVisible()
+  await expect(page.getByTestId('plan-card-team')).toBeVisible()
+  const annual = await page.getByTestId('plan-card-pro').getByTestId('plan-card-price').innerText()
+  await page.getByTestId('plan-picker-monthly').click()
+  await expect(page.getByTestId('plan-card-pro').getByTestId('plan-card-price')).not.toHaveText(annual)
+  // The summary columns spread across the card (no big empty gap at the end).
+  const grid = (await page.getByTestId('billing-details').boundingBox())!
+  const last = (await page.getByTestId('billing-usage').boundingBox())!
+  expect(grid.x + grid.width - (last.x + last.width)).toBeLessThan(grid.width * 0.35)
+  if (process.env.DASHBOARD_POLISH_SHOTS) {
+    await page.getByTestId('plan-picker-annual').click()
+    await page.screenshot({ path: process.env.DASHBOARD_POLISH_SHOTS + '/billing-in-dashboard-en.png', fullPage: true })
+    await page.getByTestId('plan-picker-monthly').click()
+  }
+  await page.getByTestId('plan-picker-upgrade-pro').click()
+  await expect.poll(() => calls.checkout.length).toBe(1)
+  expect(calls.checkout[0].plan).toBe('pro')
+  expect(calls.checkout[0].interval).toBe('month')
+  expect(String(calls.checkout[0].successUrl)).toMatch(/\/en\/w\/workspace-1\/billing\?checkout=success$/)
+  expect(String(calls.checkout[0].cancelUrl)).toMatch(/\/en\/w\/workspace-1\/billing\?checkout=canceled$/)
+  expect(await billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
+  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing/)
+})
+
+test('the in-dashboard plan picker explains when checkout is not configured', async ({ page }) => {
+  const calls = await setup(page, { plan: 'free', configured: false })
+  await page.goto('/ur/w/workspace-1/billing')
+  await expect(page.getByTestId('plan-picker-unconfigured')).toBeVisible()
+  await page.getByTestId('plan-picker-upgrade-team').click()
+  await expect(page.getByTestId('plan-picker-error')).toBeVisible()
+  expect(calls.checkout.length).toBe(0)
 })
 
 test('a member sees billing details without billing actions', async ({ page }) => {
@@ -269,7 +299,7 @@ test('a member sees billing details without billing actions', async ({ page }) =
   await expect(page.getByTestId('billing-details')).toBeVisible()
   await expect(page.getByTestId('billing-admin-only')).toBeVisible()
   await expect(page.getByTestId('billing-manage')).toHaveCount(0)
-  await expect(page.getByTestId('billing-upgrade')).toHaveCount(0)
+  await expect(page.getByTestId('plan-picker')).toHaveCount(0)
 })
 
 test('pricing upgrade buttons fit on mobile in Urdu', async ({ page }) => {
