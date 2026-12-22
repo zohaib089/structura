@@ -641,9 +641,10 @@ export function registerWorkspaceScanRoutes(
   app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { base?: string; head?: string } }>(
     '/api/workspaces/:workspaceId/projects/:projectId/scans/compare',
     async (request, reply) => {
-      const userId = await authenticatedUserId(request.headers.authorization, database)
-      if (!userId) return unauthenticated(reply)
       const { workspaceId, projectId } = request.params
+      const reader = await resolveScanReader(request.headers.authorization, workspaceId, reply)
+      if (!reader) return reply
+      const { userId } = reader
       const baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
       const headId = typeof request.query.head === 'string' ? request.query.head.trim() : ''
       if (![workspaceId, projectId, baseId, headId].every(value => UUID_RE.test(value))) {
@@ -652,7 +653,7 @@ export function registerWorkspaceScanRoutes(
           message: 'workspaceId, projectId, base and head must be scan UUIDs (?base=<scanId>&head=<scanId>).'
         })
       }
-      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      const membership = reader.kind === 'token' ? { role: reader.role } : await loadWorkspaceMembership(database, workspaceId, userId)
       if (!membership) {
         return reply.code(404).send({ success: false, message: 'Workspace not found.' })
       }

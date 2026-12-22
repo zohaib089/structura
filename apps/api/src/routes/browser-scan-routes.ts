@@ -11,6 +11,7 @@ import {
   parseBrowserGraph
 } from '../services/browser-graph-worker.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
+import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
 
@@ -257,10 +258,24 @@ export function registerBrowserScanRoutes(
       bodyLimit: limits.maxBodyBytes,
       // Runs before the body is read: unauthenticated or over-limit callers never make the server buffer it.
       onRequest: async (request, reply) => {
-        const userId = await authenticatedUserId(request.headers.authorization, database)
-        if (!userId) return fail(reply, 401, 'Authentication required.')
-        const role = await membershipRole(database, request.params.workspaceId, userId)
-        if (!role) return fail(reply, 404, 'Workspace not found.')
+        // `Bearer atm_...` workspace API tokens (scans:write) upload as the token's creator with workspace-level
+        // project visibility; every other Authorization header keeps session auth.
+        const apiToken = bearerApiToken(request.headers.authorization)
+        let userId: string | null
+        let role: string | null
+        if (apiToken) {
+          const verified = await verifyWorkspaceApiToken(database.query, apiToken, request.params.workspaceId, 'scans:write')
+          if (!verified.ok) return fail(reply, verified.status, verified.message)
+          // workspace_scans.requested_by is NOT NULL, so a token whose creator was deleted cannot upload.
+          if (!verified.createdBy) return fail(reply, 403, 'API token creator no longer exists. Create a new token.')
+          userId = verified.createdBy
+          role = 'owner'
+        } else {
+          userId = await authenticatedUserId(request.headers.authorization, database)
+          if (!userId) return fail(reply, 401, 'Authentication required.')
+          role = await membershipRole(database, request.params.workspaceId, userId)
+          if (!role) return fail(reply, 404, 'Workspace not found.')
+        }
         const rawIdempotencyKey = request.headers['idempotency-key']
         let idempotencyKey: string | undefined
         let rawKey: string | undefined

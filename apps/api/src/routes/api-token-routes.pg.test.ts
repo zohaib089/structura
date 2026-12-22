@@ -9,6 +9,7 @@ import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { registerApiTokenRoutes } from './api-token-routes.js'
 import { registerWorkspaceScanRoutes } from './scan-routes.js'
+import { registerBrowserScanRoutes, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS } from './browser-scan-routes.js'
 
 /** Atlasmith workspace API tokens + Bearer atm_ auth on scan read endpoints, on real PostgreSQL. */
 const url = process.env.PG_SCAN_QUEUE_TEST_URL
@@ -70,6 +71,7 @@ async function seeded() {
   const app = Fastify({ logger: false })
   registerApiTokenRoutes(app, db)
   registerWorkspaceScanRoutes(app, db)
+  registerBrowserScanRoutes(app, db, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS, undefined, undefined, undefined, { durable: true })
   const auth = (value: string | null) => (value ? { authorization: `Bearer ${value}` } : {})
   return {
     pool,
@@ -78,6 +80,12 @@ async function seeded() {
     list: (user: string | null, ws = W1) => app.inject({ method: 'GET', url: `/api/workspaces/${ws}/api-tokens`, headers: auth(user && `s-${user}`) }),
     revoke: (user: string | null, id: string, ws = W1) =>
       app.inject({ method: 'DELETE', url: `/api/workspaces/${ws}/api-tokens/${id}`, headers: auth(user && `s-${user}`) }),
+    upload: (bearer: string | null, ws = W1, key?: string) => app.inject({
+      method: 'POST',
+      url: `/api/workspaces/${ws}/scans/browser?project_id=${ws === W1 ? P1 : P2}`,
+      headers: { ...auth(bearer), 'content-type': 'application/json', ...(key ? { 'idempotency-key': key } : {}) },
+      payload: GRAPH
+    }),
     read: (bearer: string | null, path: string) => app.inject({ method: 'GET', url: path, headers: auth(bearer) }),
     close: async () => {
       await app.close()
@@ -180,6 +188,59 @@ suite('Bearer atm_ tokens on /scans/latest, /scans/trend and /scans/:scanId/expo
     assert.equal((await h.read('s-u1', latest)).statusCode, 200)
     assert.equal((await h.read(null, latest)).statusCode, 401)
     assert.equal((await h.read('s-u3', `/api/workspaces/${W1}/projects/${PR}/scans/latest`)).statusCode, 404, 'session member still scoped')
+  } finally {
+    await h.close()
+  }
+})
+
+suite('Bearer atm_ tokens: scans:write browser upload and scans:read compare', async () => {
+  const h = await seeded()
+  try {
+    const mk = async (user: string, body: object, ws = W1) => (await h.create(user, body, ws)).json().apiToken.token as string
+    const writer = await mk('u2', { label: 'CI upload', scopes: ['scans:write'] })
+    const reader = await mk('u1', { label: 'CI read' })
+    const otherWs = await mk('u4', { label: 'W2 writer', scopes: ['scans:read', 'scans:write'] }, W2)
+
+    const first = await h.upload(writer, W1, 'ci-run-1')
+    assert.equal(first.statusCode, 201, first.body)
+    const scanId = first.json().scan.id
+    const row = (await h.pool.query('SELECT requested_by, project_id, report_json IS NOT NULL AS has_report FROM workspace_scans WHERE id = $1', [scanId])).rows[0]
+    assert.deepEqual([row.requested_by, row.project_id, row.has_report], ['u2', P1, true])
+    const again = await h.upload(writer, W1, 'ci-run-1')
+    assert.equal(again.json().scan.id, scanId, 'Idempotency-Key preserved')
+    const used = (await h.pool.query(`SELECT last_used_at FROM workspace_api_tokens WHERE label = 'CI upload'`)).rows[0].last_used_at
+    assert.ok(used && Date.now() - new Date(used).getTime() < 60_000)
+
+    assert.equal((await h.upload(reader)).statusCode, 403, 'scans:read only')
+    assert.equal((await h.upload(otherWs, W1)).statusCode, 403, 'wrong workspace')
+    assert.equal((await h.upload('atm_invalid')).statusCode, 401)
+    const capped = await h.upload(writer)
+    assert.equal(capped.statusCode, 403, 'free plan saved-scan cap still applies to token uploads')
+    assert.equal(capped.json().code, 'PLAN_LIMIT_REACHED')
+
+    const compare = `/api/workspaces/${W1}/projects/${P1}/scans/compare?base=${SCAN}&head=${scanId}`
+    assert.equal((await h.read(reader, compare)).statusCode, 403, 'free plan gate preserved')
+    assert.equal((await h.read(reader, compare)).json().code, 'PLAN_UPGRADE_REQUIRED')
+    await h.pool.query(`UPDATE workspaces SET plan = 'pro' WHERE id = $1`, [W1])
+    const ok = await h.read(reader, compare)
+    assert.equal(ok.statusCode, 200, ok.body)
+    assert.equal((await h.read(writer, compare)).statusCode, 403, 'scans:write only')
+    assert.equal((await h.read(otherWs, compare)).statusCode, 403, 'wrong workspace')
+    assert.equal((await h.read('s-u1', compare)).statusCode, 200, 'session compare unchanged')
+    assert.equal((await h.upload('s-u1')).statusCode, 201, 'session upload unchanged')
+    assert.equal((await h.upload(writer)).statusCode, 201, 'token upload after upgrade')
+
+    await h.pool.query(`UPDATE workspace_api_tokens SET expires_at = NOW() - INTERVAL '1 second' WHERE label IN ('CI upload', 'CI read')`)
+    assert.equal((await h.upload(writer)).statusCode, 401, 'expired upload')
+    assert.equal((await h.read(reader, compare)).statusCode, 401, 'expired compare')
+    await h.pool.query(`UPDATE workspace_api_tokens SET expires_at = NULL, revoked_at = NOW() WHERE label IN ('CI upload', 'CI read')`)
+    assert.equal((await h.upload(writer)).statusCode, 401, 'revoked upload')
+    assert.equal((await h.read(reader, compare)).statusCode, 401, 'revoked compare')
+
+    // Creator deleted -> created_by NULL; requested_by is NOT NULL so the upload is refused cleanly.
+    const orphan = await mk('u2', { label: 'Orphan', scopes: ['scans:write'] })
+    await h.pool.query(`UPDATE workspace_api_tokens SET created_by = NULL WHERE label = 'Orphan'`)
+    assert.equal((await h.upload(orphan)).statusCode, 403)
   } finally {
     await h.close()
   }
