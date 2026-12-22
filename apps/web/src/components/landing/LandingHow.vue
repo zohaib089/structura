@@ -168,38 +168,63 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .how__head {
-  margin-block-end: clamp(32px, 4vw, 48px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  max-inline-size: 680px;
+  margin-inline: auto;
+  margin-block-end: clamp(36px, 4.5vw, 56px);
+}
+.how__head .landing-kicker {
+  justify-content: center;
+}
+.how__head .landing-lead {
+  max-inline-size: 56ch;
+  margin-inline: auto;
 }
 .how__steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-5);
+  align-items: stretch;
 }
 .how__step {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 28px 28px 24px;
+  gap: 14px;
+  padding: 28px 26px 24px;
+  text-align: start;
+  transition: border-color var(--dur-2) var(--easing-product), transform var(--dur-2) var(--easing-product);
+}
+.how__step:hover {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui) 48%, var(--landing-card-border));
 }
 .how__n {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui) 34%, var(--gray-4));
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--color-brand-amber-ui) 11%, var(--gray-0));
   color: var(--color-brand-amber-ui);
-  font: 500 12px/16px var(--landing-font-mono);
+  font: 600 12px/16px var(--landing-font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .how__n i {
-  inline-size: 10px;
-  block-size: 10px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: 50%;
   background: var(--color-brand-amber-ui);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-amber-ui) 18%, transparent), 0 0 14px color-mix(in srgb, var(--color-brand-amber-ui) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-amber-ui) 20%, transparent);
 }
 h3 {
-  margin: 4px 0 0;
-  font: 600 21px/1.25 var(--font-family-sans);
+  margin: 2px 0 0;
+  color: var(--gray-10);
+  font: 600 20px/1.28 var(--font-family-sans);
   letter-spacing: -0.015em;
 }
 .how__step p {
@@ -209,7 +234,10 @@ h3 {
   line-height: 1.6;
 }
 .how__demo {
-  min-block-size: 168px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: 172px;
   margin-block-start: auto;
   padding: 16px;
   border: 1px solid var(--gray-4);
@@ -265,6 +293,7 @@ h3 {
   min-inline-size: 0;
 }
 .how__scan-title {
+  color: var(--gray-10);
   font-size: 15px;
   font-weight: var(--font-weight-semibold);
 }
@@ -344,7 +373,8 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .how__bar i {
+  .how__bar i,
+  .how__step {
     transition: none;
   }
 }

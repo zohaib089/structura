@@ -3,11 +3,13 @@
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import '../viewer/viewer-base.css'
+import { getActivePinia, storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Lock } from '@lucide/vue'
 import BrandMark from '../components/brand/BrandMark.vue'
 import ViewerApp from '../viewer/ViewerApp.vue'
+import { useThemeStore } from '../stores/theme'
 import { readGraph } from '../viewer/read-graph'
 import type { GraphDocument } from '../viewer/graph-types'
 import { parseScanReportV1 } from '../api/scan-report-parse'
@@ -22,6 +24,7 @@ const FINDINGS_LIMIT = 25
 const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'] as const
 
 const route = useRoute()
+const theme = getActivePinia() ? storeToRefs(useThemeStore()).theme : ref<'light' | 'dark'>('dark')
 const locale = computed<WebLocale>(() => {
   const value = route.params.locale
   return typeof value === 'string' && isSupportedWebLocale(value)
@@ -165,7 +168,7 @@ const title = computed(() => shared.value?.scan.projectName || copy.value.projec
         <section v-if="graph" class="shared-scan__graph" data-testid="shared-graph" aria-labelledby="shared-graph-title">
           <h2 id="shared-graph-title">{{ copy.graphTitle }}</h2>
           <div class="shared-scan__viewer">
-            <ViewerApp embedded :panel-prefs="localViewerPanelPrefs" :locale="locale" :graph-document="graph" :scan-findings="findings" />
+            <ViewerApp embedded :panel-prefs="localViewerPanelPrefs" :locale="locale" :shell-theme="theme" :graph-document="graph" :scan-findings="findings" />
           </div>
         </section>
       </template>

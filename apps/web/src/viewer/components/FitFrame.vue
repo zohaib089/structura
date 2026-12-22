@@ -5,7 +5,7 @@ import { RADIAL_RING_GAP } from '../overview'
 import { radialFitViewport, type FitBox } from '../radial-fit'
 import { motionMs } from '../motion'
 import { pickKeyLabels } from '../label-priority'
-import { GRAPH_DISC_SCALE_KEY } from '../edge-trim'
+import { GRAPH_DISC_SCALE_KEY, GRAPH_ZOOM_KEY } from '../edge-trim'
 import { DESKTOP_DISC_PX, EMBEDDED_MAX_MARK_SCALE, LABEL_PX, BASE_LABEL_PX, PHONE_DISC_PX, isPhoneCanvas, markScaleForZoom } from '../graph-mark-scale'
 import {
   ZOOM_SETTLE_MS,
@@ -42,6 +42,7 @@ const props = defineProps<{
 }>()
 const flow = useVueFlow()
 const discScaleRef = inject(GRAPH_DISC_SCALE_KEY, null)
+const zoomRef = inject(GRAPH_ZOOM_KEY, null)
 
 function overlays(canvas: HTMLElement) {
   const box = canvas.getBoundingClientRect()
@@ -1364,6 +1365,7 @@ function getViewport() {
 watch(
   () => flow.viewport.value.zoom,
   (zoom) => {
+    if (zoomRef && Number.isFinite(zoom) && zoom > 0) zoomRef.value = zoom
     const el = flow.vueFlowRef.value
     if (!el || !(zoom > 0)) return
     // Initial mount & programmatic fit apply mark/disc scale immediately for crisp first paint.

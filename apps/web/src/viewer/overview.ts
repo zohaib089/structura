@@ -25,9 +25,9 @@ import {
 } from './file-neighborhood'
 export { FILE_NEIGHBORHOOD_GROUP_THRESHOLD, isNeighborhoodGroupId } from './file-neighborhood'
 
-export const RADIAL_RING_GAP = 220
+export const RADIAL_RING_GAP = 260
 /** Minimum arc (flow px) between neighbours on one ring, so compact marks + labels do not collide. */
-export const RADIAL_MIN_ARC = 220
+export const RADIAL_MIN_ARC = 260
 export const RADIAL_DEFAULT_MAX_RING = 6
 /** Minimum angular wedge for each ring-1 child (~20°) before leaf weighting. */
 export const RADIAL_RING1_MIN_WEDGE = (20 * Math.PI) / 180
@@ -161,6 +161,7 @@ export interface OverviewEdgeModel {
   targetDisc?: { x: number; y: number }
   /** True when the edge touches the selected node — cross-links paint at full opacity. */
   emphasized?: boolean
+  hovered?: boolean
   /** When true, paint every cross-link (toolbar toggle). */
   showAllCross?: boolean
   /** Linear layout routing: next column = bezier; skip / back / same column = quiet route around the pills. */

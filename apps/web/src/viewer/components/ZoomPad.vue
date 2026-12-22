@@ -67,12 +67,22 @@ defineExpose({ zoomBy, ZOOM_STEP })
   display: flex;
   flex-direction: column;
   overflow: visible;
-  /* G4c shared control style: 1px control border, 8px floating radius, raised surface. */
-  border: 1px solid var(--viewer-control-border, var(--color-border));
-  border-radius: var(--r-md);
-  background: var(--color-surface-raised);
+  /* High-contrast frosted control pill so buttons never blend into graph edges behind them. */
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui, #e0a040) 30%, var(--viewer-control-border, var(--color-border-strong)));
+  border-radius: var(--r-lg, 12px);
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.08);
   /* Above the canvas vignette, so the labels keep full contrast in the dark theme. */
   z-index: calc(var(--z-graph-controls, 10) + 1);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .zoom {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--color-surface-raised);
+  }
 }
 .zoom :deep(.tip) { display: flex; }
 button {

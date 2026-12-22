@@ -5,7 +5,7 @@ import { EDGE_DASH, edgeClass, edgeStroke, edgeWidth } from '../edge-style'
 import type { EdgeVisual, OverviewEdgeModel, RadialEdgeRole } from '../overview'
 import { linearEdgePath } from '../linear'
 import { trimmedRadialEdgePath } from '../radial-edge-path'
-import { DISC_RADIUS_PX, GRAPH_DISC_SCALE_KEY, NUCLEUS_RADIUS_PX } from '../edge-trim'
+import { DISC_RADIUS_PX, GRAPH_DISC_SCALE_KEY, GRAPH_ZOOM_KEY, NUCLEUS_RADIUS_PX, shouldShowEdgeLabel } from '../edge-trim'
 
 const props = defineProps<EdgeProps<OverviewEdgeModel>>()
 const visual = computed<EdgeVisual>(() => props.data?.visual ?? 'extracted')
@@ -19,6 +19,15 @@ const toY = computed(() => props.data?.targetDisc?.y ?? props.targetY)
 // above the edge layer, so nothing runs across a dot). The disc size follows the zoom, so it is shared
 // by the canvas (FitFrame sets it).
 const discScale = inject<Ref<number>>(GRAPH_DISC_SCALE_KEY, ref(1))
+const canvasZoom = inject<Ref<number>>(GRAPH_ZOOM_KEY, ref(1))
+const showLabel = computed(() =>
+  shouldShowEdgeLabel({
+    zoom: canvasZoom.value,
+    hovered: Boolean(props.data?.hovered),
+    selected: Boolean(props.selected),
+    emphasized: Boolean(props.data?.emphasized)
+  })
+)
 function radiusAt(x: number, y: number): number {
   const c = centre.value
   const nucleus = Math.hypot(x - c.x, y - c.y) < 1
@@ -60,6 +69,7 @@ const style = computed(() => ({
     :data-role="role"
     :data-route="data?.linear?.route"
     :data-cross-hidden="hiddenCross ? 'true' : 'false'"
+    :data-label-visible="showLabel ? 'true' : 'false'"
   >
     <defs v-if="!hiddenCross && visual === 'unresolved'">
       <marker :id="markerId" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
@@ -72,7 +82,7 @@ const style = computed(() => ({
       :path="path.path"
       :label-x="path.labelX"
       :label-y="path.labelY"
-      :label="data?.label ?? ''"
+      :label="showLabel ? (data?.label ?? '') : ''"
       :style="style"
       :marker-end="visual === 'unresolved' ? `url(#${markerId})` : undefined"
     />

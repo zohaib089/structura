@@ -76,6 +76,7 @@ import GraphSourcePicker from './components/GraphSourcePicker.vue'
 import NodeDetail, { type FileSummaryState } from './components/NodeDetail.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import { impactFileLabel, impactHeadline, impactNodeIds, type ViewerImpactAlert } from './impact-copy'
+import { DEFAULT_INSPECTOR_WIDTH, DEFAULT_RAIL_WIDTH, shouldAutoCollapseOppositePanel } from './panel-layout'
 
 const emit = defineEmits<{
   /** Open a workspace file; line (1-based) when the user picked a symbol in the file panel. */
@@ -84,6 +85,8 @@ const emit = defineEmits<{
   rescan: []
   /** Editor hosts: show impact for the file open in the editor. */
   showImpact: []
+  /** Standalone route theme toggle delegated to host theme store. */
+  toggleTheme: []
   /** Selected graph node id (null when cleared) so hosts can offer context actions. */
   selectNode: [id: string | null]
 }>()
@@ -340,6 +343,33 @@ function measurePanelInset() {
   const covered = canvas.getBoundingClientRect().right - (right - panel.offsetWidth)
   panelInset.value = covered > 0 ? Math.round(covered + 12) : 0
 }
+function panelsWouldSqueezeCanvas(): boolean {
+  const viewerWidth = viewerEl.value?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 0)
+  const railEl = viewerEl.value?.querySelector<HTMLElement>('.rail')
+  const railWidth = railEl?.offsetWidth || DEFAULT_RAIL_WIDTH
+  const inspectorWidth = inspectorEl.value?.offsetWidth || DEFAULT_INSPECTOR_WIDTH
+  return shouldAutoCollapseOppositePanel(viewerWidth, railWidth, inspectorWidth)
+}
+
+watch(railOpen, (open) => {
+  if (open && inspectorOpen.value && !panelCollapsed.value && panelsWouldSqueezeCanvas()) {
+    inspectorOpen.value = false
+  }
+})
+
+watch([inspectorOpen, panelCollapsed], ([open, collapsed]) => {
+  if (open && !collapsed && railOpen.value && panelsWouldSqueezeCanvas()) {
+    railOpen.value = false
+  }
+})
+
+function onResizePanels() {
+  measurePanelInset()
+  if (railOpen.value && inspectorOpen.value && !panelCollapsed.value && panelsWouldSqueezeCanvas()) {
+    railOpen.value = false
+  }
+}
+
 watch(inspectorOpen, () => {
   void nextTick(() => {
     attachInspectorObserver()
@@ -486,11 +516,13 @@ onMounted(() => {
   if (!props.embedded) {
     document.documentElement.lang = locale
     document.documentElement.dir = direction
-    document.documentElement.dataset.theme = standaloneTheme.value
+    if (props.shellTheme === null) {
+      document.documentElement.dataset.theme = standaloneTheme.value
+    }
     document.title = pageTitle(messages.title)
   }
   window.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', measurePanelInset)
+  window.addEventListener('resize', onResizePanels)
   if (!props.embedded) {
     window.addEventListener('dragenter', onDragEnter)
     window.addEventListener('dragover', onDragOver)
@@ -506,7 +538,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', measurePanelInset)
+  window.removeEventListener('resize', onResizePanels)
   if (!props.embedded) {
     window.removeEventListener('dragenter', onDragEnter)
     window.removeEventListener('dragover', onDragOver)
@@ -1337,7 +1369,7 @@ const snippet = 'layers: []\nrules: []\n'
       <input id="graph-file" ref="fileInput" data-testid="file-input" class="file-input" type="file" accept=".json,application/json" @change="onInput" />
       <button type="button" @click="openPicker">{{ messages.choose }}</button>
       <button type="button" class="search" aria-keyshortcuts="Control+K Meta+K /" @click="palette = true">{{ messages.search }}</button>
-      <button type="button" :aria-label="theme === 'dark' ? messages.themeToLight : messages.themeToDark" @click="standaloneTheme = theme === 'dark' ? 'light' : 'dark'">
+      <button type="button" :aria-label="theme === 'dark' ? messages.themeToLight : messages.themeToDark" @click="props.shellTheme !== null ? emit('toggleTheme') : (standaloneTheme = theme === 'dark' ? 'light' : 'dark')">
         {{ theme === 'dark' ? messages.themeToLight : messages.themeToDark }}
       </button>
       <button type="button" class="drawer-toggle" :aria-label="messages.railToggle" @click="railOpen = !railOpen">{{ messages.filters }}</button>

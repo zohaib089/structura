@@ -4,7 +4,7 @@ import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
 import { VueFlow, type Edge, type Node } from '@vue-flow/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
-import { GRAPH_DISC_SCALE_KEY } from '../edge-trim'
+import { GRAPH_DISC_SCALE_KEY, GRAPH_ZOOM_KEY } from '../edge-trim'
 import { FLOW_EDGE_TYPE, FLOW_NODE_TYPE } from '../caps'
 import { motionMs, prefersReducedMotion } from '../motion'
 import { discCentre, type OverviewEdgeModel, type OverviewNodeModel } from '../overview'
@@ -78,6 +78,7 @@ const props = defineProps<{
 }>()
 
 const hoverId = ref<string | null>(null)
+const hoverEdgeId = ref<string | null>(null)
 
 const emit = defineEmits<{
   select: [id: string]
@@ -129,6 +130,7 @@ const foldedIds = computed(() => {
 const fitFrame = ref<InstanceType<typeof FitFrame> | null>(null)
 // Disc size at the current zoom (FitFrame sets it); edges read it to stop at the circle rim.
 provide(GRAPH_DISC_SCALE_KEY, ref(1))
+provide(GRAPH_ZOOM_KEY, ref(1))
 const zoomPad = ref<InstanceType<typeof ZoomPad> | null>(null)
 
 function getViewport() {
@@ -321,6 +323,7 @@ const flowEdges = computed(() => props.edges.filter((edge) => !foldedIds.value.h
       (props.selectedId && (edge.source === props.selectedId || edge.target === props.selectedId)) ||
       (hoverId.value && (edge.source === hoverId.value || edge.target === hoverId.value))
     ),
+    hovered: hoverEdgeId.value === edge.id,
     showAllCross: Boolean(props.showAllCross)
   },
   label: edge.label,
@@ -344,6 +347,12 @@ function onNodeLeave() {
 
 function onEdgeClick(payload: { edge: { id: string } }) {
   emit('selectEdge', payload.edge.id)
+}
+function onEdgeEnter(payload: { edge: { id: string } }) {
+  hoverEdgeId.value = payload.edge.id
+}
+function onEdgeLeave() {
+  hoverEdgeId.value = null
 }
 
 async function onInit() {
@@ -402,6 +411,8 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       @edge-click="onEdgeClick"
       @node-mouse-enter="onNodeEnter"
       @node-mouse-leave="onNodeLeave"
+      @edge-mouse-enter="onEdgeEnter"
+      @edge-mouse-leave="onEdgeLeave"
     >
       <template #node-radial-guides="guideProps">
         <RadialRingGuides
