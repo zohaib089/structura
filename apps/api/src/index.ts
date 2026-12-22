@@ -14,6 +14,7 @@ import {
   type WorkspaceDatabase
 } from './routes/workspace-routes.js'
 import { registerShareLinkRoutes } from './routes/share-link-routes.js'
+import { registerApiTokenRoutes } from './routes/api-token-routes.js'
 import { registerDigestRoutes } from './routes/digest-routes.js'
 import { runDueWeeklyDigests, type DigestMailer } from './services/weekly-digest-runner.js'
 import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
@@ -79,6 +80,7 @@ app.get('/health', async () => {
 registerWorkspaceRoutes(app, workspaceDatabase)
 registerWorkspaceScanRoutes(app, workspaceDatabase)
 registerShareLinkRoutes(app, workspaceDatabase)
+registerApiTokenRoutes(app, workspaceDatabase)
 // Weekly digest mail is considered configured only when SMTP_HOST is set explicitly.
 const digestMailer: DigestMailer = {
   configured: Boolean(process.env.SMTP_HOST?.trim()),

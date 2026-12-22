@@ -20,6 +20,7 @@ import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
+import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 import { findingsToCsv, findingsToSarif } from '../services/report-export.js'
 import { parseTrendLimit, toLatestScan, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
@@ -51,6 +52,8 @@ async function authenticatedUserId(authorization: string | undefined, database: 
   const userId = result.rows[0]?.user_id
   return typeof userId === 'string' ? userId : null
 }
+
+type ScanReader = { kind: 'session'; userId: string } | { kind: 'token'; userId: ''; role: 'owner' }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -558,9 +561,9 @@ export function registerWorkspaceScanRoutes(
   app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { limit?: string } }>(
     '/api/workspaces/:workspaceId/projects/:projectId/scans/trend',
     async (request, reply) => {
-      const userId = await authenticatedUserId(request.headers.authorization, database)
-      if (!userId) return unauthenticated(reply)
       const { workspaceId, projectId } = request.params
+      const reader = await resolveScanReader(request.headers.authorization, workspaceId, reply)
+      if (!reader) return reply
       if (!UUID_RE.test(workspaceId) || !UUID_RE.test(projectId)) {
         return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
       }
@@ -569,7 +572,7 @@ export function registerWorkspaceScanRoutes(
         return reply.code(400).send({ success: false, message: 'limit must be an integer from 1 to 50.' })
       }
       // Available on every plan (lightweight history read; no archDiff gate).
-      const denied = await checkProjectReadAccess(workspaceId, projectId, userId)
+      const denied = await checkProjectReadAccess(workspaceId, projectId, reader)
       if (denied) return reply.code(404).send(denied)
       const rows = await database.query(TREND_SQL, [workspaceId, projectId, limit])
       return { success: true, projectId, points: toTrendPoints(rows.rows) }
@@ -579,14 +582,14 @@ export function registerWorkspaceScanRoutes(
   app.get<{ Params: { workspaceId: string; projectId: string } }>(
     '/api/workspaces/:workspaceId/projects/:projectId/scans/latest',
     async (request, reply) => {
-      const userId = await authenticatedUserId(request.headers.authorization, database)
-      if (!userId) return unauthenticated(reply)
       const { workspaceId, projectId } = request.params
+      const reader = await resolveScanReader(request.headers.authorization, workspaceId, reply)
+      if (!reader) return reply
       if (!UUID_RE.test(workspaceId) || !UUID_RE.test(projectId)) {
         return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
       }
       // Available on every plan; same access rules and summary SQL as /trend.
-      const denied = await checkProjectReadAccess(workspaceId, projectId, userId)
+      const denied = await checkProjectReadAccess(workspaceId, projectId, reader)
       if (denied) return reply.code(404).send(denied)
       const scan = toLatestScan((await database.query(TREND_SQL, [workspaceId, projectId, 1])).rows)
       if (!scan) return reply.code(404).send({ success: false, message: 'No completed scan for this project yet.' })
@@ -594,9 +597,33 @@ export function registerWorkspaceScanRoutes(
     }
   )
 
+  /**
+   * Read access for the CI-friendly scan endpoints. `Authorization: Bearer atm_...` uses a workspace API token
+   * (401 invalid/revoked/expired, 403 other workspace or missing scans:read); a token reads at workspace level
+   * (owner-equivalent visibility within its own workspace only). Any other header keeps session auth.
+   */
+  async function resolveScanReader(authorization: string | undefined, workspaceId: string, reply: FastifyReply): Promise<ScanReader | null> {
+    const apiToken = bearerApiToken(authorization)
+    if (apiToken) {
+      const verified = await verifyWorkspaceApiToken(database.query, apiToken, workspaceId, 'scans:read')
+      if (!verified.ok) {
+        await reply.code(verified.status).send({ success: false, message: verified.message })
+        return null
+      }
+      return { kind: 'token', userId: '', role: 'owner' }
+    }
+    const userId = await authenticatedUserId(authorization, database)
+    if (!userId) {
+      await unauthenticated(reply)
+      return null
+    }
+    return { kind: 'session', userId }
+  }
+
   /** Workspace membership + project-in-workspace + hasProjectAccess; returns the 404 body or null when allowed. */
-  async function checkProjectReadAccess(workspaceId: string, projectId: string, userId: string) {
-    const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+  async function checkProjectReadAccess(workspaceId: string, projectId: string, reader: ScanReader) {
+    const { userId } = reader
+    const membership = reader.kind === 'token' ? { role: reader.role } : await loadWorkspaceMembership(database, workspaceId, userId)
     if (!membership) return { success: false, message: 'Workspace not found.' }
     const project = await database.query(
       `SELECT p.access_restricted,
@@ -726,9 +753,10 @@ export function registerWorkspaceScanRoutes(
   app.get<{ Params: { workspaceId: string; scanId: string }; Querystring: { format?: string } }>(
     '/api/workspaces/:workspaceId/scans/:scanId/export',
     async (request, reply) => {
-      const userId = await authenticatedUserId(request.headers.authorization, database)
-      if (!userId) return unauthenticated(reply)
       const { workspaceId, scanId } = request.params
+      const reader = await resolveScanReader(request.headers.authorization, workspaceId, reply)
+      if (!reader) return reply
+      const { userId } = reader
       if (!UUID_RE.test(workspaceId) || !UUID_RE.test(scanId)) {
         return reply.code(400).send({ success: false, message: 'workspaceId and scanId must be UUIDs.' })
       }
@@ -736,7 +764,7 @@ export function registerWorkspaceScanRoutes(
       if (format !== 'csv' && format !== 'sarif') {
         return reply.code(400).send({ success: false, message: 'format must be csv or sarif.' })
       }
-      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      const membership = reader.kind === 'token' ? { role: reader.role } : await loadWorkspaceMembership(database, workspaceId, userId)
       if (!membership) {
         return reply.code(404).send({ success: false, message: 'Workspace not found.' })
       }
