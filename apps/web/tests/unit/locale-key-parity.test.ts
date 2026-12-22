@@ -10,6 +10,7 @@ import { scanReportMessages } from '../../src/services/scan-report-messages'
 import { viewerMessages } from '../../src/viewer/messages'
 import { shareLinkMessages } from '../../src/services/share-link-messages'
 import { weeklyDigestMessages } from '../../src/services/weekly-digest-messages'
+import { apiTokenMessages } from '../../src/services/api-token-messages'
 import { VIEWER_LABEL_KEYS } from '../../src/viewer/viewer-labels-locale-overrides'
 
 /** Flatten strings, arrays and plain objects to dotted/indexed leaf keys. Functions are leaves. */
@@ -61,7 +62,8 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
   { name: 'billing', read: billingMessages },
   { name: 'viewer', read: viewerMessages },
   { name: 'share-links', read: shareLinkMessages },
-  { name: 'weekly-digest', read: weeklyDigestMessages }
+  { name: 'weekly-digest', read: weeklyDigestMessages },
+  { name: 'api-tokens', read: apiTokenMessages }
 ]
 
 /** New-screen and Activity keys that must be real translations, not leftover English. */
