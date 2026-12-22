@@ -889,10 +889,9 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         return reply.code(404).send({ success: false, message: 'Workspace not found.' })
       }
       if (role !== 'owner' && role !== 'admin') {
-        return reply.code(403).send({ success: false, message: 'Workspace admin access is required.' })
+        return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Workspace admin access is required.' })
       }
-      const auditFeature = await checkFeature(database.query, request.params.workspaceId, 'auditLog')
-      if (!auditFeature.ok) return reply.code(403).send(auditFeature.error)
+      // Workspace activity is available to owners and admins on every plan (no plan gate).
 
       const rawLimit = request.query.limit
       let limit = 50

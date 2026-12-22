@@ -40,7 +40,7 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     perSeat: false,
     savedBrowserScans: 3,
     seats: null,
-    features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: false }
+    features: { rbac: false, auditLog: true, prChecks: false, receipts: false, archDiff: false }
   },
   pro: {
     serverScans: true,
@@ -48,7 +48,7 @@ export const PLAN_CONFIG: Readonly<Record<PlanId, PlanConfig>> = {
     perSeat: false,
     savedBrowserScans: null,
     seats: null,
-    features: { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: true }
+    features: { rbac: false, auditLog: true, prChecks: false, receipts: false, archDiff: true }
   },
   team: {
     serverScans: true,

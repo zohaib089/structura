@@ -174,7 +174,7 @@ test('GET plan returns plan, limits, usage and features for each tier', async ()
       assert.deepEqual(body.usage, { month: '2026-12', serverScans: 7, savedBrowserScans: 1, seats })
       assert.deepEqual(body.features, plan === 'team'
         ? { rbac: true, auditLog: true, prChecks: true, receipts: true, archDiff: true }
-        : { rbac: false, auditLog: false, prChecks: false, receipts: false, archDiff: plan === 'pro' })
+        : { rbac: false, auditLog: true, prChecks: false, receipts: false, archDiff: plan === 'pro' })
     } finally {
       await api.app.close()
     }
@@ -278,12 +278,11 @@ test('team: server scans are pooled at 250 per member seat per month', async () 
   }
 })
 
-test('team-only features: audit log, project access, role changes and receipts', async () => {
+test('team-only features: project access, role changes and receipts', async () => {
   for (const plan of ['free', 'pro', 'team']) {
     const api = createApi({ plan })
     api.scans.set('scan-1', { id: 'scan-1', workspace_id: WS, source: 'git', status: 'succeeded', project_id: null, receipt_json: { format: 1 } })
     const calls = {
-      auditLog: () => api.app.inject({ method: 'GET', url: `/api/workspaces/${WS}/audit`, headers: auth() }),
       rbac: () => api.app.inject({
         method: 'PUT', url: `/api/workspaces/${WS}/projects/project-1/access`, headers: auth(),
         payload: { restricted: true, member_ids: [] }
@@ -304,6 +303,18 @@ test('team-only features: audit log, project access, role changes and receipts',
           assert.equal(response.json().feature, name === 'role' ? 'rbac' : name)
         }
       }
+    } finally {
+      await api.app.close()
+    }
+  }
+})
+
+test('audit log: owners/admins read activity on every plan', async () => {
+  for (const plan of ['free', 'pro', 'team']) {
+    const api = createApi({ plan })
+    try {
+      const response = await api.app.inject({ method: 'GET', url: `/api/workspaces/${WS}/audit`, headers: auth() })
+      assert.equal(response.statusCode, 200, `${plan}: ${response.body}`)
     } finally {
       await api.app.close()
     }
