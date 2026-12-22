@@ -6,7 +6,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ChevronRight } from '@lucide/vue'
+import { ChevronRight, ScanSearch } from '@lucide/vue'
 import type { Project } from '../../services/workspaces'
 import { listScans, type Scan } from '../../api/scans'
 import { dashboardMessages } from '../../services/dashboard-messages'
@@ -142,6 +142,7 @@ onMounted(() => {
       v-else-if="projects.length === 0"
       :title="messages.projectsEmptyTitle"
       :description="messages.projectsEmptyBody"
+      class="projects-home__empty-card"
       data-testid="projects-empty"
     >
       <template #action>
@@ -286,11 +287,13 @@ onMounted(() => {
             class="projects-home__strip-item"
             :to="scanOpenPath(locale, workspaceId, 'default', scan)"
           >
-            <span class="projects-home__strip-title">{{ scanCopy.scanSourceLabel(scan) }}</span>
-            <span class="projects-home__strip-meta">
+            <span class="projects-home__strip-icon" aria-hidden="true"><ScanSearch :size="16" /></span>
+            <span class="projects-home__strip-title" data-testid="recent-scan-source"><bdi>{{ scanCopy.scanSourceLabel(scan) }}</bdi></span>
+            <span class="projects-home__strip-meta" data-testid="recent-scan-meta">
               <StatusPill :status="scan.status" :label="scanCopy.scanStatus(scan.status)" />
-              <time :datetime="scan.createdAt">{{ formatScanWhen(scan.createdAt) }}</time>
+              <time class="projects-home__strip-time" :datetime="scan.createdAt">{{ formatScanWhen(scan.createdAt) }}</time>
             </span>
+            <ChevronRight class="projects-home__strip-chevron" :size="16" aria-hidden="true" />
           </RouterLink>
         </li>
       </ul>
@@ -482,10 +485,9 @@ onMounted(() => {
 }
 
 .projects-home__strip-item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
@@ -493,24 +495,77 @@ onMounted(() => {
   background: var(--color-surface);
   color: inherit;
   text-decoration: none;
+  transition: background var(--dur-1, 120ms) ease, border-color var(--dur-1, 120ms) ease;
 }
 
 .projects-home__strip-item:hover {
-  background: var(--gray-3);
+  background: color-mix(in srgb, var(--gray-3) 70%, var(--color-surface));
+  border-color: var(--color-border-strong);
+}
+
+.projects-home__strip-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.projects-home__strip-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--color-border);
+  background: var(--gray-2, var(--color-canvas));
+  color: var(--color-text-secondary);
 }
 
 .projects-home__strip-title {
-  font-weight: var(--font-weight-medium);
-  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
 }
 
 .projects-home__strip-meta {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   color: var(--color-text-secondary);
   font-size: var(--text-12);
+}
+
+.projects-home__strip-time {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.projects-home__strip-chevron {
+  color: var(--color-text-muted);
+}
+
+.projects-home__strip-chevron:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 640px) {
+  .projects-home__strip-item { grid-template-columns: auto minmax(0, 1fr); }
+  .projects-home__strip-meta { grid-column: 2; flex-wrap: wrap; }
+  .projects-home__strip-chevron { display: none; }
+}
+
+.projects-home__empty-card {
+  justify-self: center;
+  inline-size: min(100%, 30rem);
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-lg, 12px);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 6%));
 }
 
 .sr-only {

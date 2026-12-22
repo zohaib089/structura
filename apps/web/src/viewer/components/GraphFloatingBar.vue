@@ -206,7 +206,7 @@ const entryTitle = computed(() => {
   inset-block-start: var(--space-3);
   /* Centre over the visible stage: the host sets --graph-controls-inset-end while a side panel
      overlays the right edge, so the bar re-centres (and wraps if it must) left of the panel. */
-  inset-inline-start: calc((100% - var(--graph-controls-inset-end, 0px)) / 2);
+  inset-inline-start: calc(var(--graph-controls-inset-start, 0px) + (100% - var(--graph-controls-inset-start, 0px) - var(--graph-controls-inset-end, 0px)) / 2);
   z-index: var(--z-graph-controls);
   display: flex;
   flex-wrap: wrap;
@@ -223,7 +223,7 @@ const entryTitle = computed(() => {
   transform: translateX(-50%);
   /* Size to the controls (never wider than the pane), so the last button stays inside the border. */
   inline-size: max-content;
-  max-inline-size: calc(100% - var(--graph-controls-inset-end, 0px) - var(--space-6));
+  max-inline-size: calc(100% - var(--graph-controls-inset-start, 0px) - var(--graph-controls-inset-end, 0px) - var(--space-6));
   box-sizing: border-box;
   transition: inset-inline-start var(--dur-2) var(--easing-standard);
   pointer-events: none;

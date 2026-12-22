@@ -176,7 +176,7 @@ async function revoke(id: string) {
       </fieldset>
       <p v-if="touched && labelInvalid" class="tokens__error" role="alert" data-testid="api-token-label-error">{{ copy.labelRequired }}</p>
       <p v-if="scopesInvalid" class="tokens__error" role="alert" data-testid="api-token-scope-error">{{ copy.scopeRequired }}</p>
-      <div>
+      <div class="tokens__submit">
         <button type="submit" class="tokens__primary" data-testid="api-token-create" :disabled="!canSubmit" :aria-busy="creating">
           <InlineSpinner v-if="creating" />{{ creating ? copy.creating : copy.create }}
         </button>
@@ -241,13 +241,18 @@ async function revoke(id: string) {
 .tokens__error { margin: var(--space-1) 0 0; color: #f97066; font-size: 0.8125rem; }
 .tokens__warn { margin: var(--space-1) 0; color: #fdb022; font-size: 0.8125rem; }
 .tokens__empty { margin: 0; padding: var(--space-3); border: 1px dashed var(--color-border-strong); border-radius: var(--r-sm); font-size: 0.875rem; color: var(--color-text-secondary); }
-.tokens__form { display: flex; flex-direction: column; gap: var(--space-2); }
-.tokens__controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-.tokens__field { display: flex; flex-direction: column; gap: var(--space-1); flex: 0 1 12rem; font-size: 0.8125rem; color: var(--color-text-secondary); }
-.tokens__field--grow { flex: 1 1 16rem; }
-.tokens__field input, .tokens__field select { min-block-size: 2rem; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-canvas); color: var(--color-text-primary); font: inherit; }
+.tokens__form { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--gray-2, var(--color-canvas)) 50%, var(--color-surface)); }
+.tokens__controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 13rem); align-items: end; gap: var(--space-3); }
+@media (max-width: 560px) { .tokens__controls { grid-template-columns: minmax(0, 1fr); } }
+.tokens__field { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; font-size: 0.8125rem; font-weight: 500; color: var(--color-text-secondary); text-align: start; }
+.tokens__field input, .tokens__field select { box-sizing: border-box; block-size: 2.5rem; inline-size: 100%; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-canvas); color: var(--color-text-primary); font: inherit; }
 .tokens__field input[aria-invalid='true'] { border-color: #f97066; }
-.tokens__scopes { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+.tokens__field input:focus-visible, .tokens__field select:focus-visible { outline: none; border-color: var(--button-primary-bg); box-shadow: var(--focus-ring); }
+.tokens__scopes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+.tokens__scopes .tokens__check { min-block-size: 2.25rem; padding-inline: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-surface); }
+.tokens__scopes .tokens__check:has(input:checked) { border-color: var(--button-primary-bg); background: color-mix(in srgb, var(--button-primary-bg) 8%, var(--color-surface)); }
+.tokens__submit { display: flex; justify-content: flex-end; padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
+.tokens__submit .tokens__primary { min-block-size: 2.5rem; padding-inline: var(--space-5); display: inline-flex; align-items: center; gap: var(--space-2); }
 .tokens__scopes legend { margin-block-end: var(--space-1); padding: 0; font-size: 0.8125rem; color: var(--color-text-secondary); }
 .tokens__check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .tokens__check input { accent-color: var(--button-primary-bg); }
