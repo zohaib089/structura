@@ -521,6 +521,22 @@ const migrations: Migration[] = [
       ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check
         CHECK (target_type IN ('invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token'));
     `
+  },
+  {
+    version: '025_activity_audit_events',
+    sql: `
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent', 'api_token.created', 'api_token.revoked',
+        'project.created', 'project.deleted', 'scan.created', 'scan.deleted'
+      ));
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_target_type_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check CHECK (target_type IN (
+        'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan'
+      ));
+    `
   }
 ]
 

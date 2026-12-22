@@ -15,12 +15,16 @@ export const AUDIT_ACTIONS = [
   'digest_settings.updated',
   'digest.test_sent',
   'api_token.created',
-  'api_token.revoked'
+  'api_token.revoked',
+  'project.created',
+  'project.deleted',
+  'scan.created',
+  'scan.deleted'
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
-export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token'] as const
+export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan'] as const
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number]
 
@@ -78,6 +82,35 @@ function sanitizeValue(value: unknown): unknown {
     return sanitizeObject(value as Record<string, unknown>)
   }
   return undefined
+}
+
+/** Credential-free repository label (host + path) for audit metadata; null when absent or unparsable. */
+export function repoLabel(url: unknown): string | null {
+  if (typeof url !== 'string' || !url) return null
+  try {
+    const parsed = new URL(url)
+    return `${parsed.host}${parsed.pathname}`.replace(/\.git$/, '')
+  } catch {
+    return null
+  }
+}
+
+/** Activity-tab `scan.created` event for a newly inserted scan row (never on idempotent replays). */
+export async function recordScanCreated(query: WorkspaceQuery, actorUserId: string, row: Record<string, unknown>): Promise<void> {
+  await recordAuditEvent(query, {
+    workspaceId: String(row.workspace_id),
+    actorUserId,
+    action: 'scan.created',
+    targetType: 'scan',
+    targetId: String(row.id),
+    details: {
+      scanId: String(row.id),
+      projectId: typeof row.project_id === 'string' ? row.project_id : null,
+      source: typeof row.source === 'string' ? row.source : null,
+      branch: typeof row.source_branch === 'string' ? row.source_branch : null,
+      repoLabel: repoLabel(row.source_url)
+    }
+  })
 }
 
 export async function recordAuditEvent(

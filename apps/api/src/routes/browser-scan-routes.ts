@@ -11,6 +11,7 @@ import {
   parseBrowserGraph
 } from '../services/browser-graph-worker.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
+import { recordScanCreated } from '../services/workspace-audit.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
@@ -362,6 +363,8 @@ export function registerBrowserScanRoutes(
            RETURNING ${SCAN_COLUMNS}`,
           [id, workspaceId, userId, projectId, storedText, finishedAt, report ? JSON.stringify(report) : null]
         )
+        // userId is the session user or, for API-token CI uploads, the token's (non-null) creator.
+        await recordScanCreated(query, userId, created.rows[0] as Record<string, unknown>)
         if (durable && rawKey) {
           await query(
             `INSERT INTO browser_scan_idempotency_keys (workspace_id, idempotency_key, scan_id, created_at)

@@ -20,6 +20,7 @@ import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
+import { recordAuditEvent, recordScanCreated, repoLabel } from '../services/workspace-audit.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 import { findingsToCsv, findingsToSarif } from '../services/report-export.js'
 import { parseTrendLimit, toLatestScan, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
@@ -130,6 +131,7 @@ async function insertScanWithOptionalProject(
       resolved = project.id
     }
     const inserted = await insert(query, resolved)
+    await recordScanCreated(query, userId, inserted.rows[0] as Record<string, unknown>)
     return { denied: false as const, row: inserted.rows[0] as Record<string, unknown> }
   })
 }
@@ -311,6 +313,50 @@ export function registerWorkspaceScanRoutes(
         success: true,
         scans: result.rows.map(row => serializeScan(row as never))
       }
+    }
+  )
+
+  app.delete<{ Params: { workspaceId: string; scanId: string } }>(
+    '/api/workspaces/:workspaceId/scans/:scanId',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, scanId } = request.params
+      if (!UUID_RE.test(workspaceId) || !UUID_RE.test(scanId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and scanId must be UUIDs.' })
+      }
+      const membership = await loadWorkspaceMembership(database, workspaceId, userId)
+      if (!membership) return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      if (membership.role !== 'owner' && membership.role !== 'admin') {
+        return reply.code(403).send({ success: false, message: 'Only workspace owners and admins can delete scans.' })
+      }
+      // Share links, queue jobs and idempotency keys reference workspace_scans ON DELETE CASCADE.
+      const deleted = await database.transaction(async query => {
+        const result = await query(
+          `DELETE FROM workspace_scans WHERE id = $1 AND workspace_id = $2
+           RETURNING id, project_id, source, source_url, source_branch`,
+          [scanId, workspaceId]
+        )
+        const row = result.rows[0]
+        if (!row) return null
+        await recordAuditEvent(query, {
+          workspaceId,
+          actorUserId: userId,
+          action: 'scan.deleted',
+          targetType: 'scan',
+          targetId: scanId,
+          details: {
+            scanId,
+            projectId: typeof row.project_id === 'string' ? row.project_id : null,
+            source: row.source,
+            branch: typeof row.source_branch === 'string' ? row.source_branch : null,
+            repoLabel: repoLabel(row.source_url)
+          }
+        })
+        return row
+      })
+      if (!deleted) return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      return { success: true, deletedScanId: scanId }
     }
   )
 
