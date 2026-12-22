@@ -23,3 +23,10 @@ export {
 export { escapeTerminal } from './text/unicode.js'
 export * from './receipt/index.js'
 export * from './fs/index.js'
+export {
+  buildFindingFixSuggestions,
+  type FindingFixSuggestion,
+  type FindingFixSuggestionKind,
+  type FindingFixSuggestionOptions,
+  type UnusedExportInput
+} from './analysis/fix-suggestions.js'
