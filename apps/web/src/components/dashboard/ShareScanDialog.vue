@@ -9,6 +9,7 @@ import {
   listShareLinks,
   revokeShareLink,
   shareLinkStatus,
+  shareViewCountTemplate,
   sharedScanUrl,
   type ShareExpiryPreset,
   type ShareLink
@@ -70,6 +71,11 @@ function formatDate(value: string | null) {
   if (!value) return '—'
   const time = Date.parse(value)
   return Number.isNaN(time) ? '—' : dateFormat.value.format(time)
+}
+const numberFormat = computed(() => new Intl.NumberFormat(props.locale))
+function viewParts(count: number) {
+  const [before = '', after = ''] = shareViewCountTemplate(count, props.locale, { one: copy.value.viewsOne, other: copy.value.viewsOther }).split('{n}')
+  return { before, number: numberFormat.value.format(count), after }
 }
 function statusLabel(link: ShareLink) {
   const status = shareLinkStatus(link)
@@ -201,6 +207,12 @@ async function revoke(link: ShareLink) {
           <bdi class="share-dialog__item-label">{{ link.label || copy.unnamed }}</bdi>
           <span class="share-dialog__item-meta">
             {{ copy.createdOn }} {{ formatDate(link.createdAt) }} · {{ link.expiresAt ? copy.expiresOn + ' ' + formatDate(link.expiresAt) : copy.noExpiry }}
+          </span>
+          <span class="share-dialog__item-meta share-dialog__item-stats" data-testid="share-link-stats">
+            <span data-testid="share-link-views">{{ viewParts(link.viewCount).before }}<bdi>{{ viewParts(link.viewCount).number }}</bdi>{{ viewParts(link.viewCount).after }}</span>
+            ·
+            <span v-if="link.lastAccessedAt" data-testid="share-link-last-viewed">{{ copy.lastViewed }} <bdi>{{ formatDate(link.lastAccessedAt) }}</bdi></span>
+            <span v-else data-testid="share-link-not-viewed">{{ copy.notViewed }}</span>
           </span>
         </div>
         <span class="share-dialog__badge" :data-status="shareLinkStatus(link)" data-testid="share-link-status">{{ statusLabel(link) }}</span>

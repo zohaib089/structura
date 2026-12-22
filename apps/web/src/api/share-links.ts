@@ -8,6 +8,9 @@ export interface ShareLink {
   revokedAt: string | null
   createdAt: string | null
   createdBy: string | null
+  /** PR #219: successful public views of this link. */
+  viewCount: number
+  lastAccessedAt: string | null
 }
 
 /** Returned once by POST: the only time the raw token is visible. */
@@ -50,6 +53,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
+const viewCountOf = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+
 export function parseShareLink(value: unknown): ShareLink | null {
   if (!isRecord(value) || typeof value.id !== 'string') return null
   return {
@@ -58,7 +64,9 @@ export function parseShareLink(value: unknown): ShareLink | null {
     expiresAt: str(value.expiresAt),
     revokedAt: str(value.revokedAt),
     createdAt: str(value.createdAt),
-    createdBy: str(value.createdBy)
+    createdBy: str(value.createdBy),
+    viewCount: viewCountOf(value.viewCount),
+    lastAccessedAt: str(value.lastAccessedAt)
   }
 }
 
@@ -67,6 +75,17 @@ export function shareLinkStatus(link: Pick<ShareLink, 'revokedAt' | 'expiresAt'>
   if (link.revokedAt) return 'revoked'
   if (link.expiresAt && Date.parse(link.expiresAt) <= now) return 'expired'
   return 'active'
+}
+
+/** Picks the singular/plural template for a view count using the locale's plural rules. */
+export function shareViewCountTemplate(count: number, locale: string, text: { one: string; other: string }): string {
+  let rule: string
+  try {
+    rule = new Intl.PluralRules(locale).select(count)
+  } catch {
+    rule = count === 1 ? 'one' : 'other'
+  }
+  return rule === 'one' ? text.one : text.other
 }
 
 export function sharedScanUrl(token: string, origin = window.location.origin): string {
