@@ -11,7 +11,7 @@ export interface LandingStrings {
   skipLink: string
   homeLabel: string
   nav: { label: string; product: string; how: string; docs: string; githubLabel: string }
-  cta: { viewer: string; selfHost: string; scan: string; projects: string; selfHostGuide: string }
+  cta: { viewer: string; scan: string; projects: string }
   hero: {
     eyebrow: string
     titleLead: string
@@ -84,17 +84,8 @@ export interface LandingStrings {
     barLabel: string
     rows: readonly [readonly [string, string, string], readonly [string, string, string], readonly [string, string, string]]
   }
-  selfHost: {
-    kicker: string
-    title: string
-    lead: string
-    bullets: readonly [string, string, string]
-    terminalLabel: string
-    terminalBadge: string
-    comments: readonly [string, string, string]
-  }
   closing: { title: string; lead: string }
-  footer: { label: string; docs: string; selfHost: string; resources: string }
+  footer: { label: string; docs: string; resources: string }
   severity: { critical: string; high: string; medium: string; low: string; info: string }
   linkKind: { extracted: string; inferred: string; unresolved: string; start: string }
 }

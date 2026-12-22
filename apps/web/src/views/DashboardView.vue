@@ -12,7 +12,7 @@ import WorkspaceActivityPanel from '../components/dashboard/WorkspaceActivityPan
 import ProjectAccessPanel from '../components/dashboard/ProjectAccessPanel.vue'
 import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
 import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
-import WorkspaceBillingPanel from '../components/dashboard/WorkspaceBillingPanel.vue'
+import WorkspaceBillingView from './dashboard/WorkspaceBillingView.vue'
 import WeeklyDigestSection from '../components/dashboard/WeeklyDigestSection.vue'
 import ApiTokensSection from '../components/dashboard/ApiTokensSection.vue'
 import { useEntitlements } from '../services/entitlements'
@@ -56,6 +56,7 @@ type DashboardSection =
   | 'scan-compare'
   | 'workspace-scans'
   | 'settings'
+  | 'billing'
   | 'members'
   | 'activity'
 
@@ -85,6 +86,7 @@ const sectionTitle = computed(() => ({
   'scan-compare': compareScansMessages(locale.value).compareTitle,
   'workspace-scans': messages.value.scansNav,
   settings: messages.value.settingsNav,
+  billing: messages.value.planBillingNav,
   members: messages.value.membersNav,
   activity: messages.value.activityNav,
   'project-access': messages.value.projectAccessNav
@@ -342,6 +344,7 @@ onMounted(loadDashboard)
               </RouterLink>
             </header>
             <DashboardScansHub
+              :can-delete-scans="selectedWorkspace?.role === 'owner' || selectedWorkspace?.role === 'admin'"
               :workspace-id="selectedWorkspaceId"
               :locale="locale"
               compact
@@ -375,6 +378,7 @@ onMounted(loadDashboard)
           />
 
           <DashboardScansHub
+              :can-delete-scans="selectedWorkspace?.role === 'owner' || selectedWorkspace?.role === 'admin'"
             v-else-if="
               (activeSection === 'workspace-scans'
                 || activeSection === 'scans'
@@ -396,12 +400,6 @@ onMounted(loadDashboard)
               {{ selectedWorkspace.role === 'owner' ? messages.roleOwner : selectedWorkspace.role === 'admin' ? messages.roleAdmin : messages.roleMember }}
             </p>
             <p>{{ messages.settingsDescription }}</p>
-            <WorkspaceBillingPanel
-              v-if="selectedWorkspaceId && selectedWorkspace"
-              :locale="locale"
-              :workspace-id="selectedWorkspaceId"
-              :role="selectedWorkspace.role"
-            />
             <WeeklyDigestSection
               v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
               :locale="locale"
@@ -422,6 +420,14 @@ onMounted(loadDashboard)
               {{ messages.manageMembers }}
             </RouterLink>
           </section>
+
+          <WorkspaceBillingView
+            v-else-if="activeSection === 'billing' && selectedWorkspaceId && selectedWorkspace"
+            :locale="locale"
+            :workspace-id="selectedWorkspaceId"
+            :workspace-name="selectedWorkspace.name"
+            :role="selectedWorkspace.role"
+          />
 
           <ProjectAccessPanel
             v-else-if="activeSection === 'project-access' && selectedWorkspaceId && routeProjectId"

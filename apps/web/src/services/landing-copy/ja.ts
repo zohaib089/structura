@@ -6,7 +6,7 @@ export const ja: LandingStrings = {
   skipLink: 'コンテンツへスキップ',
   homeLabel: '{name} ホーム',
   nav: { label: 'メイン', product: '製品', how: '仕組み', docs: 'ドキュメント', githubLabel: 'GitHub の {name}' },
-  cta: { viewer: 'ビューアーを試す', selfHost: 'セルフホスト', scan: 'プロジェクトをスキャン', projects: 'プロジェクトへ', selfHostGuide: 'セルフホストガイド' },
+  cta: { viewer: 'ビューアーを試す', scan: 'プロジェクトをスキャン', projects: 'プロジェクトへ' },
   hero: {
     eyebrow: '{name} \u00b7 ローカルファースト',
     titleLead: 'コードのつながりを見る \u2014 ',
@@ -105,17 +105,8 @@ export const ja: LandingStrings = {
       ['除外を指定したファイル ', '（例: node_modules）', '一覧あり']
     ]
   },
-  selfHost: {
-    kicker: 'セルフホスト',
-    title: '自分のコンピューターやサーバーで実行。',
-    lead: '{name} はローカルファーストです。自分でホストすれば、コードがネットワークの外に出ることはありません。',
-    bullets: ['Docker Compose で動作', 'データとアクセスルールは自分で管理', 'ソースコードは GitHub で公開'],
-    terminalLabel: '起動コマンドの例',
-    terminalBadge: '例示',
-    comments: ['# 1. {name} を取得', '# 2. 起動', '# 3. 開く']
-  },
   closing: { title: 'プロジェクトをマップで見てみませんか？', lead: 'まずはブラウザでサンプルを試すか、自分でホストしてください。' },
-  footer: { label: 'フッター', docs: 'ドキュメント', selfHost: 'セルフホスト', resources: 'リソース' },
+  footer: { label: 'フッター', docs: 'ドキュメント', resources: 'リソース' },
   severity: { critical: '重大', high: '高', medium: '中', low: '低', info: '問題なし' },
   linkKind: { extracted: 'コード内で確認', inferred: '推定', unresolved: '確認できず', start: 'エントリーポイント' }
 }

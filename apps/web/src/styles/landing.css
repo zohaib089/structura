@@ -172,7 +172,7 @@
   box-shadow: var(--landing-card-shadow);
 }
 
-/* Navy self-host band */
+/* Navy navy band */
 .landing-page .landing-band--navy .landing-kicker {
   color: var(--landing-navy-accent);
 }
@@ -194,7 +194,7 @@
  * so labels, rings and outer nodes stay legible. Renderer, layout and data are untouched; dark is unchanged.
  */
 [data-theme='light'] .landing-page .landing-hero__graph,
-/* The navy self-host band is a dark surface in both themes: light text and commands on navy. */
+/* The navy navy band is a dark surface in both themes: light text and commands on navy. */
 [data-theme='light'] .landing-page .landing-band--navy {
   color-scheme: dark;
 

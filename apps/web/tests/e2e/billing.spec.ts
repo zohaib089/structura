@@ -145,7 +145,7 @@ test('signed-in paid workspace marks Current plan and links Manage billing', asy
   await expect(pro.getByTestId('pricing-current-plan')).toHaveText('Current plan')
   await expect(pro).toHaveClass(/tier--current/)
   await pro.getByTestId('pricing-manage-billing').click()
-  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/settings#billing$/)
+  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
   await expect(page.getByTestId('billing-panel')).toBeInViewport()
 })
 
@@ -157,7 +157,8 @@ test('sidebar shows the Free plan badge, Plan & billing and Upgrade', async ({ p
   await expect(page.getByTestId('nav-billing')).toHaveText('Plan & billing')
   await expect(page.getByTestId('sidebar-upgrade')).toHaveAttribute('href', '/en/pricing?workspace=workspace-1')
   await page.getByTestId('nav-billing').click()
-  await expect(page).toHaveURL(/settings#billing$/)
+  await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing')
   await expect(page.getByTestId('nav-billing')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('nav-settings')).not.toHaveAttribute('aria-current', 'page')
 })
@@ -180,7 +181,7 @@ test('?checkout=success refreshes the workspace plan in the dashboard', async ({
   await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
   calls.workspacePlan = 'pro'
   const before = calls.workspaceReads
-  await page.goto('/en/w/workspace-1/settings?checkout=success')
+  await page.goto('/en/w/workspace-1/billing?checkout=success')
   await expect.poll(() => calls.workspaceReads).toBeGreaterThan(before)
   await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Pro')
   await expect(page.getByTestId('sidebar-upgrade')).toHaveCount(0)
@@ -238,22 +239,22 @@ test('checkout return banners show, refresh the plan and dismiss', async ({ page
   await expect(page.getByTestId('checkout-return-banner')).toContainText('canceled')
 })
 
-test('workspace settings show plan, status, renewal and usage, and open the billing portal', async ({ page }) => {
+test('Plan & billing shows plan, status, renewal and usage, and open the billing portal', async ({ page }) => {
   const calls = await setup(page, { plan: 'team', status: 'past_due' })
-  await page.goto('/en/w/workspace-1/settings')
+  await page.goto('/en/w/workspace-1/billing')
   await expect(page.getByTestId('billing-plan')).toContainText('Team')
   await expect(page.getByTestId('billing-status')).toHaveText('Payment past due')
   await expect(page.getByTestId('billing-period-end')).toContainText('January')
   await expect(page.getByTestId('billing-usage')).toContainText('of')
   await page.getByTestId('billing-manage').click()
   await expect.poll(() => calls.portal.length).toBe(1)
-  expect(String(calls.portal[0].returnUrl)).toMatch(/\/en\/w\/workspace-1\/settings$/)
+  expect(String(calls.portal[0].returnUrl)).toMatch(/\/en\/w\/workspace-1\/billing$/)
   expect(await billingUrls(page)).toEqual(['https://billing.stripe.com/p/session/e2e'])
 })
 
-test('a Free workspace shows Upgrade in settings and links to pricing', async ({ page }) => {
+test('a Free workspace shows Upgrade on Plan & billing and links to pricing', async ({ page }) => {
   await setup(page, { plan: 'free' })
-  await page.goto('/en/w/workspace-1/settings')
+  await page.goto('/en/w/workspace-1/billing')
   await expect(page.getByTestId('billing-plan')).toContainText('Free')
   await expect(page.getByTestId('billing-status')).toHaveText('No subscription')
   await expect(page.getByTestId('billing-usage')).toContainText('not included')
@@ -264,7 +265,7 @@ test('a Free workspace shows Upgrade in settings and links to pricing', async ({
 
 test('a member sees billing details without billing actions', async ({ page }) => {
   await setup(page, { plan: 'pro', role: 'member' })
-  await page.goto('/ur/w/workspace-1/settings')
+  await page.goto('/ur/w/workspace-1/billing')
   await expect(page.getByTestId('billing-details')).toBeVisible()
   await expect(page.getByTestId('billing-admin-only')).toBeVisible()
   await expect(page.getByTestId('billing-manage')).toHaveCount(0)

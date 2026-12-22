@@ -30,7 +30,7 @@ import {
   workspaceMembersPath,
   workspaceRootPath,
   workspaceScansPath,
-  workspaceSettingsPath
+  workspaceSettingsPath, workspaceBillingPath
 } from '../../services/dashboard-routes'
 
 interface SidebarNavItem {
@@ -103,7 +103,6 @@ async function loadProjectName() {
 const selectedPlan = computed(() => planFromWorkspace(selectedWorkspace.value))
 provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(selectedPlan.value)))
 
-const billingHash = '#billing'
 const upgradeHref = computed(() =>
   selectedWorkspace.value && selectedPlan.value === 'free'
     ? localizedPath(locale.value, '/pricing') + '?workspace=' + encodeURIComponent(selectedWorkspace.value.id)
@@ -169,15 +168,15 @@ const navItems = computed<SidebarNavItem[]>(() => {
       group: messages.value.navGroupManage,
       label: messages.value.settingsNav,
       to: workspaceSettingsPath(base, ws),
-      active: route.name === 'workspace-settings' && route.hash !== billingHash
+      active: route.name === 'workspace-settings'
     },
     {
       id: 'billing',
       icon: CreditCard,
       group: messages.value.navGroupManage,
       label: messages.value.planBillingNav,
-      to: workspaceSettingsPath(base, ws) + billingHash,
-      active: route.name === 'workspace-settings' && route.hash === billingHash
+      to: workspaceBillingPath(base, ws),
+      active: route.name === 'workspace-billing'
     }
   ]
 })
@@ -230,6 +229,8 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
     items.push({ label: messages.value.openProjectNav })
   } else if (route.name === 'workspace-settings') {
     items.push({ label: messages.value.settingsNav })
+  } else if (route.name === 'workspace-billing') {
+    items.push({ label: messages.value.planBillingNav })
   } else if (route.name === 'workspace-members') {
     items.push({ label: messages.value.membersNav })
   } else if (route.name === 'workspace-activity') {

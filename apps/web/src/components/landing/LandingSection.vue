@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * LandingSection - a full-bleed band. Padding only; the inner `.landing-measure` keeps text at ~1120px.
- * Optional `tone`: default canvas, `raised` (gray-1 strip) or `navy` (self-host band).
+ * Optional `tone`: default canvas, `raised` (gray-1 strip) or `navy` (navy band).
  */
 withDefaults(defineProps<{ labelledby: string; tone?: 'default' | 'raised' | 'navy' }>(), { tone: 'default' })
 </script>

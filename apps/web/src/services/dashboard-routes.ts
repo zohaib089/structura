@@ -115,6 +115,10 @@ export function workspaceSettingsPath(locale: WebLocale, workspaceId: string) {
   return `${workspaceRootPath(locale, workspaceId)}/settings`
 }
 
+export function workspaceBillingPath(locale: WebLocale, workspaceId: string) {
+  return `${workspaceRootPath(locale, workspaceId)}/billing`
+}
+
 export function workspaceMembersPath(locale: WebLocale, workspaceId: string) {
   return `${workspaceRootPath(locale, workspaceId)}/members`
 }

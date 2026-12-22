@@ -6,7 +6,7 @@ export const es: LandingStrings = {
   skipLink: 'Saltar al contenido',
   homeLabel: 'Inicio de {name}',
   nav: { label: 'Principal', product: 'Producto', how: 'Cómo funciona', docs: 'Documentación', githubLabel: '{name} en GitHub' },
-  cta: { viewer: 'Probar el visor', selfHost: 'Autoalojar', scan: 'Analizar un proyecto', projects: 'Ir a tus proyectos', selfHostGuide: 'Guía de autoalojamiento' },
+  cta: { viewer: 'Probar el visor', scan: 'Analizar un proyecto', projects: 'Ir a tus proyectos' },
   hero: {
     eyebrow: '{name} \u00b7 primero en local',
     titleLead: 'Mira cómo encaja tu código \u2014 ',
@@ -105,17 +105,8 @@ export const es: LandingStrings = {
       ['Archivos que pediste ignorar ', '(p. ej. node_modules)', 'en la lista']
     ]
   },
-  selfHost: {
-    kicker: 'Autoalojamiento',
-    title: 'Ejecútalo en tu propio equipo o servidor.',
-    lead: '{name} funciona primero en local. Alójalo tú mismo y tu código nunca sale de tu red.',
-    bullets: ['Funciona con Docker Compose', 'Conservas tus datos y tus reglas de acceso', 'El código fuente está en GitHub'],
-    terminalLabel: 'Comandos de inicio de ejemplo',
-    terminalBadge: 'Ilustrativo',
-    comments: ['# 1. obtener {name}', '# 2. iniciarlo', '# 3. abrirlo']
-  },
   closing: { title: '¿Listo para ver tu proyecto como un mapa?', lead: 'Prueba primero un ejemplo en tu navegador, o alójalo tú mismo.' },
-  footer: { label: 'Pie de página', docs: 'Documentación', selfHost: 'Autoalojar', resources: 'Recursos' },
+  footer: { label: 'Pie de página', docs: 'Documentación', resources: 'Recursos' },
   severity: { critical: 'Crítico', high: 'Alto', medium: 'Medio', low: 'Bajo', info: 'Sin problemas' },
   linkKind: { extracted: 'Encontrado en el código', inferred: 'Probable', unresolved: 'Sin confirmar', start: 'Punto de entrada' }
 }

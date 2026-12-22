@@ -6,7 +6,7 @@ export const nl: LandingStrings = {
   skipLink: 'Naar de inhoud',
   homeLabel: '{name} startpagina',
   nav: { label: 'Hoofdmenu', product: 'Product', how: 'Hoe het werkt', docs: 'Documentatie', githubLabel: '{name} op GitHub' },
-  cta: { viewer: 'Probeer de viewer', selfHost: 'Zelf hosten', scan: 'Project scannen', projects: 'Naar je projecten', selfHostGuide: 'Handleiding zelf hosten' },
+  cta: { viewer: 'Probeer de viewer', scan: 'Project scannen', projects: 'Naar je projecten' },
   hero: {
     eyebrow: '{name} \u00b7 lokaal eerst',
     titleLead: 'Zie hoe je code samenhangt \u2014 ',
@@ -105,17 +105,8 @@ export const nl: LandingStrings = {
       ['Bestanden die je liet negeren ', '(bijv. node_modules)', 'vermeld']
     ]
   },
-  selfHost: {
-    kicker: 'Zelf hosten',
-    title: 'Draai het op je eigen computer of server.',
-    lead: '{name} werkt lokaal eerst. Host het zelf en je code verlaat nooit je netwerk.',
-    bullets: ['Draait met Docker Compose', 'Je houdt je data en je toegangsregels', 'De broncode staat op GitHub'],
-    terminalLabel: 'Voorbeeld van opstartcommando\u2019s',
-    terminalBadge: 'Ter illustratie',
-    comments: ['# 1. haal {name} op', '# 2. start het', '# 3. open het']
-  },
   closing: { title: 'Klaar om je project als kaart te zien?', lead: 'Probeer eerst een voorbeeld in je browser, of host het zelf.' },
-  footer: { label: 'Voettekst', docs: 'Documentatie', selfHost: 'Zelf hosten', resources: 'Bronnen' },
+  footer: { label: 'Voettekst', docs: 'Documentatie', resources: 'Bronnen' },
   severity: { critical: 'Kritiek', high: 'Hoog', medium: 'Middel', low: 'Laag', info: 'Geen problemen' },
   linkKind: { extracted: 'Gevonden in de code', inferred: 'Waarschijnlijk', unresolved: 'Niet bevestigd', start: 'Startpunt' }
 }

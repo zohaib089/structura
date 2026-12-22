@@ -6,7 +6,7 @@ export const en: LandingStrings = {
   skipLink: 'Skip to content',
   homeLabel: '{name} home',
   nav: { label: 'Primary', product: 'Product', how: 'How it works', docs: 'Docs', githubLabel: '{name} on GitHub' },
-  cta: { viewer: 'Try the viewer', selfHost: 'Self-host', scan: 'Scan a project', projects: 'Go to your projects', selfHostGuide: 'Self-host guide' },
+  cta: { viewer: 'Try the viewer', scan: 'Scan a project', projects: 'Go to your projects' },
   hero: {
     eyebrow: '{name} \u00b7 local-first',
     titleLead: 'See how your code fits together \u2014 ',
@@ -105,17 +105,8 @@ export const en: LandingStrings = {
       ['Files you asked us to ignore ', '(e.g. node_modules)', 'listed']
     ]
   },
-  selfHost: {
-    kicker: 'Self-host',
-    title: 'Run it on your own computer or server.',
-    lead: '{name} is local-first. Host it yourself and your code never leaves your network.',
-    bullets: ['Runs with Docker Compose', 'You keep your data and your access rules', 'Source is on GitHub'],
-    terminalLabel: 'Example start-up commands',
-    terminalBadge: 'Illustrative',
-    comments: ['# 1. get {name}', '# 2. start it', '# 3. open it']
-  },
   closing: { title: 'Ready to see your project as a map?', lead: 'Try a sample in your browser first, or host it yourself.' },
-  footer: { label: 'Footer', docs: 'Docs', selfHost: 'Self-host', resources: 'Resources' },
+  footer: { label: 'Footer', docs: 'Docs', resources: 'Resources' },
   severity: { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'No issues' },
   linkKind: { extracted: 'Found in the code', inferred: 'Likely', unresolved: "Couldn't confirm", start: 'Entry point' }
 }

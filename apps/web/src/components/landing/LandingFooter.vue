@@ -37,14 +37,12 @@ const tagline = computed(() => navigationMessages(links.locale.value).brandTagli
               <li><RouterLink :to="links.viewer.value">{{ copy.cta.viewer }}</RouterLink></li>
               <li><RouterLink :to="links.localScan.value" data-testid="footer-local-scan">{{ localScanLabel }}</RouterLink></li>
               <li><RouterLink :to="links.pricing.value" data-testid="footer-pricing">{{ pricingLabel }}</RouterLink></li>
-              <li><a :href="links.section('#self-host')">{{ copy.footer.selfHost }}</a></li>
             </ul>
           </div>
           <div class="landing-footer__col">
             <p id="landing-footer-resources" class="landing-footer__heading">{{ copy.footer.resources }}</p>
             <ul aria-labelledby="landing-footer-resources">
               <li><a :href="links.docs" rel="noopener noreferrer">{{ copy.footer.docs }}</a></li>
-              <li><a :href="links.selfHostDocs" rel="noopener noreferrer">{{ copy.cta.selfHostGuide }}</a></li>
               <li><a :href="links.repo" rel="noopener noreferrer"><GithubMark />{{ copy.footer.github }}</a></li>
             </ul>
           </div>

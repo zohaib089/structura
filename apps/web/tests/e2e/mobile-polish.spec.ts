@@ -61,7 +61,7 @@ for (const lang of ['en', 'ur'] as const) {
 }
 
 for (const lang of ['en', 'ur'] as const) {
-  test('mobile drawer: plan badge, Plan & billing and Upgrade; billing closes it and reveals #billing (' + lang + ')', async ({ page }) => {
+  test('mobile drawer: plan badge, Plan & billing and Upgrade; billing closes it and opens Plan & billing (' + lang + ')', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('structura-auth-session-v2', JSON.stringify({
         token: 'e2e', expiresAt: new Date(Date.now() + 3600e3).toISOString(),
@@ -92,10 +92,10 @@ for (const lang of ['en', 'ur'] as const) {
     const d = await box(drawer)
     await snap(page, 'drawer-' + lang, { x: 0, y: 0, width: 390, height: Math.min(d.height, 844) })
     await page.getByTestId('nav-billing').click()
-    await expect(page).toHaveURL(/settings#billing$/)
+    await expect(page).toHaveURL(/\/w\/workspace-1\/billing$/)
     await expect(page.getByTestId('shell-close-button')).toHaveCount(0)
     await expect(page.getByTestId('billing-panel')).toBeInViewport()
-    // Re-tapping while already on #billing still closes the drawer and reveals the panel.
+    // Re-tapping while already on Plan & billing still closes the drawer and reveals the panel.
     await page.mouse.wheel(0, -2000)
     await page.getByTestId('shell-menu-button').click()
     await page.getByTestId('nav-billing').click()

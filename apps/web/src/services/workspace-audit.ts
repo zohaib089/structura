@@ -141,7 +141,35 @@ export function formatAuditSentence(
     return messages.activityAccessLimited(actor, project)
   }
 
+  if (event.action === 'project.created' || event.action === 'project.deleted') {
+    const project =
+      detailString(event.details, 'name') ??
+      detailString(event.details, 'project_name') ??
+      names.projectName(event.target_id) ??
+      messages.activityThisProject
+    return event.action === 'project.created'
+      ? messages.activityProjectCreated(actor, isolate(project))
+      : messages.activityProjectDeleted(actor, isolate(project))
+  }
+
+  if (event.action === 'scan.created' || event.action === 'scan.deleted') {
+    const scanId = detailString(event.details, 'scan_id') ?? event.target_id ?? ''
+    const scan = isolate(scanId.slice(0, 8) || '—')
+    const projectName =
+      names.projectName(detailString(event.details, 'project_id')) ??
+      detailString(event.details, 'project_name')
+    const project = projectName ? isolate(projectName) : undefined
+    return event.action === 'scan.created'
+      ? messages.activityScanCreated(actor, scan, project)
+      : messages.activityScanDeleted(actor, scan, project)
+  }
+
   return messages.activityUnknown(actor)
+}
+
+/** Unicode first-strong isolate (the plain-text twin of <bdi>) so names and ids keep their own direction in RTL sentences. */
+function isolate(value: string): string {
+  return '\u2068' + value + '\u2069'
 }
 
 export function formatAuditExactTime(value: string, locale: WebLocale) {
@@ -197,5 +225,9 @@ export function auditActionFilterLabel(action: WorkspaceAuditEvent['action'], me
   if (action === 'member.removed') return messages.activityActionRemoved
   if (action === 'ownership.transferred') return messages.activityActionOwnership
   if (action === 'project.access_changed') return messages.activityActionAccess
+  if (action === 'project.created') return messages.activityActionProjectCreated
+  if (action === 'project.deleted') return messages.activityActionProjectDeleted
+  if (action === 'scan.created') return messages.activityActionScanCreated
+  if (action === 'scan.deleted') return messages.activityActionScanDeleted
   return action
 }
