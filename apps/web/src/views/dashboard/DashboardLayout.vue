@@ -108,6 +108,12 @@ const upgradeHref = computed(() =>
     ? workspaceBillingPath(locale.value, selectedWorkspace.value.id)
     : ''
 )
+/** Logo target for signed-in users: the active workspace dashboard, never public /pricing or /. */
+const workspaceHomePath = computed(() =>
+  workspaceParam.value && workspaceParam.value !== 'pending'
+    ? '/' + locale.value + '/w/' + encodeURIComponent(workspaceParam.value)
+    : undefined
+)
 provide('dashboardWorkspaceId', workspaceParam)
 provide('dashboardProjectId', projectId)
 provide('dashboardScanId', scanId)
@@ -312,6 +318,7 @@ onMounted(loadWorkspaces)
   <AppShell
     :workspace-name="selectedWorkspace?.name ?? messages.loadingWorkspaces"
     :nav-items="navItems"
+    :home-to="workspaceHomePath"
     :breadcrumbs="breadcrumbs"
     :app-navigation-label="messages.appShellNavigation"
     :workspace-label="messages.workspace"

@@ -101,6 +101,7 @@ describe('WorkspaceActivityPanel', () => {
   async function mountPanel(overrides: Record<string, unknown> = {}) {
     const wrapper = mount(WorkspaceActivityPanel, {
       attachTo: document.body,
+      global: { stubs: { RouterLink: true } },
       props: {
         locale: 'en',
         workspaceId: 'workspace-1',
@@ -196,6 +197,42 @@ describe('WorkspaceActivityPanel', () => {
       'Only owners and admins can see workspace activity.'
     )
     refused.unmount()
+  })
+
+  it('distinguishes FORBIDDEN, PLAN_REQUIRED and generic failures for owners', async () => {
+    listWorkspaceAudit.mockRejectedValue(new WorkspaceApiError('No.', 403, 'FORBIDDEN'))
+    const role = await mountPanel({ currentRole: 'owner' })
+    expect(role.find('[data-testid="activity-forbidden"]').exists()).toBe(true)
+    role.unmount()
+
+    listWorkspaceAudit.mockRejectedValue(new WorkspaceApiError('Upgrade.', 403, 'PLAN_UPGRADE_REQUIRED'))
+    const plan = await mountPanel({ currentRole: 'owner' })
+    expect(plan.find('[data-testid="activity-forbidden"]').exists()).toBe(false)
+    expect(plan.get('[data-testid="activity-plan-required"]').text()).toContain('Upgrade to see who changed what.')
+    expect(plan.get('[data-testid="activity-plan-link"]').attributes('to')).toContain('/billing')
+    plan.unmount()
+
+    listWorkspaceAudit.mockRejectedValue(new WorkspaceApiError('PLAN_REQUIRED', 403, 'PLAN_REQUIRED'))
+    const plan2 = await mountPanel({ currentRole: 'admin' })
+    expect(plan2.find('[data-testid="activity-plan-required"]').exists()).toBe(true)
+    plan2.unmount()
+
+    for (const cause of [new WorkspaceApiError('boom', 500), new TypeError('Failed to fetch'), new WorkspaceApiError('?', 403)]) {
+      listWorkspaceAudit.mockRejectedValue(cause)
+      const generic = await mountPanel({ currentRole: 'owner' })
+      expect(generic.find('[data-testid="activity-forbidden"]').exists()).toBe(false)
+      expect(generic.get('[data-testid="activity-error"]').text()).not.toContain('Only owners and admins')
+      generic.unmount()
+    }
+  })
+
+  it('shows a loading state while activity fetches', async () => {
+    listWorkspaceAudit.mockReturnValue(new Promise(() => undefined))
+    const wrapper = await mountPanel({ currentRole: 'owner' })
+    const loading = wrapper.get('[data-testid="activity-loading"]')
+    expect(loading.attributes('aria-busy')).toBe('true')
+    expect(loading.find('.activity-spinner').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('shows an empty state when there is no activity', async () => {

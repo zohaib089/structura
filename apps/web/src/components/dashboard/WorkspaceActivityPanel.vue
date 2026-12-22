@@ -13,6 +13,9 @@ import {
   UserCheck,
   UserMinus
 } from '@lucide/vue'
+import Skeleton from '../ui/Skeleton.vue'
+import { classifyActivityError } from '../../services/activity-errors'
+import { workspaceBillingPath } from '../../services/dashboard-routes'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import type { WebLocale } from '../../services/locale'
 import {
@@ -27,7 +30,6 @@ import {
   listWorkspaceAudit,
   listWorkspaceMembers,
   WORKSPACE_AUDIT_ACTIONS,
-  WorkspaceApiError,
   type Project,
   type Workspace,
   type WorkspaceAuditAction,
@@ -46,6 +48,8 @@ const messages = computed(() => dashboardMessages(props.locale))
 const loading = ref(false)
 const loadingMore = ref(false)
 const forbidden = ref(false)
+/** Plan 403 (PLAN_REQUIRED / PLAN_UPGRADE_REQUIRED): show an upgrade path, never the role message. */
+const planRequired = ref(false)
 const error = ref('')
 const events = ref<WorkspaceAuditEvent[]>([])
 const nextCursor = ref<string | null>(null)
@@ -106,12 +110,18 @@ const rows = computed<ActivityRow[]>(() =>
 )
 
 function friendlyError(cause: unknown) {
-  if (cause instanceof WorkspaceApiError && cause.status === 403) {
+  const kind = classifyActivityError(cause, props.currentRole)
+  if (kind === 'forbidden') {
     forbidden.value = true
     return messages.value.activityForbidden
   }
-  return cause instanceof Error ? cause.message : messages.value.activityLoadError
+  if (kind === 'plan') {
+    planRequired.value = true
+    return messages.value.activityPlanRequired
+  }
+  return messages.value.activityLoadError
 }
+const billingLink = computed(() => workspaceBillingPath(props.locale, props.workspaceId))
 
 async function loadPage(reset: boolean) {
   if (!props.workspaceId) return
@@ -126,6 +136,7 @@ async function loadPage(reset: boolean) {
   }
 
   forbidden.value = false
+  planRequired.value = false
   error.value = ''
   if (reset) {
     loading.value = true
@@ -241,6 +252,10 @@ watch(
     >
       <p>{{ messages.activityForbidden }}</p>
     </div>
+    <div v-else-if="planRequired" class="state-card" role="status" data-testid="activity-plan-required">
+      <p>{{ messages.activityPlanRequired }}</p>
+      <RouterLink class="primary-button" :to="billingLink" data-testid="activity-plan-link">{{ messages.activityPlanLink }}</RouterLink>
+    </div>
     <div v-else-if="error" class="state-card error-state" role="alert" data-testid="activity-error">
       <p>{{ error }}</p>
       <button class="primary-button" type="button" @click="loadPage(true)">{{ messages.retry }}</button>
@@ -250,8 +265,10 @@ watch(
       class="state-card"
       role="status"
       data-testid="activity-loading"
+      aria-busy="true"
     >
-      {{ messages.activityLoading }}
+      <p class="activity-loading__label"><span class="activity-spinner" aria-hidden="true" />{{ messages.activityLoading }}</p>
+      <Skeleton :rows="4" :label="messages.activityLoading" />
     </div>
     <section v-else class="activity-card" :aria-label="messages.activityNav">
       <p
@@ -303,6 +320,15 @@ watch(
 </template>
 
 <style scoped>
+.activity-loading__label { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.activity-spinner {
+  inline-size: 14px; block-size: 14px; flex: none; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-block-start-color: currentColor;
+  animation: activity-spin 0.8s linear infinite;
+}
+@keyframes activity-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .activity-spinner { animation: none; } }
+
 .activity-page {
   display: grid;
   gap: var(--space-4);
