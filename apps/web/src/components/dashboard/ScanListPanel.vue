@@ -6,6 +6,7 @@ import EmptyState from '../ui/EmptyState.vue'
 import ErrorState from '../ui/ErrorState.vue'
 import Skeleton from '../ui/Skeleton.vue'
 import StatusPill from '../ui/StatusPill.vue'
+import { useToast } from '../../composables/useToast'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { scanMessages } from '../../services/scan-messages'
 import type { WebLocale } from '../../services/locale'
@@ -33,6 +34,20 @@ const sharedMessages = computed(() => dashboardMessages(props.locale))
 const confirmingId = ref<string | null>(null)
 const deletingId = ref<string | null>(null)
 const deleteErrorId = ref<string | null>(null)
+const expandedErrors = ref<Set<string>>(new Set())
+const toast = useToast()
+
+/** Errors longer than this get a 2-line clamp and a Show more / Show less toggle. */
+const ERROR_CLAMP_CHARS = 140
+function isLongError(message: string) {
+  return message.length > ERROR_CLAMP_CHARS || message.split('\n').length > 2
+}
+function toggleError(scanId: string) {
+  const next = new Set(expandedErrors.value)
+  if (next.has(scanId)) next.delete(scanId)
+  else next.add(scanId)
+  expandedErrors.value = next
+}
 
 function askDelete(scanId: string) {
   confirmingId.value = scanId
@@ -47,8 +62,10 @@ async function confirmDelete(scanId: string) {
     await deleteScan(props.workspaceId, scanId)
     confirmingId.value = null
     emit('deleted', scanId)
+    toast.success(sharedMessages.value.scanDeleted, { dismissLabel: sharedMessages.value.toastDismiss })
   } catch {
     deleteErrorId.value = scanId
+    toast.error(sharedMessages.value.scanDeleteError, { dismissLabel: sharedMessages.value.toastDismiss })
   } finally {
     deletingId.value = null
   }
@@ -81,19 +98,39 @@ function formatDate(value: string) {
 
     <ul v-else class="rows">
       <li v-for="scan in scans" :key="scan.id" class="scan-item" :class="{ selected: selectedScanId === scan.id }" data-testid="scan-row">
+        <div class="scan-main">
         <button
           type="button"
           class="scan-row"
           :aria-current="selectedScanId === scan.id ? 'true' : undefined"
           @click="emit('select', scan.id)"
         >
-          <span class="scan-source">{{ messages.scanSourceLabel(scan) }}</span>
+          <span class="scan-source"><bdi>{{ messages.scanSourceLabel(scan) }}</bdi></span>
           <span class="scan-meta">
             <StatusPill :status="scan.status" :label="messages.scanStatus(scan.status)" />
             <time :datetime="scan.createdAt">{{ formatDate(scan.createdAt) }}</time>
           </span>
-          <span v-if="scan.status === 'failed' && scan.errorMessage" class="scan-error">{{ scan.errorMessage }}</span>
         </button>
+        <div v-if="scan.status === 'failed' && scan.errorMessage" class="scan-error" role="note" data-testid="scan-error-callout">
+          <span class="scan-error__label">{{ sharedMessages.scanErrorLabel }}</span>
+          <p
+            :id="'scan-error-' + scan.id"
+            class="scan-error__text"
+            :class="{ 'is-clamped': isLongError(scan.errorMessage) && !expandedErrors.has(scan.id) }"
+            dir="auto"
+            data-testid="scan-error-text"
+          >{{ scan.errorMessage }}</p>
+          <button
+            v-if="isLongError(scan.errorMessage)"
+            type="button"
+            class="scan-error__toggle"
+            data-testid="scan-error-toggle"
+            :aria-expanded="expandedErrors.has(scan.id)"
+            :aria-controls="'scan-error-' + scan.id"
+            @click.stop="toggleError(scan.id)"
+          >{{ expandedErrors.has(scan.id) ? sharedMessages.scanErrorShowLess : sharedMessages.scanErrorShowMore }}</button>
+        </div>
+        </div>
         <div v-if="canDelete && workspaceId" class="scan-delete" data-testid="scan-delete">
           <template v-if="confirmingId === scan.id">
             <span :id="'scan-delete-q-' + scan.id" class="scan-delete__question">{{ sharedMessages.scanDeleteConfirm }}</span>
@@ -182,6 +219,12 @@ function formatDate(value: string) {
   box-shadow: inset -2px 0 0 var(--color-brand-amber-ui);
 }
 
+.scan-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+}
+
 .scan-row {
   flex: 1;
   min-width: 0;
@@ -217,7 +260,9 @@ function formatDate(value: string) {
 }
 
 .scan-delete {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  max-inline-size: 60%;
+  padding-block: var(--space-2);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -239,11 +284,15 @@ function formatDate(value: string) {
   .scan-delete {
     flex-basis: 100%;
     justify-content: flex-start;
+    max-inline-size: none;
     padding-inline-start: var(--space-4);
   }
 }
 
+.scan-delete :deep(button) { white-space: nowrap; }
+
 .scan-delete__question {
+  white-space: nowrap;
   font-size: var(--text-12);
   line-height: var(--text-12-lh);
   font-weight: var(--font-weight-semibold);
@@ -259,8 +308,49 @@ function formatDate(value: string) {
 }
 
 .scan-error {
-  color: var(--color-danger);
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  margin: 0 var(--space-4) var(--space-3);
+  margin-inline-end: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, var(--color-border));
+  border-inline-start-width: 3px;
+  border-radius: var(--r-sm, 6px);
+  background: color-mix(in srgb, var(--color-danger) 7%, var(--color-surface));
   font-size: var(--text-12);
   line-height: var(--text-12-lh);
 }
+.scan-error__label {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
+}
+.scan-error__text {
+  margin: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-primary);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.scan-error__text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.scan-error__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link, var(--color-brand-amber-ui));
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.scan-error__toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 </style>

@@ -84,7 +84,16 @@ select {
   background: var(--color-surface);
   color: var(--color-text-primary);
   font: inherit;
+  text-align: start;
+  text-align-last: start;
   cursor: pointer;
+}
+
+/* Open list: items line up at the inline-start edge in both LTR and Urdu RTL. */
+option {
+  direction: inherit;
+  text-align: start;
+  unicode-bidi: plaintext;
 }
 
 select:focus-visible {

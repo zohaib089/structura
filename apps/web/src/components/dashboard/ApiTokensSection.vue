@@ -15,6 +15,10 @@ import {
   type ApiTokenSummary,
   type CreatedApiToken
 } from '../../api/api-tokens'
+import InlineSpinner from '../ui/InlineSpinner.vue'
+import Skeleton from '../ui/Skeleton.vue'
+import { useToast } from '../../composables/useToast'
+import { dashboardMessages } from '../../services/dashboard-messages'
 import { apiTokenMessages, type ApiTokenMessages } from '../../services/api-token-messages'
 import type { WebLocale } from '../../services/locale'
 
@@ -65,6 +69,9 @@ function when(value: string | null) {
   return Number.isNaN(t) ? '—' : dateFmt.value.format(t)
 }
 
+const toast = useToast()
+const shared = computed(() => dashboardMessages(props.locale))
+
 async function load() {
   tokens.value = []
   created.value = null
@@ -96,7 +103,9 @@ async function create() {
     tokens.value = [summary, ...tokens.value.filter(t => t.id !== token.id)]
     label.value = ''
     touched.value = false
+    toast.success(copy.value.createdTitle, { dismissLabel: shared.value.toastDismiss })
   } catch (err) {
+    toast.error(copy.value.createError, { dismissLabel: shared.value.toastDismiss })
     createError.value = err instanceof Error && err.message ? `${copy.value.createError} (${err.message})` : copy.value.createError
   } finally {
     creating.value = false
@@ -121,8 +130,10 @@ async function revoke(id: string) {
     const updated = await revokeApiToken(props.workspaceId, id)
     tokens.value = tokens.value.map(t => (t.id === id ? updated : t))
     confirmingId.value = null
+    toast.success(shared.value.toastTokenRevoked, { dismissLabel: shared.value.toastDismiss })
   } catch {
     revokeError.value = copy.value.revokeError
+    toast.error(copy.value.revokeError, { dismissLabel: shared.value.toastDismiss })
   } finally {
     revokingId.value = null
   }
@@ -167,7 +178,7 @@ async function revoke(id: string) {
       <p v-if="scopesInvalid" class="tokens__error" role="alert" data-testid="api-token-scope-error">{{ copy.scopeRequired }}</p>
       <div>
         <button type="submit" class="tokens__primary" data-testid="api-token-create" :disabled="!canSubmit" :aria-busy="creating">
-          {{ creating ? copy.creating : copy.create }}
+          <InlineSpinner v-if="creating" />{{ creating ? copy.creating : copy.create }}
         </button>
       </div>
       <p v-if="createError" class="tokens__error" role="alert" data-testid="api-token-create-error">{{ createError }}</p>
@@ -187,7 +198,7 @@ async function revoke(id: string) {
     </div>
 
     <h3 class="tokens__subtitle">{{ copy.listTitle }}</h3>
-    <p v-if="loading" class="tokens__muted" role="status">{{ copy.loading }}</p>
+    <Skeleton v-if="loading" :rows="3" :label="copy.loading" data-testid="api-token-loading" />
     <p v-else-if="loadError" class="tokens__error" role="alert" data-testid="api-token-load-error">{{ loadError }}</p>
     <p v-else-if="tokens.length === 0" class="tokens__empty" data-testid="api-token-empty">{{ copy.empty }}</p>
     <ul v-else class="tokens__list" data-testid="api-token-list">
@@ -208,8 +219,8 @@ async function revoke(id: string) {
         <div v-if="statusOf(t) === 'active'" class="tokens__actions">
           <template v-if="confirmingId === t.id">
             <span class="tokens__warn" data-testid="api-token-revoke-confirm">{{ copy.revokeConfirm }}</span>
-            <button type="button" class="tokens__danger" data-testid="api-token-revoke-yes" :disabled="revokingId === t.id" @click="revoke(t.id)">
-              {{ revokingId === t.id ? copy.revoking : copy.revokeConfirmButton }}
+            <button type="button" class="tokens__danger" data-testid="api-token-revoke-yes" :disabled="revokingId === t.id" :aria-busy="revokingId === t.id" @click="revoke(t.id)">
+              <InlineSpinner v-if="revokingId === t.id" />{{ revokingId === t.id ? copy.revoking : copy.revokeConfirmButton }}
             </button>
             <button type="button" class="tokens__ghost" data-testid="api-token-revoke-cancel" @click="confirmingId = null">{{ copy.cancel }}</button>
           </template>

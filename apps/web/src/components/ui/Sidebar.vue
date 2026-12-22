@@ -28,6 +28,8 @@ const props = withDefaults(
   defineProps<{
     workspaceName: string
     navItems: SidebarNavItem[]
+    /** Signed-in workspace home; when set the logo links there (never to public /pricing or /). */
+    homeTo?: string
     appNavigationLabel: string
     workspaceLabel: string
     workspaces?: SidebarWorkspace[]
@@ -126,8 +128,14 @@ const toggleLabel = computed(() => (props.collapsed ? props.expandLabel : props.
 <template>
   <aside class="sidebar" :class="{ 'is-rail': collapsed }" :data-collapsed="collapsed ? 'true' : 'false'">
     <div class="brand-row">
-      <BrandMark :size="26" />
-      <span class="product-name" dir="ltr">{{ BRAND.name }}</span>
+      <RouterLink v-if="homeTo" :to="homeTo" class="brand-link" data-testid="sidebar-brand-link" :aria-label="BRAND.name">
+        <BrandMark :size="26" />
+        <span class="product-name" dir="ltr">{{ BRAND.name }}</span>
+      </RouterLink>
+      <template v-else>
+        <BrandMark :size="26" />
+        <span class="product-name" dir="ltr">{{ BRAND.name }}</span>
+      </template>
       <slot name="brand-action" />
     </div>
 
@@ -273,6 +281,8 @@ const toggleLabel = computed(() => (props.collapsed ? props.expandLabel : props.
   padding-inline: var(--space-4);
   border-bottom: 1px solid var(--color-border);
 }
+.brand-link { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; color: inherit; text-decoration: none; border-radius: 6px; }
+.brand-link:focus-visible { outline: 2px solid var(--color-brand-amber-ui); outline-offset: 2px; }
 .product-name {
   font-size: 17px;
   font-weight: var(--font-weight-semibold);

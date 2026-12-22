@@ -194,11 +194,14 @@ function parseInvitation(value: unknown): WorkspaceInvitation {
 
 export class WorkspaceApiError extends Error {
   readonly status: number
+  /** Structured API error code (e.g. FORBIDDEN, PLAN_UPGRADE_REQUIRED) when the server sent one. */
+  readonly code: string | null
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: string | null = null) {
     super(message)
     this.name = 'WorkspaceApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -232,8 +235,14 @@ async function request(
   }
 
   if (!response.ok || result.success !== true) {
-    const message = typeof result.message === 'string' ? result.message : null
-    throw new WorkspaceApiError(message ?? `Request failed with status ${response.status}.`, response.status)
+    const nested = isRecord(result.error) ? result.error : null
+    const message = typeof result.message === 'string'
+      ? result.message
+      : typeof nested?.message === 'string' ? nested.message : null
+    const code = typeof result.code === 'string'
+      ? result.code
+      : typeof nested?.code === 'string' ? nested.code : null
+    throw new WorkspaceApiError(message ?? `Request failed with status ${response.status}.`, response.status, code)
   }
   return result
 }

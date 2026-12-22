@@ -12,6 +12,8 @@ withDefaults(
   defineProps<{
     workspaceName: string
     navItems: SidebarNavItem[]
+    /** Active workspace dashboard; the logo links here for signed-in users. */
+    homeTo?: string
     breadcrumbs: BreadcrumbItem[]
     appNavigationLabel: string
     workspaceLabel: string
@@ -39,7 +41,7 @@ withDefaults(
     userEmail?: string
   }>(),
   {
-    flushContent: false, fillContent: false, closeNavigationLabel: undefined,
+    homeTo: undefined, flushContent: false, fillContent: false, closeNavigationLabel: undefined,
     workspaces: () => [], currentWorkspaceId: '', workspacePlan: '', workspacePlanId: '', workspacePlanLabel: '', switchWorkspaceLabel: undefined,
     collapseNavigationLabel: undefined, expandNavigationLabel: undefined, breadcrumbLabel: 'Breadcrumb', userName: '', userEmail: ''
   }
@@ -90,6 +92,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       class="shell-sidebar"
       :workspace-name="workspaceName"
       :nav-items="navItems"
+      :home-to="homeTo"
       :app-navigation-label="appNavigationLabel"
       :workspace-label="workspaceLabel"
       :workspaces="workspaces"
@@ -147,7 +150,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           >
             <Menu :size="18" aria-hidden="true" />
           </button>
-          <span class="shell-mobile-brand" data-testid="shell-mobile-brand">
+          <RouterLink v-if="homeTo" :to="homeTo" class="shell-mobile-brand" data-testid="shell-mobile-brand" :aria-label="BRAND.name">
+            <BrandMark :size="24" :title="BRAND.name" />
+          </RouterLink>
+          <span v-else class="shell-mobile-brand" data-testid="shell-mobile-brand">
             <BrandMark :size="24" :title="BRAND.name" />
           </span>
         </template>
