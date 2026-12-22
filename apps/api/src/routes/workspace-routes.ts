@@ -162,6 +162,8 @@ function serializeAccessMembers(rows: Array<Record<string, unknown>>) {
   }))
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export function registerWorkspaceRoutes(app: FastifyInstance, database: WorkspaceDatabase) {
   app.get('/api/workspaces', async (request, reply) => {
     const userId = await authenticatedUserId(request.headers.authorization, database)
@@ -315,6 +317,16 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         [id, request.params.workspaceId, name, description, userId]
       )
       const project = result.rows[0]
+      if (project) {
+        await recordAuditEvent(database.query, {
+          workspaceId: request.params.workspaceId,
+          actorUserId: userId,
+          action: 'project.created',
+          targetType: 'project',
+          targetId: id,
+          details: { projectId: id, name }
+        })
+      }
       if (!project) {
         return reply.code(403).send({
           success: false,
@@ -322,6 +334,44 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         })
       }
       return reply.code(201).send({ success: true, project })
+    }
+  )
+
+  app.delete<{ Params: { workspaceId: string; projectId: string } }>(
+    '/api/workspaces/:workspaceId/projects/:projectId',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, projectId } = request.params
+      if (!UUID_PATTERN.test(workspaceId) || !UUID_PATTERN.test(projectId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
+      }
+      const membership = await database.query(
+        'SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2',
+        [workspaceId, userId]
+      )
+      const role = membership.rows[0]?.role
+      if (typeof role !== 'string') return reply.code(404).send({ success: false, message: 'Workspace not found.' })
+      if (role !== 'owner' && role !== 'admin') {
+        return reply.code(403).send({ success: false, message: 'Workspace admin access is required to delete projects.' })
+      }
+      // Scans keep their history (project_id ON DELETE SET NULL); project members cascade.
+      const deleted = await database.transaction(async query => {
+        const result = await query('DELETE FROM projects WHERE id = $1 AND workspace_id = $2 RETURNING id, name', [projectId, workspaceId])
+        const row = result.rows[0]
+        if (!row) return null
+        await recordAuditEvent(query, {
+          workspaceId,
+          actorUserId: userId,
+          action: 'project.deleted',
+          targetType: 'project',
+          targetId: projectId,
+          details: { projectId, name: row.name }
+        })
+        return row
+      })
+      if (!deleted) return reply.code(404).send({ success: false, message: 'Project not found.' })
+      return { success: true, deletedProjectId: projectId }
     }
   )
 
