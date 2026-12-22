@@ -99,7 +99,7 @@ describe('ShareScanDialog', () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { success: true, shareLinks: [] }))
       .mockResolvedValueOnce(json(201, { success: true, shareLink: { id: 'l1', token: TOKEN, label: 'Client review' } }))
-      .mockResolvedValueOnce(json(200, { success: true, shareLinks: [link('l1'), link('l0', { revokedAt: '2026-12-02T00:00:00.000Z', label: null })] }))
+      .mockResolvedValueOnce(json(200, { success: true, shareLinks: [link('l1', { viewCount: 1 }), link('l0', { revokedAt: '2026-12-02T00:00:00.000Z', label: null, viewCount: 5, lastAccessedAt: '2026-12-20T10:00:00.000Z' })] }))
       .mockResolvedValueOnce(json(200, { success: true, shareLink: link('l1', { revokedAt: '2026-12-03T00:00:00.000Z' }) }))
       .mockResolvedValueOnce(json(200, { success: true, shareLinks: [link('l1', { revokedAt: '2026-12-03T00:00:00.000Z' })] }))
     const wrapper = mount(ShareScanDialog, { props: { locale: 'en', workspaceId: 'ws', scanId: 'scan', role: 'admin' }, attachTo: document.body })
@@ -120,6 +120,10 @@ describe('ShareScanDialog', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]?.text()).toContain('Untitled link')
     expect(rows[1]?.get('[data-testid="share-link-status"]').text()).toBe('Revoked')
+    expect(rows[0]?.get('[data-testid="share-link-views"]').text()).toBe('1 view')
+    expect(rows[0]?.get('[data-testid="share-link-not-viewed"]').text()).toBe('Not viewed yet')
+    expect(rows[1]?.get('[data-testid="share-link-views"]').text()).toBe('5 views')
+    expect(rows[1]?.get('[data-testid="share-link-last-viewed"]').text()).toBe('Last viewed Dec 20, 2026')
     await wrapper.get('[data-testid="share-revoke"]').trigger('click')
     await wrapper.get('[data-testid="share-revoke-confirm"]').trigger('click')
     await flushPromises()
@@ -191,3 +195,31 @@ describe('SharedScanView', () => {
     expect(wrapper.get('[data-testid="shared-home-link"]').attributes('href')).toBe('/en')
   })
 })
+
+describe('share-link view stats', () => {
+  it('normalizes viewCount and lastAccessedAt safely', async () => {
+    const { parseShareLink } = await import('../../src/api/share-links')
+    expect(parseShareLink({ id: 'a', viewCount: 5, lastAccessedAt: '2026-12-20T10:00:00.000Z' })).toMatchObject({ viewCount: 5, lastAccessedAt: '2026-12-20T10:00:00.000Z' })
+    expect(parseShareLink({ id: 'b' })).toMatchObject({ viewCount: 0, lastAccessedAt: null })
+    expect(parseShareLink({ id: 'c', viewCount: 'x', lastAccessedAt: 3 })).toMatchObject({ viewCount: 0, lastAccessedAt: null })
+    expect(parseShareLink({ id: 'd', viewCount: -2 })?.viewCount).toBe(0)
+    expect(parseShareLink({ id: 'e', viewCount: Number.NaN })?.viewCount).toBe(0)
+  })
+
+  it('picks singular/plural templates per locale', async () => {
+    const { shareViewCountTemplate } = await import('../../src/api/share-links')
+    const en = shareLinkMessages('en')
+    const pick = (n: number) => shareViewCountTemplate(n, 'en', { one: en.viewsOne, other: en.viewsOther }).replace('{n}', String(n))
+    expect([pick(0), pick(1), pick(5)]).toEqual(['0 views', '1 view', '5 views'])
+    const fr = shareLinkMessages('fr')
+    expect(shareViewCountTemplate(0, 'fr', { one: fr.viewsOne, other: fr.viewsOther })).toBe('{n} vue')
+    for (const locale of ['en', 'pt', 'it', 'fr', 'nl', 'es', 'ja', 'zh-Hans', 'hi', 'ur'] as const) {
+      const m = shareLinkMessages(locale)
+      expect(m.viewsOne).toContain('{n}')
+      expect(m.viewsOther).toContain('{n}')
+      expect(m.lastViewed.length).toBeGreaterThan(0)
+      expect(m.notViewed.length).toBeGreaterThan(0)
+    }
+  })
+})
+

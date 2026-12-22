@@ -36,7 +36,7 @@ async function mockApi(page: Page, role: 'owner' | 'admin' | 'member') {
     }))
   })
   const links: Array<Record<string, unknown>> = [
-    { id: '00000000-0000-4000-8000-000000000001', label: 'Old audit', expiresAt: null, revokedAt: now, createdAt: now, createdBy: 'user-1' }
+    { id: '00000000-0000-4000-8000-000000000001', label: 'Old audit', expiresAt: null, revokedAt: now, createdAt: now, createdBy: 'user-1', viewCount: 5, lastAccessedAt: '2026-12-20T10:00:00.000Z' }
   ]
   const requests: Array<{ method: string; body: unknown }> = []
   await page.route('**/api/**', route => {
@@ -48,7 +48,7 @@ async function mockApi(page: Page, role: 'owner' | 'admin' | 'member') {
     if (path.endsWith('/share-links') && request.method() === 'POST') {
       const body = request.postDataJSON() as { label: string | null; expiresInDays: number | null }
       requests.push({ method: 'POST', body })
-      const created = { id: '00000000-0000-4000-8000-000000000002', label: body.label, expiresAt: new Date(Date.now() + (body.expiresInDays ?? 0) * 864e5).toISOString(), revokedAt: null, createdAt: now, createdBy: 'user-1' }
+      const created = { id: '00000000-0000-4000-8000-000000000002', label: body.label, expiresAt: new Date(Date.now() + (body.expiresInDays ?? 0) * 864e5).toISOString(), revokedAt: null, createdAt: now, createdBy: 'user-1', viewCount: links.length === 1 ? 1 : 0, lastAccessedAt: null }
       links.unshift(created)
       return json({ success: true, shareLink: { ...created, token: TOKEN } }, 201)
     }
@@ -103,7 +103,12 @@ test('owner creates, copies, lists and revokes a read-only share link', async ({
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0).getByTestId('share-link-status')).toHaveText('Active')
   await expect(rows.nth(1).getByTestId('share-link-status')).toHaveText('Revoked')
+  await expect(rows.nth(0).getByTestId('share-link-views')).toHaveText('1 view')
+  await expect(rows.nth(0).getByTestId('share-link-not-viewed')).toHaveText('Not viewed yet')
+  await expect(rows.nth(1).getByTestId('share-link-views')).toHaveText('5 views')
+  await expect(rows.nth(1).getByTestId('share-link-last-viewed')).toHaveText('Last viewed Dec 20, 2026')
   await snap(page, 'share-dialog-en', dialog)
+  await snap(page, 'en-share-link-stats', dialog.getByTestId('share-link-list'))
   await rows.nth(0).getByTestId('share-revoke').click()
   await rows.nth(0).getByTestId('share-revoke-confirm').click()
   await expect(rows.nth(0).getByTestId('share-link-status')).toHaveText('Revoked')
@@ -123,6 +128,14 @@ test('owner creates, copies, lists and revokes a read-only share link', async ({
   await urDialog.getByTestId('share-label-input').fill('کلائنٹ جائزہ')
   await urDialog.getByTestId('share-create').click()
   await expect(urDialog.getByTestId('share-created-url')).toBeVisible()
+  const urRows = urDialog.getByTestId('share-link-row')
+  await expect(urRows).toHaveCount(3)
+  await expect(urRows.nth(0).getByTestId('share-link-views')).toHaveText('0 ویوز')
+  await expect(urRows.nth(0).getByTestId('share-link-not-viewed')).toHaveText('ابھی تک نہیں دیکھا گیا')
+  await expect(urRows.nth(2).getByTestId('share-link-views')).toHaveText('5 ویوز')
+  await expect(urRows.nth(2).getByTestId('share-link-last-viewed')).toContainText('آخری بار دیکھا گیا')
+  await expect(urRows.nth(2).locator('[data-testid="share-link-last-viewed"] bdi')).toHaveCount(1)
+  await snap(page, 'ur-share-link-stats', urDialog.getByTestId('share-link-list'))
   await snap(page, 'share-dialog-ur-rtl', urDialog)
 })
 
