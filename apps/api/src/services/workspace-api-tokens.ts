@@ -81,7 +81,7 @@ export function toApiTokenSummary(row: Record<string, unknown>, now: Date = new 
 }
 
 export type VerifyApiTokenResult =
-  | { ok: true; tokenId: string; workspaceId: string; scopes: string[] }
+  | { ok: true; tokenId: string; workspaceId: string; scopes: string[]; createdBy: string | null }
   | { ok: false; status: 401 | 403; message: string }
 
 /**
@@ -97,7 +97,7 @@ export async function verifyWorkspaceApiToken(
   const invalid = { ok: false as const, status: 401 as const, message: 'API token is invalid, revoked or expired.' }
   if (!isApiTokenFormat(rawToken)) return invalid
   const found = await query(
-    `SELECT id, workspace_id, scopes FROM workspace_api_tokens
+    `SELECT id, workspace_id, scopes, created_by FROM workspace_api_tokens
      WHERE token_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())`,
     [hashApiToken(rawToken)]
   )
@@ -107,5 +107,11 @@ export async function verifyWorkspaceApiToken(
   const scopes = Array.isArray(row.scopes) ? row.scopes.map(String) : []
   if (!scopes.includes(requiredScope)) return { ok: false, status: 403, message: `API token is missing the ${requiredScope} scope.` }
   await query('UPDATE workspace_api_tokens SET last_used_at = NOW() WHERE id = $1', [row.id])
-  return { ok: true, tokenId: String(row.id), workspaceId: String(row.workspace_id), scopes }
+  return {
+    ok: true,
+    tokenId: String(row.id),
+    workspaceId: String(row.workspace_id),
+    scopes,
+    createdBy: typeof row.created_by === 'string' ? row.created_by : null
+  }
 }
