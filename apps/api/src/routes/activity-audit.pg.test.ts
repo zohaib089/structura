@@ -163,3 +163,24 @@ suite('scan deletion (owner/admin) and activity audit events', async () => {
     await h.close()
   }
 })
+
+suite('audit activity: owners/admins read it on Free and Pro; members get 403 FORBIDDEN', async () => {
+  const h = await seeded()
+  try {
+    const created = await h.req('u1', 'POST', `/api/workspaces/${W1}/projects`, { name: 'Free project' })
+    assert.equal(created.statusCode, 201, created.body)
+    for (const plan of ['free', 'pro']) {
+      await h.pool.query(`UPDATE workspaces SET plan = $2 WHERE id = $1`, [W1, plan])
+      for (const user of ['u1', 'u2']) {
+        const res = await h.req(user, 'GET', `/api/workspaces/${W1}/audit`)
+        assert.equal(res.statusCode, 200, `${plan} ${user}: ${res.body}`)
+        assert.ok(res.json().events.some((e: { action: string }) => e.action === 'project.created'), `${plan} ${user}`)
+      }
+      const member = await h.req('u3', 'GET', `/api/workspaces/${W1}/audit`)
+      assert.equal(member.statusCode, 403)
+      assert.equal(member.json().code, 'FORBIDDEN')
+    }
+  } finally {
+    await h.close()
+  }
+})
