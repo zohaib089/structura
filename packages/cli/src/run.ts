@@ -35,6 +35,7 @@ import { runDiff } from './diff-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { runInitConfig } from './init-config-command.js'
 import { runCompare } from './compare-command.js'
+import { fixSuggestionsFor, formatFixSuggestions } from './fix-suggestions-output.js'
 import { runExportHtml } from './export-html-command.js'
 import { runExportSarif } from './export-sarif-command.js'
 import { runExportDocs } from './export-docs.js'
@@ -124,6 +125,7 @@ function helpText(): string {
     '  --jobs <n>            Parser worker count',
     '  --branch <name>       Git branch to clone when scanning an https GitHub/GitLab URL',
     '  --report              Write report.json next to graph.json (offline analysis)',
+    '  --fixes               Show deterministic fix suggestions for findings (with --json: adds fixSuggestions)',
     '  --scope-plan <file>   With --report: plan file (one path or glob per line, or JSON) for a changeScope section (repeatable)',
     '  --scope-diff <file>   With --report: unified diff of the change set for the changeScope section',
     '  --scope-range <r>     With --report: git range base..head of the change set for the changeScope section',
@@ -220,7 +222,8 @@ export async function run(argv: readonly string[], io: RunIo = {
         'scope-diff': { type: 'string' },
         'scope-range': { type: 'string' },
         'scope-base-graph': { type: 'string' },
-        'scope-base': { type: 'string' }
+        'scope-base': { type: 'string' },
+        fixes: { type: 'boolean', default: false }
       }
     })
     } catch (error) {
@@ -314,13 +317,19 @@ export async function run(argv: readonly string[], io: RunIo = {
       cleanupClone = async () => undefined
     }
     const summary = output.run.redactions > 0 ? `${output.summary}\nredactions: ${output.run.redactions}` : output.summary
+    const fixSuggestions = parsed.values.fixes ? fixSuggestionsFor(output.graph) : undefined
     if (parsed.values.json) {
-      io.stdout(`${JSON.stringify({ ...output.run, coverage: output.graph.coverage })}\n`)
+      io.stdout(`${JSON.stringify({ ...output.run, coverage: output.graph.coverage, ...(fixSuggestions ? { fixSuggestions } : {}) })}\n`)
       io.stderr(`${escapeTerminalMultiline(summary)}\n`)
     } else {
       io.stdout(`${escapeTerminalMultiline(summary)}\n`)
       io.stdout(`${escapeTerminal(`wrote ${output.graphPath}`)}\n`)
       if (output.receiptPath) io.stdout(`${escapeTerminal(`wrote ${output.receiptPath}${output.receipt?.signature ? ' (signed)' : ''}`)}\n`)
+    }
+    if (fixSuggestions) {
+      // With --json, stdout stays pure JSON, so the human section goes to stderr beside the summary.
+      const write = parsed.values.json ? io.stderr : io.stdout
+      write(`${escapeTerminalMultiline(formatFixSuggestions(fixSuggestions))}\n`)
     }
     if (output.strictFailures.length > 0) {
       io.stderr(`${escapeTerminalLines(output.strictFailures)}\n`)
