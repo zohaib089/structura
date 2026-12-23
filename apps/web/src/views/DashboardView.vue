@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import {useRoute, useRouter, RouterLink } from 'vue-router'
 import HexLoader from '../components/ui/HexLoader.vue'
@@ -16,6 +15,7 @@ import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
 import WorkspaceBillingView from './dashboard/WorkspaceBillingView.vue'
 import WeeklyDigestSection from '../components/dashboard/WeeklyDigestSection.vue'
 import ApiTokensSection from '../components/dashboard/ApiTokensSection.vue'
+import WorkspaceDangerZone from '../components/dashboard/WorkspaceDangerZone.vue'
 import { useEntitlements } from '../services/entitlements'
 import { pricingMessages } from '../services/pricing-messages'
 import { compareScansMessages } from '../services/compare-scans-messages'
@@ -240,6 +240,10 @@ async function onLeftWorkspace() {
   )
 }
 
+function onWorkspaceDeleted(remaining: Workspace[]) {
+  workspaces.value = remaining
+}
+
 function onWorkspaceRoleChanged(role: Workspace['role']) {
   workspaces.value = workspaces.value.map(workspace =>
     workspace.id === selectedWorkspaceId.value ? { ...workspace, role } : workspace
@@ -420,27 +424,13 @@ onMounted(loadDashboard)
             >
               {{ messages.manageMembers }}
             </RouterLink>
-            <section
+            <WorkspaceDangerZone
               v-if="selectedWorkspaceId && selectedWorkspace?.role === 'owner'"
-              class="settings-danger"
-              aria-labelledby="settings-danger-title"
-              data-testid="settings-danger-zone"
-            >
-              <div class="settings-danger__text">
-                <h2 id="settings-danger-title" class="settings-danger__title">
-                  <TriangleAlert :size="16" aria-hidden="true" />
-                  {{ messages.dangerZoneTitle }}
-                </h2>
-                <p class="settings-danger__body">{{ messages.dangerZoneBody }}</p>
-              </div>
-              <RouterLink
-                class="settings-danger__action"
-                data-testid="settings-danger-action"
-                :to="workspaceMembersPath(locale, selectedWorkspaceId)"
-              >
-                {{ messages.dangerZoneAction }}
-              </RouterLink>
-            </section>
+              :locale="locale"
+              :workspace="selectedWorkspace"
+              :workspaces="workspaces"
+              @refreshed="onWorkspaceDeleted"
+            />
           </section>
 
           <WorkspaceBillingView
@@ -588,68 +578,6 @@ onMounted(loadDashboard)
   font-size: var(--text-14);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
-}
-
-.settings-danger {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-block-start: var(--space-5);
-  padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface));
-}
-
-.settings-danger__text {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1 1 20rem;
-  min-inline-size: 0;
-}
-
-.settings-danger__title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-16);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-danger);
-}
-
-.settings-danger__body {
-  margin: 0;
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-  color: var(--color-text-secondary);
-  text-align: start;
-}
-
-.settings-danger__action {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 2.25rem;
-  padding-inline: var(--space-4);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--color-danger);
-  background: var(--color-danger);
-  color: var(--color-text-on-danger, #fff);
-  font-size: var(--text-14);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.settings-danger__action:hover {
-  background: color-mix(in srgb, var(--color-danger) 85%, #000);
-}
-
-.settings-danger__action:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .settings-members-link:hover {
