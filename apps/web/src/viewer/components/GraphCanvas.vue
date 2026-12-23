@@ -586,11 +586,15 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .file-list-items button[aria-current='true'] { color: var(--color-brand-amber-ui); }
 /* Path highlight (landing graph values). Non-colour cues: thicker path, amber ring round the active
    node, and everything off the path dims. Reduced motion: --dur-2 is 0ms, so it switches instantly. */
-.canvas :deep(.vue-flow__node:not([data-id="__radial-guides__"])),
-.canvas :deep(.vue-flow__edge) {
+.canvas :deep(.vue-flow__node:not([data-id="__radial-guides__"])) {
   transition: opacity var(--dur-2, 160ms) var(--easing-product, cubic-bezier(0.2, 0, 0, 1));
 }
-.canvas[data-path-active='true'] :deep(.vue-flow__edge:not(.is-path)) { opacity: 0.28; }
+.canvas[data-path-active='true'] :deep(.vue-flow__edge:not(.is-path) .vue-flow__edge-path) { stroke-opacity: 0.28; }
+/* Dim the stroke only: opacity on the edge group also faded the SVG end markers (hollow terminals),
+   which made every marker across the canvas fade out on node hover. */
+.canvas :deep(.vue-flow__edge .vue-flow__edge-path) {
+  transition: stroke-opacity var(--dur-2, 160ms) var(--easing-product, cubic-bezier(0.2, 0, 0, 1));
+}
 .canvas[data-path-active='true'] :deep(.vue-flow__node:not(.is-path):not([data-id="__radial-guides__"])) { opacity: 0.45; }
 .canvas :deep(.vue-flow__edge.is-path .vue-flow__edge-path) {
   stroke: var(--color-brand-amber-ui) !important;

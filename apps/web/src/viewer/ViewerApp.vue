@@ -1401,7 +1401,7 @@ const snippet = 'layers: []\nrules: []\n'
         @toggle-drift="filters = { ...filters, driftOnly: !filters.driftOnly }"
         @reset="resetFilters"
       />
-      <button type="button" :disabled="!index || index.document.nodes.length > HARD_NODE_CAP" @click="expandEverything">
+      <button type="button" class="rail-action" :disabled="!index || index.document.nodes.length > HARD_NODE_CAP" @click="expandEverything">
         {{ index && index.document.nodes.length > HARD_NODE_CAP
           ? format(messages.expandAllDisabled, { n: numbers.format(index.document.nodes.length), budget: numbers.format(HARD_NODE_CAP) })
           : messages.expandAll }}
@@ -2330,6 +2330,32 @@ button:disabled { opacity: var(--alpha-40); }
 }
 .viewer.viewer-radial .inspector.is-collapsed { padding: var(--space-2) var(--space-1); overflow: visible; }
 .rail-title { display: none; }
+/* Filters drawer actions: Reset filters and Expand all share one full-width control style. */
+.viewer.viewer-radial .rail :deep(.rail-action) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: var(--viewer-hit-target, 2.75rem);
+  margin: 0;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border: 1px solid var(--viewer-control-border, var(--color-border));
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface-raised, var(--color-surface));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-13, 0.8125rem);
+  font-weight: var(--font-weight-medium, 500);
+  text-align: center;
+  cursor: pointer;
+}
+.viewer.viewer-radial .rail > :deep(.rail-action) { margin-block-start: var(--space-2, 8px); }
+.viewer.viewer-radial .rail :deep(.rail-action):hover:not(:disabled) {
+  border-color: var(--color-brand-amber-ui);
+  background: color-mix(in srgb, var(--color-brand-amber-ui) 10%, var(--color-surface-raised, var(--color-surface)));
+}
+.viewer.viewer-radial .rail :deep(.rail-action):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.viewer.viewer-radial .rail :deep(.rail-action):disabled { cursor: default; }
 .inspector-rail { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .panel-toggle, .rail-tab {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;

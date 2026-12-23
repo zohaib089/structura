@@ -26,6 +26,12 @@ import {
 export { FILE_NEIGHBORHOOD_GROUP_THRESHOLD, isNeighborhoodGroupId } from './file-neighborhood'
 
 export const RADIAL_RING_GAP = 260
+/** Minimum arc (flow units) per ring-1 node, so inner-ring labels keep breathing room. */
+export const RADIAL_INNER_LABEL_ARC = 240
+/** Ring-1 radius floor from its node count: n nodes share the circumference, each needing one label arc. */
+export function innerRingRadiusForCount(count: number): number {
+  return count >= 2 ? (count * RADIAL_INNER_LABEL_ARC) / (Math.PI * 2) : 0
+}
 /** Minimum arc (flow px) between neighbours on one ring, so compact marks + labels do not collide. */
 export const RADIAL_MIN_ARC = 260
 export const RADIAL_DEFAULT_MAX_RING = 6
@@ -1422,7 +1428,10 @@ export function layoutRadialTree(
       // Two neighbours that share (almost) the same angle would otherwise blow the ring up ~10x
       // (seen on a real 72-node file graph: ring 2 at 30,900 vs ring 1 at 3,160). Floor the gap at a
       // third of an even share; the label pass and declutter separate the rest.
-      ordered.length >= 2 ? minArc / Math.max(minGap, TAU / (ordered.length * 3), 1e-6) : RADIAL_RING_GAP
+      ordered.length >= 2 ? minArc / Math.max(minGap, TAU / (ordered.length * 3), 1e-6) : RADIAL_RING_GAP,
+      // Inner ring: each ring-1 node gets at least one label arc, so a busy ring 1 grows outward
+      // instead of crowding neighbouring labels around the entry point.
+      ring === 1 ? innerRingRadiusForCount(ordered.length) : 0
     )
     previousRadius = radius
     radiiByDepth.set(ring, radius)

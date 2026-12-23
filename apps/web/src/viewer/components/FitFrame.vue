@@ -57,9 +57,12 @@ function overlays(canvas: HTMLElement) {
   // Embedded: always keep a toolbar-sized top band so discs/labels cannot slide under the bar
   // when the first fit runs before the bar box is measurable.
   const topPad = props.reserveZoomPad ? 40 : 0
+  // Standalone web viewer: a small breathing gap under the floating toolbar, and a bottom band so
+  // outer-ring nodes and labels never sit flush against the canvas edge above the status bar.
+  const standaloneGap = props.reserveZoomPad ? 0 : 12
   return {
-    top: Math.max(barReserve + topPad, props.reserveZoomPad ? 96 : 0),
-    bottom: reserveZoom ? Math.max(0, box.bottom - zoom.top) : 0,
+    top: Math.max(barReserve + topPad + standaloneGap, props.reserveZoomPad ? 96 : 0),
+    bottom: reserveZoom ? Math.max(0, box.bottom - zoom.top) : props.reserveZoomPad ? 0 : 24,
     right: reserveZoom ? Math.max(0, box.right - zoom.left) : 0,
     bar: bar && bar.height > 0 ? bar : null,
     zoom: reserveZoom ? zoom : null,
@@ -182,7 +185,7 @@ function fitOnce(duration = props.duration ?? 0) {
     // Embedded desktop: slightly tighter than 0.2 so ring-1 labels keep more screen arc.
     // Embedded panes and phones: keep a disc radius + margin of clear space on every side, so the circles at the
     // rim (and the selected ring) are never cut off by the pane edge at 300px or 900px.
-    edge: props.reserveZoomPad || phone ? (phone ? PHONE_DISC_PX : DESKTOP_DISC_PX) / 2 + 12 : 0,
+    edge: props.reserveZoomPad || phone ? (phone ? PHONE_DISC_PX : DESKTOP_DISC_PX) / 2 + 12 : DESKTOP_DISC_PX / 2 + 8,
     padding: phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
     // Phone with an expanded group: ring 2 fans out on one side only, so a fit centred on the
     // nucleus would push that fan off the panel. Fit the painted bounds instead.
