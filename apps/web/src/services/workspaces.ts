@@ -292,6 +292,18 @@ export async function createWorkspace(name: string): Promise<Workspace> {
   return parseWorkspace(result.workspace)
 }
 
+/**
+ * DELETE /api/workspaces/:workspaceId (owner only). Resolves with the deleted workspace id.
+ * Errors keep the HTTP status and structured code: FORBIDDEN (403), NOT_FOUND (404),
+ * LAST_WORKSPACE_CANNOT_BE_DELETED (409).
+ */
+export async function deleteWorkspace(workspaceId: string): Promise<string> {
+  const result = await request(`/workspaces/${encodeURIComponent(workspaceId)}`, 'DELETE')
+  return typeof result.deletedWorkspaceId === 'string' && result.deletedWorkspaceId
+    ? result.deletedWorkspaceId
+    : workspaceId
+}
+
 export async function listProjects(workspaceId: string): Promise<Project[]> {
   const result = await request(`/workspaces/${encodeURIComponent(workspaceId)}/projects`)
   if (!Array.isArray(result.projects)) throw new Error('The project response was invalid.')
