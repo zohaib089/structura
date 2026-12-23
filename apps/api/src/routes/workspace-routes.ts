@@ -180,6 +180,47 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
     return { success: true, workspaces: result.rows }
   })
 
+  app.delete<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId', async (request, reply) => {
+    const userId = await authenticatedUserId(request.headers.authorization, database)
+    if (!userId) return unauthenticated(reply)
+    const { workspaceId } = request.params
+    if (!UUID_PATTERN.test(workspaceId)) {
+      return reply.code(400).send({ success: false, code: 'INVALID_ID', message: 'workspaceId must be a UUID.' })
+    }
+    // Every table referencing workspaces(id) (or its projects/scans) cascades, so deleting the row is enough.
+    const outcome = await database.transaction(async query => {
+      const exists = await query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [workspaceId])
+      if (!exists.rows[0]) return 'missing' as const
+      // Serialize this owner's deletions so two concurrent deletes cannot both pass the last-workspace check.
+      await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`workspace-delete:${userId}`])
+      const member = await query('SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2', [workspaceId, userId])
+      const role = member.rows[0]?.role
+      if (typeof role !== 'string') return 'missing' as const
+      if (role !== 'owner') return 'forbidden' as const
+      const owned = await query(
+        `SELECT 1 FROM workspace_members WHERE user_id = $1 AND role = 'owner' AND workspace_id <> $2 LIMIT 1`,
+        [userId, workspaceId]
+      )
+      if (!owned.rows[0]) return 'last' as const
+      await query('DELETE FROM workspaces WHERE id = $1', [workspaceId])
+      return 'deleted' as const
+    })
+    if (outcome === 'missing') return reply.code(404).send({ success: false, code: 'NOT_FOUND', message: 'Workspace not found.' })
+    if (outcome === 'forbidden') {
+      return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Only the workspace owner can delete a workspace.' })
+    }
+    if (outcome === 'last') {
+      return reply.code(409).send({
+        success: false,
+        code: 'LAST_WORKSPACE_CANNOT_BE_DELETED',
+        message: 'You cannot delete your only workspace. Create another workspace first.'
+      })
+    }
+    // The workspace's audit rows are deleted with it, so record the deletion as a structured server log (ids only).
+    request.log.info({ event: 'workspace.deleted', workspaceId, actorUserId: userId }, 'workspace deleted')
+    return { success: true, deletedWorkspaceId: workspaceId }
+  })
+
   app.get<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId', async (request, reply) => {
     const userId = await authenticatedUserId(request.headers.authorization, database)
     if (!userId) return unauthenticated(reply)
