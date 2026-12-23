@@ -311,19 +311,21 @@ watch(() => props.workspaceId, () => {
             <div class="member-actions">
               <label v-if="canChangeRole(member)" class="role-field">
                 <span class="sr-only">{{ messages.changeRoleLabel(member.full_name) }}</span>
-                <select
-                  :value="member.role"
-                  :disabled="submitting"
-                  @change="onRoleInput(member, $event)"
-                >
-                  <option
-                    v-for="role in roleOptionsFor(currentRole, member.role)"
-                    :key="role"
-                    :value="role"
+                <span class="dash-select-wrap">
+                  <select class="dash-select"
+                    :value="member.role"
+                    :disabled="submitting"
+                    @change="onRoleInput(member, $event)"
                   >
-                    {{ roleLabel(role) }}
-                  </option>
-                </select>
+                    <option
+                      v-for="role in roleOptionsFor(currentRole, member.role)"
+                      :key="role"
+                      :value="role"
+                    >
+                      {{ roleLabel(role) }}
+                    </option>
+                  </select>
+                </span>
               </label>
               <span v-else class="member-role">{{ roleLabel(member.role) }}</span>
               <Button
@@ -627,6 +629,7 @@ watch(() => props.workspaceId, () => {
 
 .role-field {
   margin: 0;
+  min-inline-size: 8.5rem;
 }
 
 .role-field select {

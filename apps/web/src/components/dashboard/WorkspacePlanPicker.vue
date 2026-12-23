@@ -5,6 +5,7 @@
  * /w/:workspace/billing so signed-in users never leave the dashboard shell.
  */
 import { computed, ref } from 'vue'
+import { Check, Info } from '@lucide/vue'
 import {
   PLAN_NAMES,
   PRICING,
@@ -133,7 +134,8 @@ async function upgrade(plan: PaidPlan): Promise<void> {
       </div>
     </div>
     <p v-if="!configured" class="plan-picker__notice" role="status" data-testid="plan-picker-unconfigured">
-      {{ billingCopy.checkoutUnavailable }}
+      <Info class="plan-picker__notice-icon" :size="16" aria-hidden="true" />
+      <span>{{ billingCopy.checkoutUnavailable }}</span>
     </p>
     <div class="plan-picker__cards">
       <article
@@ -156,27 +158,34 @@ async function upgrade(plan: PaidPlan): Promise<void> {
         </p>
         <p class="plan-card__billed">{{ item.billed }}</p>
         <ul class="plan-card__features">
-          <li v-for="feature in item.highlights" :key="feature">{{ feature }}</li>
+          <li v-for="feature in item.highlights" :key="feature">
+            <Check class="plan-card__check" :size="15" aria-hidden="true" />
+            <span>{{ feature }}</span>
+          </li>
         </ul>
         <div v-if="canBuy(item.id)" class="plan-card__cta">
-          <label v-if="item.id === 'team'" class="plan-card__seats">
-            <span>{{ billingCopy.seatsLabel }}</span>
-            <input
-              type="number"
-              inputmode="numeric"
-              min="1"
-              :max="MAX_CHECKOUT_SEATS"
-              step="1"
-              :value="seats"
-              data-testid="plan-picker-seats"
-              @input="onSeatsInput"
-              @change="onSeatsInput"
-            />
+          <div v-if="item.id === 'team'" class="plan-card__seats">
+            <label class="plan-card__seats-row">
+              <span>{{ billingCopy.seatsLabel }}</span>
+              <input
+                type="number"
+                inputmode="numeric"
+                min="1"
+                :max="MAX_CHECKOUT_SEATS"
+                step="1"
+                :value="seats"
+                data-testid="plan-picker-seats"
+                @input="onSeatsInput"
+                @change="onSeatsInput"
+              />
+            </label>
             <small>{{ billingCopy.seatsHint(maxSeatsText) }}</small>
-          </label>
+          </div>
           <button
             type="button"
             class="plan-card__button"
+            :class="[item.id === 'team' ? 'plan-card__button--secondary' : 'plan-card__button--primary', { 'plan-card__button--muted': !configured }]"
+            :aria-disabled="!configured ? 'true' : undefined"
             :disabled="busy !== null"
             :data-testid="'plan-picker-upgrade-' + item.id"
             @click="upgrade(item.id)"
@@ -189,34 +198,55 @@ async function upgrade(plan: PaidPlan): Promise<void> {
 </template>
 
 <style scoped>
-.plan-picker { display: grid; gap: var(--space-3); }
+.plan-picker { display: grid; gap: var(--space-4); margin-block-start: var(--space-2); }
 .plan-picker__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .plan-picker__title { margin: 0; font-size: var(--text-16, 1rem); }
 .plan-picker__cadence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.plan-picker__toggle { display: inline-flex; padding: 2px; border: 1px solid var(--color-border, var(--gray-5)); border-radius: 999px; }
-.plan-picker__toggle button { min-block-size: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: var(--text-13, 0.8125rem); cursor: pointer; }
-.plan-picker__toggle button[aria-checked='true'] { background: var(--button-primary-bg); color: var(--button-primary-fg); }
-.plan-picker__toggle button:focus-visible, .plan-card__button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.plan-picker__toggle { display: inline-flex; padding: 3px; border: 1px solid var(--color-border-strong, var(--gray-5)); border-radius: 999px; background: var(--color-surface, transparent); }
+.plan-picker__toggle button { min-block-size: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--color-text-secondary, inherit); font: inherit; font-size: var(--text-13, 0.8125rem); cursor: pointer; }
+.plan-picker__toggle button[aria-checked='true'] { background: var(--surface-brand-soft); color: var(--color-brand-amber-ui); box-shadow: inset 0 0 0 1px var(--border-brand); }
+.plan-picker__toggle button:focus-visible, .plan-card__button:focus-visible, .plan-card__seats input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .plan-picker__save { font-size: var(--text-12, 0.75rem); color: var(--color-text-secondary, var(--gray-8)); }
-.plan-picker__notice { margin: 0; padding: 8px 12px; border: 1px solid var(--color-border, var(--gray-4)); border-radius: 8px; background: var(--gray-2, transparent); font-size: var(--text-14, 0.875rem); }
-.plan-picker__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-3); }
-.plan-card { display: flex; flex-direction: column; gap: var(--space-2); padding: 16px; border: 1px solid var(--color-border, var(--gray-4)); border-radius: 10px; background: var(--color-surface, transparent); }
-.plan-card--highlight { border-color: var(--color-brand-amber-ui, var(--gray-7)); }
+.plan-picker__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-info) 40%, var(--color-border));
+  border-radius: var(--r-md, 8px);
+  background: color-mix(in srgb, var(--color-info) 10%, var(--color-surface));
+  color: var(--color-text-primary);
+  font-size: var(--text-14, 0.875rem);
+  line-height: var(--text-14-lh, 1.4);
+}
+.plan-picker__notice-icon { flex: none; margin-block-start: 2px; color: var(--color-info); }
+.plan-picker__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-4); }
+.plan-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: 24px; border: 1px solid var(--color-border, var(--gray-4)); border-radius: 12px; background: var(--color-surface, transparent); }
+.plan-card--highlight { border-color: var(--color-brand-amber-ui, var(--gray-7)); background: linear-gradient(180deg, var(--surface-brand-soft), transparent 40%), var(--color-surface, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui) 35%, transparent); }
 .plan-card--current { box-shadow: inset 0 0 0 1px var(--color-brand-amber-ui, var(--gray-7)); }
 .plan-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.plan-card__name { margin: 0; font-size: var(--text-16, 1rem); }
-.plan-card__badge { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border, var(--gray-5)); font-size: var(--text-12, 0.75rem); }
-.plan-card__badge--accent { border-color: var(--color-brand-amber-ui, var(--gray-7)); }
+.plan-card__name { margin: 0; font-size: var(--text-18, 1.125rem); }
+.plan-card__badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--color-border, var(--gray-5)); font-size: var(--text-12, 0.75rem); color: var(--color-text-secondary); }
+.plan-card__badge--accent { border-color: var(--border-brand); background: var(--surface-brand-soft); color: var(--color-brand-amber-ui); font-weight: var(--font-weight-medium, 500); }
 .plan-card__tagline, .plan-card__billed { margin: 0; font-size: var(--text-13, 0.8125rem); color: var(--color-text-secondary, var(--gray-8)); }
 .plan-card__price { margin: 0; display: flex; align-items: baseline; gap: 6px; }
-.plan-card__amount { font-size: 1.5rem; font-weight: var(--font-weight-semibold, 600); }
+.plan-card__amount { font-size: 1.75rem; font-weight: var(--font-weight-semibold, 600); }
 .plan-card__per { font-size: var(--text-13, 0.8125rem); color: var(--color-text-secondary, var(--gray-8)); }
-.plan-card__features { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 2px; font-size: var(--text-13, 0.8125rem); }
-.plan-card__cta { margin-block-start: auto; display: grid; gap: var(--space-2); padding-block-start: var(--space-2); }
-.plan-card__seats { display: grid; gap: 2px; font-size: var(--text-13, 0.8125rem); }
-.plan-card__seats input { inline-size: 6rem; min-block-size: 32px; padding: 0 8px; border: 1px solid var(--color-border, var(--gray-5)); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.plan-card__features { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--text-13, 0.8125rem); }
+.plan-card__features li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.plan-card__check { flex: none; margin-block-start: 2px; color: var(--color-brand-amber-ui); }
+.plan-card__cta { margin-block-start: auto; display: grid; gap: var(--space-3); padding-block-start: var(--space-3); }
+.plan-card__seats { display: grid; gap: 4px; font-size: var(--text-13, 0.8125rem); }
+.plan-card__seats-row { display: flex; align-items: center; gap: var(--space-2); }
+.plan-card__seats input { inline-size: 5.5rem; min-block-size: 34px; padding: 0 10px; border: 1px solid var(--color-border-strong, var(--gray-5)); border-radius: 6px; background: var(--color-surface-raised, transparent); color: var(--color-text-primary, inherit); font: inherit; }
 .plan-card__seats small { color: var(--color-text-secondary, var(--gray-8)); }
-.plan-card__button { min-block-size: 36px; padding: 6px 14px; border-radius: var(--r-sm, 6px); border: 1px solid var(--button-primary-border); background: var(--button-primary-bg); color: var(--button-primary-fg); font: inherit; font-size: var(--text-14, 0.875rem); font-weight: var(--font-weight-medium, 500); cursor: pointer; }
+.plan-card__button { inline-size: 100%; min-block-size: 40px; padding: 8px 16px; border-radius: var(--r-sm, 6px); font: inherit; font-size: var(--text-14, 0.875rem); font-weight: var(--font-weight-medium, 500); cursor: pointer; }
+.plan-card__button--primary { border: 1px solid var(--color-brand-amber-ui); background: var(--color-brand-amber-ui); color: var(--color-on-brand-amber); }
+.plan-card__button--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand-amber-ui) 88%, var(--color-text-primary)); }
+.plan-card__button--secondary { border: 1px solid var(--color-border-strong, var(--gray-5)); background: var(--color-surface-raised, transparent); color: var(--color-text-primary, inherit); }
+.plan-card__button--secondary:hover:not(:disabled) { border-color: var(--color-brand-amber-ui); }
+.plan-card__button--muted, .plan-card__button--muted:hover { border-color: var(--color-border, var(--gray-5)); background: var(--color-surface-raised, transparent); color: var(--color-text-secondary, var(--gray-8)); }
 .plan-card__button:disabled { opacity: 0.6; cursor: progress; }
 .plan-picker__error { margin: 0; color: var(--color-danger, #c0392b); font-size: var(--text-14, 0.875rem); }
 </style>

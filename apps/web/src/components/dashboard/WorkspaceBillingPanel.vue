@@ -110,7 +110,7 @@ watch(() => props.workspaceId, () => void load())
 </script>
 
 <template>
-  <section id="billing" class="billing-panel" aria-labelledby="billing-panel-title" data-testid="billing-panel">
+  <section id="billing" class="billing-panel" :aria-label="copy.panelTitle" data-testid="billing-panel">
     <div
       v-if="returnState"
       class="billing-panel__banner"
@@ -121,10 +121,9 @@ watch(() => props.workspaceId, () => void load())
       <p>{{ returnState === 'success' ? copy.returnSuccess : copy.returnCanceled }}</p>
       <button type="button" data-testid="checkout-return-dismiss" @click="dismissReturn">{{ copy.dismiss }}</button>
     </div>
-    <h2 id="billing-panel-title" class="billing-panel__title">{{ copy.panelTitle }}</h2>
     <p v-if="loadFailed" class="billing-panel__muted" role="alert" data-testid="billing-load-error">{{ copy.loadError }}</p>
     <dl v-else-if="details" class="billing-panel__grid" data-testid="billing-details">
-      <div>
+      <div class="billing-stat" data-testid="billing-stat">
         <dt>{{ copy.planLabel }}</dt>
         <dd data-testid="billing-plan">
           {{ PLAN_NAMES[details.plan] }}
@@ -133,15 +132,15 @@ watch(() => props.workspaceId, () => void load())
           </span>
         </dd>
       </div>
-      <div>
+      <div class="billing-stat" data-testid="billing-stat">
         <dt>{{ copy.statusLabel }}</dt>
         <dd data-testid="billing-status" :data-status="details.billing.status ?? ''">{{ statusText }}</dd>
       </div>
-      <div v-if="periodEndText">
+      <div v-if="periodEndText" class="billing-stat" data-testid="billing-stat">
         <dt>{{ copy.periodEndLabel }}</dt>
         <dd data-testid="billing-period-end"><bdi>{{ periodEndText }}</bdi></dd>
       </div>
-      <div>
+      <div class="billing-stat" data-testid="billing-stat">
         <dt>{{ copy.usageLabel }}</dt>
         <dd data-testid="billing-usage">{{ usageText }}</dd>
       </div>
@@ -173,34 +172,35 @@ watch(() => props.workspaceId, () => void load())
 .billing-panel {
   scroll-margin-block-start: var(--space-6, 24px);
   display: grid;
-  gap: var(--space-3);
-  margin-block-start: var(--space-4);
-  padding: 20px;
-  border: 1px solid var(--color-border, var(--gray-4));
-  border-radius: 12px;
-}
-.billing-panel__title {
-  margin: 0;
-  font-size: var(--text-18, 1.125rem);
-  line-height: 1.3;
+  gap: var(--space-4);
 }
 .billing-panel__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  align-items: start;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: var(--gray-2, transparent);
-  gap: var(--space-3) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
   margin: 0;
 }
+.billing-stat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border, var(--gray-4));
+  border-radius: var(--r-md, 10px);
+  background: var(--color-surface, transparent);
+}
 .billing-panel__grid dt {
-  font-size: var(--text-13, 0.8125rem);
+  font-size: var(--text-12, 0.75rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--color-text-secondary, var(--gray-8));
 }
 .billing-panel__grid dd {
-  margin: 2px 0 0;
+  margin: 0;
+  font-size: var(--text-18, 1.125rem);
   font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary, inherit);
   overflow-wrap: anywhere;
 }
 .billing-panel__muted {
@@ -221,19 +221,14 @@ watch(() => props.workspaceId, () => void load())
   min-block-size: 36px;
   padding: 6px 14px;
   border-radius: var(--r-sm, 6px);
-  border: 1px solid var(--button-primary-border);
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
+  border: 1px solid var(--color-border-strong, var(--gray-5));
+  background: var(--color-surface-raised, transparent);
+  color: var(--color-text-primary, inherit);
   font: inherit;
   font-size: var(--text-14, 0.875rem);
   font-weight: var(--font-weight-medium, 500);
   text-decoration: none;
   cursor: pointer;
-}
-.billing-panel__button--secondary {
-  background: transparent;
-  color: var(--color-text-primary, inherit);
-  border-color: var(--color-border, var(--gray-5));
 }
 .billing-panel__button:focus-visible,
 .billing-panel__banner button:focus-visible {

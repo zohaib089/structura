@@ -109,7 +109,7 @@ for (const lang of ['en', 'ur'] as const) {
     await mockApi(page, 'owner')
     await page.goto('/' + lang + '/w/workspace-1/activity')
     const list = page.getByTestId('activity-list')
-    await expect(list.locator('li')).toHaveCount(4)
+    await expect(list.getByTestId('activity-row')).toHaveCount(4)
     if (lang === 'en') {
       // Names and ids are wrapped in Unicode isolates (the plain-text twin of <bdi>); compare without them.
       const text = (await list.textContent())!.replace(/[\u2068\u2069]/g, '')

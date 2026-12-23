@@ -11,7 +11,7 @@ import { scanReportMessages } from '../../services/scan-report-messages'
 import ScanReportPanel from './ScanReportPanel.vue'
 import { pollScanUntilTerminal } from '../../services/scan-poll'
 import { scanMessages } from '../../services/scan-messages'
-import { projectScansPath, scanGraphPath, scanOpenPath, scanReportPath } from '../../services/dashboard-routes'
+import { openProjectPath, projectScansPath, scanGraphPath, scanOpenPath, scanReportPath } from '../../services/dashboard-routes'
 import type { WebLocale } from '../../services/locale'
 import OpenProjectPanel from './OpenProjectPanel.vue'
 import ScanListPanel from './ScanListPanel.vue'
@@ -217,9 +217,18 @@ watch(
 <template>
   <section class="scans-hub" :class="{ 'scans-hub--report': reportMode }" :aria-label="messages.hubTitle">
     <header v-if="!compact && !reportMode" class="hub-header">
-      <p class="eyebrow">{{ messages.hubEyebrow }}</p>
-      <h1>{{ messages.hubTitle }}</h1>
-      <p>{{ messages.hubDescription }}</p>
+      <div class="hub-header__titles">
+        <p class="eyebrow">{{ messages.hubEyebrow }}</p>
+        <h1>{{ messages.hubTitle }}</h1>
+        <p>{{ messages.hubDescription }}</p>
+      </div>
+      <RouterLink
+        class="hub-header__cta"
+        :to="openProjectPath(locale, workspaceId)"
+        data-testid="scans-new-scan-cta"
+      >
+        {{ sharedMessages.scanAProject }}
+      </RouterLink>
     </header>
 
     <OpenProjectPanel
@@ -327,6 +336,45 @@ watch(
 
 .scans-hub--report :deep(.report--graph) {
   flex: 1 1 auto;
+}
+
+.hub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.hub-header__titles {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.hub-header__cta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--button-primary-border);
+  border-radius: var(--r-sm);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  font-size: var(--text-14);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hub-header__cta:hover {
+  background: var(--button-primary-hover-bg);
+}
+
+.hub-header__cta:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .hub-header h1 {
