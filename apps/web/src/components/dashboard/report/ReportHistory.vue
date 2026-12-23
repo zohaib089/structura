@@ -5,6 +5,7 @@ import type { ReportFinding, ReportGitInsight, ReportHistoryPayload } from '../.
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import ReportGitInsightSection from './ReportGitInsight.vue'
 import FindingsTable from './FindingsTable.vue'
+import type { FindingFixSuggestion } from '../../../services/scan-report-fix-suggestions'
 import type { RouteLocationRaw } from 'vue-router'
 import type { WebLocale } from '../../../services/locale'
 import ScanTrendStrip from './ScanTrendStrip.vue'
@@ -21,6 +22,7 @@ defineProps<{
   workspaceId?: string
   projectId?: string
   locale?: WebLocale
+  fixSuggestions?: FindingFixSuggestion[]
 }>()
 </script>
 
@@ -82,7 +84,7 @@ defineProps<{
 
   <section v-if="findings.length > 0" class="history-findings">
     <h3>{{ tabLabel }}</h3>
-    <FindingsTable :findings="findings" :messages="messages" :tab-label="tabLabel" :graph-href="graphHref" />
+    <FindingsTable :findings="findings" :messages="messages" :tab-label="tabLabel" :graph-href="graphHref" :fix-suggestions="fixSuggestions" />
   </section>
 </template>
 

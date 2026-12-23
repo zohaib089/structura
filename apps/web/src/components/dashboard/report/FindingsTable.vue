@@ -10,6 +10,8 @@ import { CircleCheck, SearchX } from '@lucide/vue'
 import type { ReportFinding } from '../../../api/scan-report-types'
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import SeverityChip from '../../ui/SeverityChip.vue'
+import FixSuggestionDisclosure from './FixSuggestionDisclosure.vue'
+import { fixSuggestionsForFinding, type FindingFixSuggestion } from '../../../services/scan-report-fix-suggestions'
 import Button from '../../ui/Button.vue'
 
 const props = withDefaults(
@@ -21,8 +23,10 @@ const props = withDefaults(
     /** Why the list is empty: nothing in this category, or the filters hide everything. */
     emptyKind?: 'none' | 'filtered'
     pageSize?: number
+  /** Deterministic fix suggestions computed from the scan graph. */
+  fixSuggestions?: FindingFixSuggestion[]
   }>(),
-  { emptyKind: 'none', pageSize: 50 }
+  { emptyKind: 'none', pageSize: 50, fixSuggestions: () => [] }
 )
 
 const emit = defineEmits<{ clearFilters: []; showAll: [] }>()
@@ -73,7 +77,8 @@ watch(
           </tr>
         </thead>
         <tbody>
-          <tr v-for="finding in paged" :key="finding.id">
+          <template v-for="finding in paged" :key="finding.id">
+          <tr>
             <td>
               <SeverityChip
                 :severity="finding.severity"
@@ -98,6 +103,19 @@ watch(
               </RouterLink>
             </td>
           </tr>
+          <tr
+            v-if="fixSuggestionsForFinding(finding, fixSuggestions).length > 0"
+            class="finding-fix-row"
+            data-testid="finding-fix-row"
+          >
+            <td :colspan="graphHref ? 5 : 4">
+              <FixSuggestionDisclosure
+                :suggestions="fixSuggestionsForFinding(finding, fixSuggestions)"
+                :messages="messages"
+              />
+            </td>
+          </tr>
+          </template>
         </tbody>
       </table>
     </div>
@@ -132,6 +150,21 @@ watch(
   border-block-end: 1px solid var(--color-border);
   text-align: start;
   vertical-align: top;
+}
+
+.finding-fix-row > td {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.findings__table tbody tr:has(+ .finding-fix-row) > td {
+  border-block-end: 0;
+  padding-block-end: var(--space-1);
+}
+
+.finding-fix-row .fix-list,
+.finding-fix-row :deep(.fix-list) {
+  margin-block-start: 0;
 }
 
 .findings__table thead th {

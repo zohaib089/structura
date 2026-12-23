@@ -73,6 +73,7 @@ const MUST_TRANSLATE_PREFIXES = [
   'gate',
   'localScan',
   'changeScope',
+  'fixSuggestion',
   'projectAccess',
   'activity',
   'riskiestFiles',

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { localizeArchitectureRule, localizeLinkKind, localizeProvenance } from '../../../services/engine-text'
 import { computed } from 'vue'
+import FixSuggestionDisclosure from './FixSuggestionDisclosure.vue'
+import {
+  fixSuggestionsForArchitectureFinding,
+  unattachedArchitectureSuggestions,
+  type FindingFixSuggestion
+} from '../../../services/scan-report-fix-suggestions'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import ErrorState from '../../ui/ErrorState.vue'
 import SkeletonTableRows from '../../ui/skeleton/SkeletonTableRows.vue'
@@ -18,6 +24,7 @@ const props = defineProps<{
   graphHref?: (path: string) => RouteLocationRaw
   graphLoading?: boolean
   graphError?: boolean
+  fixSuggestions?: FindingFixSuggestion[]
 }>()
 
 const emit = defineEmits<{ retryGraph: [] }>()
@@ -31,6 +38,8 @@ const moduleRows = computed(() => {
   return buildModuleRows(props.graph, arch)
 })
 const findings = computed(() => architecture.value?.findings ?? [])
+const fixSuggestions = computed(() => props.fixSuggestions ?? [])
+const otherSuggestions = computed(() => unattachedArchitectureSuggestions(fixSuggestions.value))
 </script>
 
 <template>
@@ -89,7 +98,8 @@ const findings = computed(() => architecture.value?.findings ?? [])
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(finding, index) in findings" :key="`${finding.file}:${finding.line}:${index}`">
+          <template v-for="(finding, index) in findings" :key="`${finding.file}:${finding.line}:${index}`">
+          <tr>
             <td>{{ finding.from }}</td>
             <td>{{ finding.to }}</td>
             <td>{{ localizeLinkKind(finding.edgeKind, messages) }}</td>
@@ -106,8 +116,24 @@ const findings = computed(() => architecture.value?.findings ?? [])
             <td>{{ localizeArchitectureRule(finding.rule, messages) }}</td>
             <td>{{ localizeProvenance(finding.provenance, messages) }}</td>
           </tr>
+          <tr
+            v-if="fixSuggestionsForArchitectureFinding(finding, fixSuggestions).length > 0"
+            class="finding-fix-row"
+          >
+            <td colspan="6">
+              <FixSuggestionDisclosure
+                :suggestions="fixSuggestionsForArchitectureFinding(finding, fixSuggestions)"
+                :messages="messages"
+              />
+            </td>
+          </tr>
+          </template>
         </tbody>
       </table>
+    </section>
+
+    <section v-if="otherSuggestions.length > 0" class="other-fixes" data-testid="architecture-other-fixes">
+      <FixSuggestionDisclosure :suggestions="otherSuggestions" :messages="messages" />
     </section>
   </template>
 </template>
@@ -149,5 +175,16 @@ const findings = computed(() => architecture.value?.findings ?? [])
   display: inline-block;
   margin-inline-start: var(--space-2);
   font-size: var(--text-12);
+}
+</style>
+
+<style scoped>
+.finding-fix-row > td {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.other-fixes {
+  margin-block-start: var(--space-3);
 }
 </style>
