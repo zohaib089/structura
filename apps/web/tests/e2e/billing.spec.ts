@@ -288,7 +288,15 @@ test('the in-dashboard plan picker explains when checkout is not configured', as
   const calls = await setup(page, { plan: 'free', configured: false })
   await page.goto('/ur/w/workspace-1/billing')
   await expect(page.getByTestId('plan-picker-unconfigured')).toBeVisible()
-  await page.getByTestId('plan-picker-upgrade-team').click()
+  // Checkout is unavailable: the notice explains it and both upgrade buttons are muted and aria-disabled.
+  for (const plan of ['pro', 'team']) {
+    const button = page.getByTestId('plan-picker-upgrade-' + plan)
+    await expect(button).toBeVisible()
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    await expect(button).toHaveClass(/plan-card__button--muted/)
+  }
+  // Activating a muted button anyway still explains it inline and never starts checkout.
+  await page.getByTestId('plan-picker-upgrade-team').dispatchEvent('click')
   await expect(page.getByTestId('plan-picker-error')).toBeVisible()
   expect(calls.checkout.length).toBe(0)
 })
