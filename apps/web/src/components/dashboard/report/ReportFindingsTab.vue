@@ -15,6 +15,7 @@ import {
 import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import { compareFindingsBySeverity } from '../../../services/scan-report-severity'
 import { buildReportFileTree } from '../../../services/scan-report-tree'
+import type { FindingFixSuggestion } from '../../../services/scan-report-fix-suggestions'
 import FindingsTable from './FindingsTable.vue'
 import ReportFilters from './ReportFilters.vue'
 import ReportTree from './ReportTree.vue'
@@ -28,6 +29,7 @@ const props = defineProps<{
   /** True on "All findings", where the category filter is meaningful. */
   showSections: boolean
   graphHref: (path: string) => RouteLocationRaw
+  fixSuggestions?: FindingFixSuggestion[]
 }>()
 
 const emit = defineEmits<{
@@ -112,6 +114,7 @@ function clearFilters() {
           :tab-label="tabLabel"
           :graph-href="graphHref"
           :empty-kind="emptyKind"
+          :fix-suggestions="fixSuggestions"
           @clear-filters="clearFilters"
           @show-all="emit('showAll')"
         />

@@ -28,6 +28,7 @@ import { scanReportMessages, type ReportTabId } from '../../services/scan-report
 import { buildReportSummary } from '../../services/scan-report-summary'
 import { buildReportPathSeverityMap } from '../../services/scan-report-tree-display'
 import ReportArchitecture from './report/ReportArchitecture.vue'
+import { computeFixSuggestions } from '../../services/scan-report-fix-suggestions'
 import ReportFindingsTab from './report/ReportFindingsTab.vue'
 import ReportGraph from './report/ReportGraph.vue'
 import ReportHeader from './report/ReportHeader.vue'
@@ -52,6 +53,8 @@ const props = defineProps<{
 const emit = defineEmits<{ retryGraph: [] }>()
 
 const messages = computed(() => scanReportMessages(props.locale))
+/** Deterministic offline fix suggestions (engine PR #226) computed from the scan graph. */
+const fixSuggestions = computed(() => computeFixSuggestions(props.graph))
 const { activeTab, filters, setTab, setFilters, findingsHref, graphHref } = useReportRouteState(
   () => ({
     locale: props.locale,
@@ -213,6 +216,7 @@ function showAllFindings() {
         :messages="messages"
         :tab-label="tabLabel"
         :show-sections="activeTab === 'findings'"
+        :fix-suggestions="fixSuggestions"
         :graph-href="graphHref"
         @update:filters="onFiltersUpdate"
         @show-all="showAllFindings"
@@ -236,6 +240,7 @@ function showAllFindings() {
         :graph-href="graphHref"
         :graph-loading="graphLoading"
         :graph-error="graphError"
+        :fix-suggestions="fixSuggestions"
         @retry-graph="emit('retryGraph')"
       />
 
@@ -263,6 +268,7 @@ function showAllFindings() {
         :workspace-id="workspaceId"
         :project-id="projectId"
         :locale="locale"
+        :fix-suggestions="fixSuggestions"
       />
     </div>
   </section>
