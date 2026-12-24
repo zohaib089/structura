@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { BRAND } from '../../../../packages/brand/src/brand'
 
 const sampleGraphJson = readFileSync(resolve('fixtures/sample-graph.json'), 'utf8')
@@ -13,11 +13,11 @@ function fulfillScans(route: import('@playwright/test').Route, scans: unknown[])
   })
 }
 
-function mockWorkspaceScans(page: import('@playwright/test').Page, scans: unknown[] = []) {
+function mockWorkspaceScans(page: Page, scans: unknown[] = []) {
   return page.route('**/api/workspaces/workspace-1/scans', route => fulfillScans(route, scans))
 }
 
-function mockScanGraph(page: import('@playwright/test').Page) {
+function mockScanGraph(page: Page) {
   return page.route('**/api/workspaces/workspace-1/scans/**/graph', route =>
     route.fulfill({
       status: 200,
@@ -27,7 +27,7 @@ function mockScanGraph(page: import('@playwright/test').Page) {
   )
 }
 
-function mockScanReport(page: import('@playwright/test').Page) {
+function mockScanReport(page: Page) {
   return page.route('**/api/workspaces/workspace-1/scans/**/report', route =>
     route.fulfill({
       status: 200,
@@ -129,7 +129,10 @@ test('authenticated landing page hides guest authentication links', async ({ pag
 
   await page.goto('/en')
 
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible()
+  // Signed-in visitors to the landing route are sent to their workspace dashboard.
+  await expect(page).toHaveURL(/\/en\/w\/pending$/)
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-logout')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Launch app' })).toHaveCount(0)
   const footer = page.getByRole('contentinfo')
@@ -219,6 +222,12 @@ test('auth card fits a mobile viewport without horizontal overflow', async ({ pa
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport)
 })
 
+/** Members/Settings moved from the sidebar into the top-bar Workspace menu. */
+async function openWorkspaceAdmin(page: Page, testId: 'nav-members' | 'nav-settings') {
+  await page.getByTestId('workspace-menu-trigger').click()
+  await page.getByTestId('workspace-menu-panel').getByTestId(testId).click()
+}
+
 test('dashboard displays real workspace and project states instead of fabricated metrics', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.addInitScript(() => {
@@ -285,13 +294,14 @@ test('dashboard displays real workspace and project states instead of fabricated
 
   await page.goto('/dashboard')
 
-  const dashboardBounds = await page.locator('.app-shell').evaluate(element => {
+  const dashboardBounds = await page.getByTestId('dashboard-shell').evaluate(element => {
     const bounds = element.getBoundingClientRect()
     return { width: bounds.width, viewportWidth: document.documentElement.clientWidth }
   })
   expect(dashboardBounds.width).toBeGreaterThan(1400)
   expect(dashboardBounds.width).toBe(dashboardBounds.viewportWidth)
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible()
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-logout')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Launch app' })).toHaveCount(0)
 
@@ -307,22 +317,23 @@ test('dashboard displays real workspace and project states instead of fabricated
   expect(localeControl.appearance).toBe('none')
   expect(localeControl.inlineEndPadding).toBeGreaterThan(20)
   expect(localeControl.arrowInset).not.toBe('')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('avatar-menu-panel')).toHaveCount(0)
 
   const loadingRegion = page.getByRole('status', { name: 'Loading your workspaces...' })
   await expect(loadingRegion).toBeVisible()
-  await expect(loadingRegion).toHaveAttribute('aria-busy', 'true')
-  await expect(loadingRegion.locator('.sk-table__row')).toHaveCount(4)
+  await expect(loadingRegion.locator('.hex-loader__mark')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('heading', { name: 'Platform team' })).toBeVisible()
+  await expect(page.getByTestId('workspace-menu-trigger')).toContainText('Platform team')
   await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
-  await page.getByRole('button', { name: 'Add project' }).click()
+  await page.getByTestId('projects-new-toggle').click()
   await page.getByLabel('Project name').fill('Source analyzer')
   const createSubmit = page.locator('[data-testid="projects-create-form"] button[type="submit"]')
   await createSubmit.click()
   await expect(createSubmit).toBeDisabled()
   await expect(createSubmit).toHaveAttribute('aria-busy', 'true')
   await expect(page.getByRole('heading', { name: 'Source analyzer' })).toBeVisible()
-  await expect(page.getByText(/Last updated/)).toBeVisible()
+  await expect(page.getByTestId('project-card').locator('.dash-card__time')).toHaveText('No scans yet')
   await expect(page.getByRole('status', { name: 'Project created.' })).toBeVisible()
 })
 
@@ -354,8 +365,9 @@ test('authenticated navbar logs out instead of showing launch links', async ({ p
   }))
 
   await page.goto('/dashboard')
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible()
-  await page.getByRole('banner').getByRole('button', { name: 'Log out' }).click()
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-logout')).toBeVisible()
+  await page.getByTestId('avatar-logout').click()
 
   await expect(page).toHaveURL(/\/en\/auth\/login$/)
   await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toBeVisible()
@@ -502,7 +514,8 @@ test('dashboard navigation opens graph insights and manages workspace invitation
   await page.goto('/en/w/workspace-1')
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
+  await expect(page.getByTestId('dashboard-greeting')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Your projects', exact: true })).toBeVisible()
   const dashboardNavigation = page.getByRole('navigation', { name: 'App navigation' })
   await dashboardNavigation.getByRole('link', { name: 'Projects' }).click()
   await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible()
@@ -515,7 +528,7 @@ test('dashboard navigation opens graph insights and manages workspace invitation
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/projects\/default\/scans\/scan-1\/graph/)
   await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 })
 
-  await dashboardNavigation.getByRole('link', { name: 'Members' }).click()
+  await openWorkspaceAdmin(page, 'nav-members')
   // Sidebar user card also shows "Taylor Engineer"; wait for Members, then assert the member row in main.
   const inviteEmail = page.getByLabel('Invite by email')
   await expect(inviteEmail).toBeVisible()
@@ -539,14 +552,15 @@ test('dashboard navigation opens graph insights and manages workspace invitation
   await page.getByRole('button', { name: 'Revoke invitation' }).click()
   await expect(page.getByRole('main').getByText('There are no pending invitations.')).toBeVisible()
 
-  await dashboardNavigation.getByRole('link', { name: 'Settings' }).click()
+  await openWorkspaceAdmin(page, 'nav-settings')
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/settings$/)
   await page.getByRole('main').getByRole('link', { name: 'Manage members' }).click()
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/members$/)
 
   await dashboardNavigation.getByRole('link', { name: 'Projects' }).click()
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible()
+  await expect(page.getByTestId('dashboard-greeting')).toBeVisible()
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-logout')).toBeVisible()
 })
 
 test('localized routes set the document language and right-to-left direction', async ({ page }) => {
@@ -664,8 +678,8 @@ test('dashboard accepts an invitation after authentication and removes its token
 
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/members$/)
   await expect(page.getByText('Workspace invitation accepted.')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'App navigation' })
-    .getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
+  await page.getByTestId('workspace-menu-trigger').click()
+  await expect(page.getByTestId('nav-members')).toHaveAttribute('aria-current', 'page')
 })
 
 test('legacy protected URLs redirect to a localized authentication route', async ({ page }) => {

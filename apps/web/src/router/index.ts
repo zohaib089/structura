@@ -135,6 +135,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
             meta: { dashboardSection: 'workspace-scans' }
           },
           {
+            path: 'rules',
+            name: 'workspace-rules',
+            component: dashboardView,
+            meta: { dashboardSection: 'rules' }
+          },
+          {
             path: 'settings',
             name: 'workspace-settings',
             component: dashboardView,
@@ -250,6 +256,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
 
     if (!isSupportedWebLocale(routeLocale)) return { path: '/en', replace: true }
     localStorage.setItem(LOCALE_PREFERENCE_KEY, routeLocale)
+    document.documentElement.lang = routeLocale
+    document.documentElement.dir = webLocaleDirection(routeLocale)
 
     if (!hostedAppEnabled && (to.meta.requiresAuth || to.meta.guestOnly)) {
       return { path: `/${routeLocale}`, replace: true }

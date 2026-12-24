@@ -14,6 +14,7 @@ export type DashboardShellSection =
   | 'scan-compare'
   | 'scan-graph'
   | 'workspace-scans'
+  | 'rules'
   | 'settings'
   | 'members'
   | 'activity'
@@ -133,4 +134,8 @@ export function resolveDashboardEntryPath(locale: WebLocale, workspaceIds: strin
     (remembered && workspaceIds.includes(remembered) ? remembered : workspaceIds[0]) ?? ''
   if (!workspaceId) return workspaceRootPath(locale, 'pending')
   return workspaceRootPath(locale, workspaceId)
+}
+
+export function workspaceRulesPath(locale: WebLocale, workspaceId: string) {
+  return `${workspaceRootPath(locale, workspaceId)}/rules`
 }

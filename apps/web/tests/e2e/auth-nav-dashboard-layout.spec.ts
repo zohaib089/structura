@@ -97,58 +97,25 @@ test('auth navbar drops Launch app and ?plan=enterprise, matching the decluttere
   await snap(page, 'auth-login-navbar', { x: 0, y: 0, width: 1440, height: Math.ceil(navBox.height) + 12 })
 })
 
-test('dashboard fills viewport with expanded sidebar, collapsed icon rail, and mobile-to-desktop resize', async ({ page }) => {
+test('dashboard fills full viewport width with 56px top bar and mobile-to-desktop resize', async ({ page }) => {
   await seedAuthedDashboard(page, false)
-  await page.goto('/en/w/' + WS_ID)
+  await page.goto(`/en/w/${WS_ID}`)
   await expect(page.getByTestId('projects-home')).toBeVisible()
 
-  // 1. Expanded desktop sidebar
-  const sidebarExpanded = await box(page.locator('.shell-sidebar'))
-  const mainExpanded = await box(page.locator('.shell-main'))
-  const homeExpanded = await box(page.getByTestId('projects-home'))
-  expect(sidebarExpanded.x).toBe(0)
-  expect(sidebarExpanded.width).toBeCloseTo(232, 0)
-  expect(mainExpanded.x).toBeCloseTo(232, 0)
-  expect(mainExpanded.width).toBeCloseTo(1208, 0)
-  expect(homeExpanded.width).toBeGreaterThan(1000)
+  const topbar = await box(page.getByTestId('dashboard-topbar'))
+  const main = await box(page.locator('.dash-shell__main'))
+  const home = await box(page.getByTestId('projects-home'))
+  expect(topbar.width).toBeGreaterThanOrEqual(1430)
+  expect(topbar.height).toBeLessThanOrEqual(60)
+  expect(main.width).toBeGreaterThanOrEqual(1430)
+  expect(home.width).toBeGreaterThan(1200)
+
   await snap(page, 'dashboard-expanded-desktop')
 
-  // 2. Collapse sidebar to desktop icon rail (regression for :global(.sidebar.is-rail) hiding sidebar & squeezing main to 56px)
-  await page.getByTestId('sidebar-rail-toggle').click()
-  await expect(page.locator('.app-shell')).toHaveClass(/app-shell--rail/)
-  await expect(page.locator('.shell-sidebar')).toHaveClass(/is-rail/)
-
-  const sidebarRail = await box(page.locator('.shell-sidebar'))
-  const mainRail = await box(page.locator('.shell-main'))
-  const homeRail = await box(page.getByTestId('projects-home'))
-  const upgradeRail = await box(page.getByTestId('sidebar-upgrade'))
-  expect(sidebarRail.x).toBe(0)
-  expect(sidebarRail.y).toBe(0)
-  expect(sidebarRail.width).toBeCloseTo(56, 0)
-  expect(sidebarRail.height).toBeCloseTo(900, 0)
-  expect(mainRail.x).toBeCloseTo(56, 0)
-  expect(mainRail.y).toBe(0)
-  expect(mainRail.width).toBeCloseTo(1384, 0)
-  expect(homeRail.width).toBeGreaterThan(1100)
-  expect(upgradeRail.x + upgradeRail.width).toBeLessThanOrEqual(56)
-
-  await snap(page, 'dashboard-rail-collapsed-desktop')
-  await snap(page, 'dashboard-rail-sidebar-and-header', { x: 0, y: 0, width: 520, height: 420 })
-
-  // 3. Reload with rail persisted in localStorage
-  await page.reload()
-  await expect(page.getByTestId('projects-home')).toBeVisible()
-  const mainAfterReload = await box(page.locator('.shell-main'))
-  expect(mainAfterReload.x).toBeCloseTo(56, 0)
-  expect(mainAfterReload.width).toBeCloseTo(1384, 0)
-
-  // 4. Open mobile drawer below 900px, then resize back to desktop 1440px
   await page.setViewportSize({ width: 800, height: 900 })
   await page.getByTestId('shell-menu-button').click()
-  await expect(page.locator('.app-shell')).toHaveClass(/app-shell--nav-open/)
+  await expect(page.getByTestId('mobile-nav-drawer')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
-  const mainAfterResize = await box(page.locator('.shell-main'))
-  expect(mainAfterResize.x).toBeCloseTo(56, 0)
-  expect(mainAfterResize.y).toBe(0)
-  expect(mainAfterResize.width).toBeCloseTo(1384, 0)
+  const mainAfterResize = await box(page.locator('.dash-shell__main'))
+  expect(mainAfterResize.width).toBeGreaterThanOrEqual(1430)
 })

@@ -72,17 +72,14 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 })
 })
 
-test('sidebar WORKSPACE group has only Projects and Scans; both pages offer a scan CTA to /new', async ({ page }) => {
+test('top bar has Projects, Scans, and Rules; Projects has scan drop zone and Scans offers a scan CTA to /new', async ({ page }) => {
   await mockApi(page)
   await page.goto('/en/w/workspace-1')
   await expect(page.getByTestId('nav-projects')).toBeVisible()
   await expect(page.getByTestId('nav-scans')).toBeVisible()
+  await expect(page.getByTestId('nav-rules')).toBeVisible()
   await expect(page.getByTestId('nav-open-project')).toHaveCount(0)
-  const workLinks = page.locator('.nav-group').first().locator('.nav-link')
-  await expect(workLinks).toHaveCount(2)
-  const projectsCta = page.getByTestId('projects-open-cta')
-  await expect(projectsCta).toBeVisible()
-  await expect(projectsCta).toHaveAttribute('href', '/en/w/workspace-1/new')
+  await expect(page.getByTestId('scan-drop-zone')).toBeVisible()
 
   await page.getByTestId('nav-scans').click()
   const scansCta = page.getByTestId('scans-new-scan-cta')

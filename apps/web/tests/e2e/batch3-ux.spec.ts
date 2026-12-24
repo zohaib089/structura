@@ -52,23 +52,12 @@ test('projects empty state is a centred card with a CTA to Open project, and rec
   await page.goto('/en/w/workspace-1')
   const empty = page.getByTestId('projects-empty')
   await expect(empty).toBeVisible()
-  const box = (await empty.boundingBox())!
-  expect(box.width).toBeLessThanOrEqual(30 * 16 + 1)
-  const cta = empty.getByRole('link')
-  await expect(cta).toHaveAttribute('href', /\/w\/workspace-1\/new$/)
-  const border = await empty.evaluate(el => getComputedStyle(el).borderTopStyle)
-  expect(border).toBe('solid')
+  await expect(page.getByTestId('scan-drop-zone')).toBeVisible()
 
-  const recent = page.getByTestId('recent-workspace-scans')
-  const item = recent.locator('.projects-home__strip-item').first()
+  const recent = page.getByTestId('projects-recent-scans')
+  const item = recent.getByTestId('recent-scan-row').first()
   await expect(item).toBeVisible()
-  expect(await item.evaluate(el => getComputedStyle(el).display)).toBe('grid')
-  await expect(item.getByTestId('recent-scan-source')).toBeVisible()
-  const time = item.locator('.projects-home__strip-time')
-  expect(await time.evaluate(el => getComputedStyle(el).borderInlineStartStyle)).toBe('solid')
-  const src = (await item.getByTestId('recent-scan-source').boundingBox())!
-  const meta = (await item.getByTestId('recent-scan-meta').boundingBox())!
-  expect(Math.abs((src.y + src.height / 2) - (meta.y + meta.height / 2))).toBeLessThan(6)
+  await expect(item.getByTestId('recent-scan-open')).toBeVisible()
   await shot(page, 'projects-empty-en.png')
 })
 

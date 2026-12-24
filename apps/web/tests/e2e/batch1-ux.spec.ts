@@ -75,7 +75,7 @@ async function shot(page: Page, name: string, target?: Locator) {
 test('logo in the signed-in graph viewer stays inside the workspace', async ({ page }) => {
   await mockApi(page, 'owner')
   await page.goto('/en/w/workspace-1/projects/project-1/graph')
-  const logo = page.getByTestId('sidebar-brand-link')
+  const logo = page.getByTestId('topbar-brand-link')
   await expect(logo).toHaveAttribute('href', '/en/w/workspace-1')
   await logo.click()
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/?$/)
@@ -138,12 +138,12 @@ test('Urdu RTL: scans rows, sidebar, digest toggle and language list align to th
   const t = (await toggle.boundingBox())!
   // RTL: the checkbox hugs the inline-start (right) edge of the form.
   expect(form.x + form.width - (t.x + t.width)).toBeLessThan(24)
-  const select = page.locator('.topbar-locale select')
-  expect(await select.evaluate(el => getComputedStyle(el).textAlign)).toBe('start')
-  expect(await select.locator('option').first().evaluate(el => getComputedStyle(el).textAlign)).toBe('start')
-  const brand = (await page.getByTestId('sidebar-brand-link').boundingBox())!
-  const side = (await page.locator('#app-shell-sidebar').boundingBox())!
-  expect(side.x + side.width - (brand.x + brand.width)).toBeLessThan(40)
+  await page.getByTestId('avatar-menu-trigger').click()
+  const select = page.getByTestId('avatar-locale-select')
+  await expect(select).toBeVisible()
+  const brand = (await page.getByTestId('topbar-brand-link').boundingBox())!
+  const bar = (await page.getByTestId('dashboard-topbar').boundingBox())!
+  expect(bar.x + bar.width - (brand.x + brand.width)).toBeLessThan(64)
   await shot(page, 'sidebar-lang-toggle-ur-rtl')
 })
 

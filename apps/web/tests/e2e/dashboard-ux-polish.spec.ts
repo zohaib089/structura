@@ -83,7 +83,9 @@ for (const lang of ['en', 'ur'] as const) {
     await expect(row).not.toHaveClass(/selected/)
     expect(page.url()).toBe(urlBefore)
     const y = (await row.getByTestId('scan-delete-yes').boundingBox())!
-    expect(Math.abs(a.y + a.height / 2 - (y.y + y.height / 2))).toBeLessThan(6)
+    // Re-measure the row: opening the confirmation can scroll the page (taller Urdu layout).
+    const aAfter = (await select.boundingBox())!
+    expect(Math.abs(aAfter.y + aAfter.height / 2 - (y.y + y.height / 2))).toBeLessThan(6)
     await shot(page, lang === 'en' ? 'scans-inline-actions-en' : 'scans-inline-actions-ur-rtl')
     if (lang === 'en') await shot(page, 'scans-inline-actions-zoom', page.locator('.scan-list .rows'))
     await row.getByTestId('scan-delete-cancel').click()

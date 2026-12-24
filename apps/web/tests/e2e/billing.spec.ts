@@ -149,28 +149,31 @@ test('signed-in paid workspace marks Current plan and links Manage billing', asy
   await expect(page.getByTestId('billing-panel')).toBeInViewport()
 })
 
-test('sidebar shows the Free plan badge, Plan & billing and Upgrade', async ({ page }) => {
+test('workspace menu shows the Free plan badge, Plan & billing and Upgrade', async ({ page }) => {
   await setup(page, { plan: 'free' })
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/en/w/workspace-1/settings')
-  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
+  await page.getByTestId('workspace-menu-trigger').click()
+  await expect(page.getByTestId('workspace-plan-badge')).toHaveText('Free')
   await expect(page.getByTestId('nav-billing')).toHaveText('Plan & billing')
-  await expect(page.getByTestId('sidebar-upgrade')).toHaveAttribute('href', '/en/w/workspace-1/billing')
+  await expect(page.getByTestId('workspace-upgrade-link')).toHaveAttribute('href', '/en/w/workspace-1/billing')
   await page.getByTestId('nav-billing').click()
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing')
+  await page.getByTestId('workspace-menu-trigger').click()
   await expect(page.getByTestId('nav-billing')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('nav-settings')).not.toHaveAttribute('aria-current', 'page')
 })
 
 for (const plan of ['pro', 'team'] as const) {
-  test(`sidebar shows the ${plan} badge without Upgrade`, async ({ page }) => {
+  test(`workspace menu shows the ${plan} badge without Upgrade`, async ({ page }) => {
     await setup(page, { plan })
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/en/w/workspace-1')
-    await expect(page.getByTestId('sidebar-plan-badge')).toHaveText(plan === 'pro' ? 'Pro' : 'Team')
+    await page.getByTestId('workspace-menu-trigger').click()
+    await expect(page.getByTestId('workspace-plan-badge')).toHaveText(plan === 'pro' ? 'Pro' : 'Team')
     await expect(page.getByTestId('nav-billing')).toBeVisible()
-    await expect(page.getByTestId('sidebar-upgrade')).toHaveCount(0)
+    await expect(page.getByTestId('workspace-upgrade-link')).toHaveCount(0)
   })
 }
 
@@ -178,13 +181,15 @@ test('?checkout=success refreshes the workspace plan in the dashboard', async ({
   const calls = await setup(page, { plan: 'free' })
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/en/w/workspace-1/settings')
-  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Free')
+  await page.getByTestId('workspace-menu-trigger').click()
+  await expect(page.getByTestId('workspace-plan-badge')).toHaveText('Free')
   calls.workspacePlan = 'pro'
   const before = calls.workspaceReads
   await page.goto('/en/w/workspace-1/billing?checkout=success')
   await expect.poll(() => calls.workspaceReads).toBeGreaterThan(before)
-  await expect(page.getByTestId('sidebar-plan-badge')).toHaveText('Pro')
-  await expect(page.getByTestId('sidebar-upgrade')).toHaveCount(0)
+  await page.getByTestId('workspace-menu-trigger').click()
+  await expect(page.getByTestId('workspace-plan-badge')).toHaveText('Pro')
+  await expect(page.getByTestId('workspace-upgrade-link')).toHaveCount(0)
 })
 
 test('owner starts Pro checkout with the annual toggle and is sent to Stripe', async ({ page }) => {
