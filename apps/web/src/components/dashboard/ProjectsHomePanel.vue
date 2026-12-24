@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import {
   ArrowRight,
@@ -492,8 +492,16 @@ async function onDrop(event: DragEvent) {
 
 function onCreateSubmit() {
   emit('create')
-  createOpen.value = false
 }
+
+// Keep the inline form (with its disabled/busy submit state) until creation settles;
+// close it only on success, which clears the project name. Errors keep the form open.
+watch(
+  () => props.submitting,
+  (now, prev) => {
+    if (prev && !now && createOpen.value && !props.projectName.trim()) createOpen.value = false
+  }
+)
 
 onMounted(() => {
   void loadRecentScans()
@@ -686,7 +694,7 @@ onBeforeUnmount(() => {
         :aria-label="messages.description"
         @input="emit('update:projectDescription', ($event.target as HTMLInputElement).value)"
       />
-      <button type="submit" class="dash-btn dash-btn--amber" :disabled="submitting">
+      <button type="submit" class="dash-btn dash-btn--amber" :disabled="submitting" :aria-busy="submitting ? 'true' : undefined">
         {{ submitting ? messages.creating : messages.createProject }}
       </button>
     </form>
