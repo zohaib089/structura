@@ -1,0 +1,133 @@
+/* Atlasmith redesign motion & obsidian glass tokens.
+ * All motion is disabled under prefers-reduced-motion: reduce. */
+
+:root {
+  --surface-glass: linear-gradient(180deg, rgb(24 27 32 / 0.92), rgb(17 19 23 / 0.92));
+  --surface-glass-subtle: linear-gradient(180deg, rgb(24 27 32 / 0.78), rgb(17 19 23 / 0.6));
+  --surface-glass-border: var(--gray-4, #2a2f36);
+  --surface-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-glass: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 24px 60px rgb(0 0 0 / 0.45);
+  --shadow-glass-sm: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 12px 30px rgb(0 0 0 / 0.36);
+  --surface-navy-glow:
+    radial-gradient(55% 60% at 70% -10%, rgb(18 38 74 / 0.55) 0%, transparent 70%),
+    radial-gradient(30% 30% at 18% 8%, rgb(224 160 64 / 0.05), transparent 70%);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-route: 200ms;
+  --dur-enter: 420ms;
+}
+
+[data-theme='light'] {
+  --surface-glass: linear-gradient(180deg, rgb(255 255 255 / 0.96), rgb(248 250 252 / 0.94));
+  --surface-glass-subtle: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(243 245 248 / 0.85));
+  --surface-glass-border: var(--gray-4, #d0d7de);
+  --surface-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --shadow-glass: 0 1px 2px rgb(16 24 40 / 0.05), 0 20px 44px -24px rgb(14 29 56 / 0.18);
+  --shadow-glass-sm: 0 1px 2px rgb(16 24 40 / 0.05), 0 10px 24px -14px rgb(14 29 56 / 0.14);
+  --surface-navy-glow:
+    radial-gradient(55% 60% at 70% -10%, rgb(18 38 74 / 0.08) 0%, transparent 70%),
+    radial-gradient(30% 30% at 18% 8%, rgb(224 160 64 / 0.08), transparent 70%);
+}
+
+/* Route fade/slide transition */
+.route-fade-enter-active,
+.route-fade-leave-active {
+  transition: opacity var(--dur-route) var(--ease-out-expo), transform var(--dur-route) var(--ease-out-expo);
+}
+.route-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.route-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Staggered section & card entrance */
+@keyframes am-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.am-fade-up {
+  animation: am-fade-up var(--dur-enter) var(--ease-out-expo) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+/* Subtle Nucleus ambient pulse */
+@keyframes am-nucleus-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.am-nucleus-pulse {
+  animation: am-nucleus-pulse 3.6s ease-in-out infinite;
+}
+
+/* Interactive hover lift for cards */
+.am-lift {
+  transition: transform 180ms var(--ease-out-expo), border-color 180ms var(--ease-out-expo), box-shadow 180ms var(--ease-out-expo);
+}
+.am-lift:hover {
+  transform: translateY(-2px);
+}
+
+/* Smooth panel/tab swap */
+.am-panel-swap-enter-active,
+.am-panel-swap-leave-active {
+  transition: opacity 160ms var(--ease-out-expo), transform 160ms var(--ease-out-expo);
+}
+.am-panel-swap-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.am-panel-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+/* Toast slide-in / fade-out transitions */
+.toast-slide-enter-active,
+.toast-slide-leave-active {
+  transition: opacity 200ms var(--ease-out-expo), transform 220ms var(--ease-out-expo);
+}
+.toast-slide-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
+.toast-slide-leave-to {
+  opacity: 0;
+  transform: translateX(12px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-fade-enter-active,
+  .route-fade-leave-active,
+  .am-panel-swap-enter-active,
+  .am-panel-swap-leave-active,
+  .toast-slide-enter-active,
+  .toast-slide-leave-active,
+  .am-lift {
+    transition: none !important;
+  }
+  .am-fade-up,
+  .am-nucleus-pulse {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .am-lift:hover {
+    transform: none !important;
+  }
+}

@@ -42,7 +42,7 @@
 
   --landing-nav-h: var(--shell-topbar-height);
   --landing-pad: clamp(20px, 4.5vw, 72px);
-  --landing-measure: 1120px;
+  --landing-measure: 1680px;
   --landing-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --landing-navy-deep: #0e1d38;
   --landing-navy-line: #2a4a80;

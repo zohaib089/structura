@@ -66,8 +66,9 @@ test('landing page presents the product, the three calls to action and its secti
   await expect(hero.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', BRAND.repoUrl)
   await expect(page.locator('[data-testid="landing-radial"]')).toBeVisible()
   await expect(page.getByText('Sample data — a made-up project')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Every connection is labelled.' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Nothing is skipped silently.' })).toBeVisible()
+  await expect(page.getByTestId('landing-below-hero')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Drop your code\. See the map\./ })).toBeVisible()
+  await expect(page.getByText('Your code never leaves your machine.')).toBeVisible()
   await expect(page.getByText('Trusted by forward-thinking teams')).toHaveCount(0)
 
   const hasHorizontalScroll = await page.evaluate(
@@ -77,16 +78,15 @@ test('landing page presents the product, the three calls to action and its secti
 
   await nav.getByRole('link', { name: 'How it works' }).click()
   await expect(page).toHaveURL(/#how$/)
-  await expect(page.locator('#how').getByRole('heading', { name: 'Three steps from folder to map.' })).toBeVisible()
+  await expect(page.locator('#how').getByRole('heading', { name: /Drop your code\. See the map\./ })).toBeVisible()
 })
 
-test('landing sample scan shows progress and a notification with a View map action', async ({ page }) => {
+test('landing finding card copies the suggested fix and shows a confirmation toast', async ({ page }) => {
   await page.goto('/en')
 
-  await page.getByRole('button', { name: 'Run a sample scan' }).click()
-  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Scan started')).toBeVisible()
-  await expect(page.getByTestId('scan-title')).toHaveText('Scan finished', { timeout: 10_000 })
-  await expect(page.getByRole('button', { name: 'View map' })).toBeVisible()
+  await page.getByTestId('landing-copy-fix').click()
+  await expect(page.getByTestId('landing-copy-fix')).toContainText('Copied')
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Suggested fix copied to clipboard')).toBeVisible()
 })
 
 test('landing stacks on narrow screens without horizontal scrolling', async ({ page }) => {
@@ -671,6 +671,7 @@ test('dashboard accepts an invitation after authentication and removes its token
 test('legacy protected URLs redirect to a localized authentication route', async ({ page }) => {
   await page.goto('/dashboard?next=projects')
 
-  await expect(page).toHaveURL(/\/en\/auth\/login\?next=projects$/)
+  await expect(page).toHaveURL(/\/en\/auth\?redirect=/)
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/en/w/pending?next=projects')
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })

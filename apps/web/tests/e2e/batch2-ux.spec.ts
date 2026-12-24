@@ -22,12 +22,10 @@ test.describe('Batch 2: Theme unification, landing below-hero, pricing contrast,
     await expect(page.locator('#how')).toBeVisible()
     await expect(page.locator('#product')).toBeVisible()
 
-    const howColsDark = await page.locator('#how .how__steps').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-    const connColsDark = await page.locator('[data-testid="landing-connections-grid"]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-    expect(howColsDark).toBe(3)
-    expect(connColsDark).toBe(3)
+    const loopSteps = page.locator('.bh-loop .bh-step')
+    await expect(loopSteps).toHaveCount(3)
 
-    // Scroll to below-hero section ("Three steps..." + "Every connection is labelled") and capture dark shot
+    // Scroll to below-hero section and capture dark shot
     await page.locator('#how').scrollIntoViewIfNeeded()
     await page.waitForTimeout(250)
     await saveShot(page, 'landing-below-hero-dark.png')
@@ -39,14 +37,10 @@ test.describe('Batch 2: Theme unification, landing below-hero, pricing contrast,
     await page.waitForTimeout(250)
     await saveShot(page, 'landing-below-hero-light.png')
 
-    // Urdu RTL check: code blocks remain dir="ltr" and no horizontal page overflow
+    // Urdu RTL check: diff block remains dir="ltr" and no horizontal page overflow
     await page.goto('/ur')
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
-    const rtlCodes = page.locator('[data-testid="landing-connections-grid"] code')
-    await expect(rtlCodes).toHaveCount(3)
-    for (let i = 0; i < 3; i += 1) {
-      await expect(rtlCodes.nth(i)).toHaveAttribute('dir', 'ltr')
-    }
+    await expect(page.locator('.bh-diff')).toHaveAttribute('dir', 'ltr')
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
     expect(overflow).toBe(false)
   })
