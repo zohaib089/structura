@@ -398,39 +398,49 @@ onMounted(loadDashboard)
             :initial-insight-view="routeScanId ? 'report' : 'graph'"
           />
 
-          <section v-else-if="activeSection === 'settings'" class="settings-section">
-            <p class="eyebrow">{{ selectedWorkspace?.name }}</p>
-            <p v-if="selectedWorkspace" class="role-summary">
-              <strong>{{ messages.workspaceRole }}:</strong>
-              {{ selectedWorkspace.role === 'owner' ? messages.roleOwner : selectedWorkspace.role === 'admin' ? messages.roleAdmin : messages.roleMember }}
-            </p>
-            <p>{{ messages.settingsDescription }}</p>
-            <WeeklyDigestSection
-              v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
-              :locale="locale"
-              :workspace-id="selectedWorkspaceId"
-              :role="selectedWorkspace.role"
-            />
-            <ApiTokensSection
-              v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
-              :locale="locale"
-              :workspace-id="selectedWorkspaceId"
-              :role="selectedWorkspace.role"
-            />
-            <RouterLink
-              v-if="selectedWorkspaceId"
-              class="settings-members-link"
-              :to="workspaceMembersPath(locale, selectedWorkspaceId)"
-            >
-              {{ messages.manageMembers }}
-            </RouterLink>
-            <WorkspaceDangerZone
-              v-if="selectedWorkspaceId && selectedWorkspace?.role === 'owner'"
-              :locale="locale"
-              :workspace="selectedWorkspace"
-              :workspaces="workspaces"
-              @refreshed="onWorkspaceDeleted"
-            />
+          <section v-else-if="activeSection === 'settings'" class="settings-section" data-testid="settings-page">
+            <header class="settings-header">
+              <p class="eyebrow">{{ selectedWorkspace?.name }}</p>
+              <p>{{ messages.settingsDescription }}</p>
+            </header>
+            <div class="settings-grid">
+              <WeeklyDigestSection
+                v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
+                :locale="locale"
+                :workspace-id="selectedWorkspaceId"
+                :role="selectedWorkspace.role"
+              />
+              <section class="settings-access" data-testid="settings-access-card" aria-labelledby="settings-access-title">
+                <h2 id="settings-access-title" class="settings-access__title">{{ messages.membersNav }}</h2>
+                <p v-if="selectedWorkspace" class="role-summary">
+                  <strong>{{ messages.workspaceRole }}:</strong>
+                  {{ selectedWorkspace.role === 'owner' ? messages.roleOwner : selectedWorkspace.role === 'admin' ? messages.roleAdmin : messages.roleMember }}
+                </p>
+                <RouterLink
+                  v-if="selectedWorkspaceId"
+                  class="settings-members-link"
+                  :to="workspaceMembersPath(locale, selectedWorkspaceId)"
+                  data-testid="settings-manage-members"
+                >
+                  {{ messages.manageMembers }}
+                </RouterLink>
+              </section>
+              <ApiTokensSection
+                v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
+                class="settings-grid__full"
+                :locale="locale"
+                :workspace-id="selectedWorkspaceId"
+                :role="selectedWorkspace.role"
+              />
+              <WorkspaceDangerZone
+                v-if="selectedWorkspaceId && selectedWorkspace?.role === 'owner'"
+                class="settings-grid__full"
+                :locale="locale"
+                :workspace="selectedWorkspace"
+                :workspaces="workspaces"
+                @refreshed="onWorkspaceDeleted"
+              />
+            </div>
           </section>
 
           <WorkspaceBillingView
@@ -556,8 +566,62 @@ onMounted(loadDashboard)
 
 .settings-section {
   display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.settings-header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.settings-grid > * {
+  min-inline-size: 0;
+  margin-block-start: 0;
+}
+
+.settings-grid__full,
+.settings-grid > :only-child {
+  grid-column: 1 / -1;
+}
+
+.settings-access {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-3);
-  max-inline-size: 42rem;
+  padding: var(--space-4, 1rem);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-md, 8px);
+  background: var(--color-surface);
+}
+
+.settings-access__title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.settings-access .role-summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-14);
+}
+
+.settings-access .settings-members-link {
+  margin-block-start: auto;
+}
+
+@media (max-width: 960px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .settings-section > p {
@@ -566,7 +630,6 @@ onMounted(loadDashboard)
 }
 
 .settings-members-link {
-  justify-self: start;
   display: inline-flex;
   align-items: center;
   min-block-size: 1.75rem;

@@ -162,15 +162,17 @@ async function revoke(id: string) {
         </label>
         <label class="tokens__field">
           <span>{{ copy.expiryLabel }}</span>
-          <select v-model="expiresInDays" data-testid="api-token-expiry">
-            <option v-for="o in expiryOptions" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
-          </select>
+          <span class="dash-select-wrap">
+            <select class="dash-select" v-model="expiresInDays" data-testid="api-token-expiry">
+              <option v-for="o in expiryOptions" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
+            </select>
+          </span>
         </label>
       </div>
       <fieldset class="tokens__scopes">
         <legend>{{ copy.scopesLabel }}</legend>
         <label v-for="scope in API_TOKEN_SCOPES" :key="scope" class="tokens__check">
-          <input v-model="scopes" type="checkbox" :value="scope" :data-testid="'api-token-scope-' + scope.replace(':', '-')" />
+          <input v-model="scopes" type="checkbox" class="dash-check" :value="scope" :data-testid="'api-token-scope-' + scope.replace(':', '-')" />
           <span>{{ scopeLabel(scope) }} <bdi dir="ltr" class="tokens__code">{{ scope }}</bdi></span>
         </label>
       </fieldset>
@@ -250,12 +252,13 @@ async function revoke(id: string) {
 .tokens__field input:focus-visible, .tokens__field select:focus-visible { outline: none; border-color: var(--button-primary-bg); box-shadow: var(--focus-ring); }
 .tokens__scopes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
 .tokens__scopes .tokens__check { min-block-size: 2.25rem; padding-inline: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-surface); }
-.tokens__scopes .tokens__check:has(input:checked) { border-color: var(--button-primary-bg); background: color-mix(in srgb, var(--button-primary-bg) 8%, var(--color-surface)); }
+.tokens__scopes .tokens__check:has(input:checked) { border-color: var(--color-brand-amber-ui); background: var(--surface-brand-soft); }
 .tokens__submit { display: flex; justify-content: flex-end; padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
 .tokens__submit .tokens__primary { min-block-size: 2.5rem; padding-inline: var(--space-5); display: inline-flex; align-items: center; gap: var(--space-2); }
 .tokens__scopes legend { margin-block-end: var(--space-1); padding: 0; font-size: 0.8125rem; color: var(--color-text-secondary); }
 .tokens__check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
-.tokens__check input { accent-color: var(--button-primary-bg); }
+.tokens__check input { accent-color: var(--color-brand-amber-ui); }
+.tokens__scopes .tokens__check:has(input:focus-visible) { box-shadow: var(--focus-ring); }
 .tokens__code { color: var(--color-text-secondary); font-family: var(--font-mono, monospace); font-size: 0.75rem; }
 .tokens__primary, .tokens__secondary, .tokens__ghost, .tokens__danger { min-block-size: 2rem; padding: 0 var(--space-3); border-radius: var(--r-sm); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
 .tokens__primary { border: 1px solid transparent; background: var(--button-primary-bg); color: var(--button-primary-text, #fff); }

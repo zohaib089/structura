@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ENTITLEMENTS_KEY, entitlementsFor, planFromWorkspace } from '../../services/entitlements'
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Component } from 'vue'
-import { ClipboardList, CreditCard, FolderKanban, FolderOpen, ScanSearch, Settings, Sparkles, Users } from '@lucide/vue'
+import { ClipboardList, CreditCard, FolderKanban, ScanSearch, Settings, Sparkles, Users } from '@lucide/vue'
 import { PLAN_NAMES } from '../../config/pricing'
 import { checkoutReturnFrom } from '../../services/billing'
 import { useRoute, useRouter } from 'vue-router'
@@ -22,7 +22,6 @@ import {
   type Workspace
 } from '../../services/workspaces'
 import {
-  openProjectPath,
   projectGraphPath,
   rememberLastWorkspaceId,
   scanReportPath,
@@ -130,15 +129,7 @@ const navItems = computed<SidebarNavItem[]>(() => {
       group: messages.value.navGroupWork,
       label: messages.value.projects,
       to: workspaceRootPath(base, ws),
-      active: route.name === 'workspace-projects' || route.name === 'workspace-project' || route.name === 'project-graph' || route.name === 'project-access'
-    },
-    {
-      id: 'open-project',
-      icon: FolderOpen,
-      group: messages.value.navGroupWork,
-      label: messages.value.openProjectNav,
-      to: openProjectPath(base, ws),
-      active: route.name === 'open-project'
+      active: route.name === 'workspace-projects' || route.name === 'open-project' || route.name === 'workspace-project' || route.name === 'project-graph' || route.name === 'project-access'
     },
     {
       id: 'scans',
