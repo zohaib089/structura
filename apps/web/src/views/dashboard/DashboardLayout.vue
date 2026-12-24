@@ -1,50 +1,27 @@
 <script setup lang="ts">
 import { ENTITLEMENTS_KEY, entitlementsFor, planFromWorkspace } from '../../services/entitlements'
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Component } from 'vue'
-import { ClipboardList, CreditCard, FolderKanban, ScanSearch, Settings, Sparkles, Users } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { PLAN_NAMES } from '../../config/pricing'
 import { checkoutReturnFrom } from '../../services/billing'
 import { useRoute, useRouter } from 'vue-router'
-import AppShell from '../../components/ui/AppShell.vue'
-import LocaleSwitcher from '../../components/layout/LocaleSwitcher.vue'
+import DashboardTopBar, { type TopBarNavItem, type TopBarWorkspaceItem } from '../../components/dashboard/DashboardTopBar.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import HexLoader from '../../components/ui/HexLoader.vue'
 import { getCurrentSession, logoutUser } from '../../services/auth'
-import ThemeToggle from '../../components/layout/ThemeToggle.vue'
 import { dashboardMessages } from '../../services/dashboard-messages'
-import { scanReportMessages } from '../../services/scan-report-messages'
-import { compareScansMessages } from '../../services/compare-scans-messages'
-import { reportTabBreadcrumbLabel } from '../../services/report-tab-label'
-import { shortScanId } from '../../services/scan-report-format'
-import { navigationMessages } from '../../services/navigation-messages'
+import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
+import { listWorkspaces, type Workspace } from '../../services/workspaces'
 import {
-  getProject,
-  listWorkspaces,
-  type Workspace
-} from '../../services/workspaces'
-import {
-  projectGraphPath,
   rememberLastWorkspaceId,
-  scanReportPath,
   workspaceActivityPath,
+  workspaceBillingPath,
   workspaceMembersPath,
   workspaceRootPath,
+  workspaceRulesPath,
   workspaceScansPath,
-  workspaceSettingsPath, workspaceBillingPath
+  workspaceSettingsPath
 } from '../../services/dashboard-routes'
-
-interface SidebarNavItem {
-  id: string
-  label: string
-  to: string
-  active: boolean
-  icon?: Component
-  group?: string
-}
-
-interface BreadcrumbItem {
-  label: string
-  to?: string
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -52,6 +29,7 @@ const session = getCurrentSession()
 const workspaces = ref<Workspace[]>([])
 const loading = ref(true)
 const loadError = ref('')
+const searchQuery = ref('')
 
 const locale = computed(() => {
   const routeLocale = route.params.locale
@@ -60,8 +38,7 @@ const locale = computed(() => {
 })
 
 const messages = computed(() => dashboardMessages(locale.value))
-const reportMessages = computed(() => scanReportMessages(locale.value))
-const navMessages = computed(() => navigationMessages(locale.value))
+const homeCopy = computed(() => dashboardHomeMessages(locale.value))
 
 const workspaceParam = computed(() =>
   typeof route.params.workspace === 'string' ? route.params.workspace : ''
@@ -72,33 +49,12 @@ const projectId = computed(() =>
 )
 
 const scanId = computed(() => (typeof route.params.scanId === 'string' ? route.params.scanId : ''))
-
 const scanTab = computed(() => (typeof route.params.tab === 'string' ? route.params.tab : ''))
 
 const selectedWorkspace = computed(
   () => workspaces.value.find(workspace => workspace.id === workspaceParam.value) ?? null
 )
 
-const projectName = ref('')
-let projectNameRequest = 0
-
-async function loadProjectName() {
-  const request = ++projectNameRequest
-  const workspaceId = workspaceParam.value
-  const id = projectId.value
-  if (!workspaceId || workspaceId === 'pending' || !id) {
-    if (request === projectNameRequest) projectName.value = ''
-    return
-  }
-  try {
-    const project = await getProject(workspaceId, id)
-    if (request === projectNameRequest) projectName.value = project.name
-  } catch {
-    if (request === projectNameRequest) projectName.value = ''
-  }
-}
-
-// Free-tier gating: the live plan of the open workspace from GET /api/workspaces, Free when the API sends none.
 const selectedPlan = computed(() => planFromWorkspace(selectedWorkspace.value))
 provide(ENTITLEMENTS_KEY, computed(() => entitlementsFor(selectedPlan.value)))
 
@@ -107,136 +63,98 @@ const upgradeHref = computed(() =>
     ? workspaceBillingPath(locale.value, selectedWorkspace.value.id)
     : ''
 )
-/** Logo target for signed-in users: the active workspace dashboard, never public /pricing or /. */
+
 const workspaceHomePath = computed(() =>
   workspaceParam.value && workspaceParam.value !== 'pending'
-    ? '/' + locale.value + '/w/' + encodeURIComponent(workspaceParam.value)
+    ? workspaceRootPath(locale.value, workspaceParam.value)
     : undefined
 )
+
 provide('dashboardWorkspaceId', workspaceParam)
 provide('dashboardProjectId', projectId)
 provide('dashboardScanId', scanId)
 provide('refreshDashboardWorkspaces', loadWorkspaces)
+provide('dashboardSearch', searchQuery)
 
-const navItems = computed<SidebarNavItem[]>(() => {
-  if (!workspaceParam.value) return []
+const primaryNav = computed<TopBarNavItem[]>(() => {
+  const ws = workspaceParam.value || 'pending'
   const base = locale.value
-  const ws = workspaceParam.value
   return [
     {
       id: 'projects',
-      icon: FolderKanban,
-      group: messages.value.navGroupWork,
       label: messages.value.projects,
       to: workspaceRootPath(base, ws),
-      active: route.name === 'workspace-projects' || route.name === 'open-project' || route.name === 'workspace-project' || route.name === 'project-graph' || route.name === 'project-access'
+      active:
+        route.name === 'workspace-projects' ||
+        route.name === 'open-project' ||
+        route.name === 'workspace-project' ||
+        route.name === 'project-graph' ||
+        route.name === 'project-access'
     },
     {
       id: 'scans',
-      icon: ScanSearch,
-      group: messages.value.navGroupWork,
       label: messages.value.scansNav,
       to: workspaceScansPath(base, ws),
       active:
-        route.name === 'workspace-scans'
-        || route.name === 'project-scans'
-        || route.name === 'scan-report'
-        || route.name === 'scan-compare'
+        route.name === 'workspace-scans' ||
+        route.name === 'project-scans' ||
+        route.name === 'scan-report' ||
+        route.name === 'scan-compare'
     },
     {
-      id: 'members',
-      icon: Users,
-      group: messages.value.navGroupManage,
-      label: messages.value.membersNav,
-      to: workspaceMembersPath(base, ws),
-      active: route.name === 'workspace-members'
-    },
-    {
-      id: 'activity',
-      icon: ClipboardList,
-      group: messages.value.navGroupManage,
-      label: messages.value.activityNav,
-      to: workspaceActivityPath(base, ws),
-      active: route.name === 'workspace-activity'
-    },
-    {
-      id: 'settings',
-      icon: Settings,
-      group: messages.value.navGroupManage,
-      label: messages.value.settingsNav,
-      to: workspaceSettingsPath(base, ws),
-      active: route.name === 'workspace-settings'
-    },
-    {
-      id: 'billing',
-      icon: CreditCard,
-      group: messages.value.navGroupManage,
-      label: messages.value.planBillingNav,
-      to: workspaceBillingPath(base, ws),
-      active: route.name === 'workspace-billing'
+      id: 'rules',
+      label: homeCopy.value.rulesNav,
+      to: workspaceRulesPath(base, ws),
+      active: route.name === 'workspace-rules'
     }
   ]
 })
 
-const sidebarWorkspaces = computed(() =>
+const adminNav = computed(() => {
+  const ws = workspaceParam.value || 'pending'
+  const base = locale.value
+  return {
+    members: {
+      label: messages.value.membersNav,
+      to: workspaceMembersPath(base, ws),
+      active: route.name === 'workspace-members'
+    },
+    activity: {
+      label: messages.value.activityNav,
+      to: workspaceActivityPath(base, ws),
+      active: route.name === 'workspace-activity'
+    },
+    settings: {
+      label: messages.value.settingsNav,
+      to: workspaceSettingsPath(base, ws),
+      active: route.name === 'workspace-settings'
+    },
+    billing: {
+      label: messages.value.planBillingNav,
+      to: workspaceBillingPath(base, ws),
+      active: route.name === 'workspace-billing'
+    }
+  }
+})
+
+const topBarWorkspaces = computed<TopBarWorkspaceItem[]>(() =>
   workspaces.value.map(workspace => ({
     id: workspace.id,
     name: workspace.name,
     to: workspaceRootPath(locale.value, workspace.id),
-    meta: workspace.role === 'owner' ? messages.value.roleOwner : workspace.role === 'admin' ? messages.value.roleAdmin : messages.value.roleMember
+    roleLabel:
+      workspace.role === 'owner'
+        ? messages.value.roleOwner
+        : workspace.role === 'admin'
+          ? messages.value.roleAdmin
+          : messages.value.roleMember
   }))
 )
 
-const flushContent = computed(
-  () => route.name === 'project-graph'
-)
-
+const flushContent = computed(() => route.name === 'project-graph')
 const fillContent = computed(
   () => route.name === 'project-graph' || (route.name === 'scan-report' && scanTab.value === 'graph')
 )
-
-const breadcrumbs = computed<BreadcrumbItem[]>(() => {
-  const items: BreadcrumbItem[] = []
-  if (selectedWorkspace.value) {
-    items.push({
-      label: selectedWorkspace.value.name,
-      to: workspaceRootPath(locale.value, selectedWorkspace.value.id)
-    })
-  }
-  if (projectId.value) {
-    const project = projectId.value
-    items.push({
-      label: projectName.value || messages.value.projectBreadcrumb,
-      to: projectGraphPath(locale.value, workspaceParam.value, project)
-    })
-  }
-  if (scanId.value) {
-    items.push({
-      label: messages.value.scanBreadcrumb(shortScanId(scanId.value)),
-      to: scanReportPath(locale.value, workspaceParam.value, projectId.value || 'default', scanId.value)
-    })
-  }
-  if (route.name === 'project-graph' || scanTab.value === 'graph') {
-    items.push({ label: messages.value.graphTabBreadcrumb })
-  } else if (scanTab.value) {
-    items.push({ label: reportTabBreadcrumbLabel(scanTab.value, reportMessages.value) })
-  } else if (route.name === 'scan-compare') {
-    items.push({ label: compareScansMessages(locale.value).compareTitle })
-  } else if (route.name === 'open-project') {
-    items.push({ label: messages.value.openProjectNav })
-  } else if (route.name === 'workspace-settings') {
-    items.push({ label: messages.value.settingsNav })
-  } else if (route.name === 'workspace-billing') {
-    items.push({ label: messages.value.planBillingNav })
-  } else if (route.name === 'workspace-members') {
-    items.push({ label: messages.value.membersNav })
-  } else if (route.name === 'workspace-activity') {
-    items.push({ label: messages.value.activityNav })
-  } else if (route.name === 'project-access') {
-    items.push({ label: messages.value.projectAccessNav })
-  }
-  return items
-})
 
 async function loadWorkspaces() {
   loading.value = true
@@ -266,24 +184,23 @@ async function loadWorkspaces() {
   }
 }
 
-/** Re-reads workspaces without the loading state, so the open view stays mounted while the plan updates. */
 async function refreshWorkspacesQuietly() {
   try {
     workspaces.value = await listWorkspaces()
   } catch {
-    // Keep the last known list; the next refresh or a reload will pick up the plan.
+    // Keep last known list
   }
 }
 
-// Back from Stripe checkout (?checkout=success): refresh now and again shortly after, so a webhook
-// that lands a moment late still unlocks Pro / Team features without a manual reload.
 let checkoutTimers: number[] = []
 watch(
   () => checkoutReturnFrom(route.query as Record<string, unknown>),
   state => {
     if (state !== 'success') return
     checkoutTimers.forEach(timer => window.clearTimeout(timer))
-    checkoutTimers = [0, 3000, 8000].map(delay => window.setTimeout(() => void refreshWorkspacesQuietly(), delay))
+    checkoutTimers = [0, 3000, 8000].map(delay =>
+      window.setTimeout(() => void refreshWorkspacesQuietly(), delay)
+    )
   },
   { immediate: true }
 )
@@ -298,159 +215,113 @@ watch(workspaceParam, workspaceId => {
   if (workspaceId && workspaceId !== 'pending') rememberLastWorkspaceId(workspaceId)
 })
 
-watch([workspaceParam, projectId], () => {
-  void loadProjectName()
-}, { immediate: true })
-
 onMounted(loadWorkspaces)
 </script>
 
 <template>
-  <AppShell
-    :workspace-name="selectedWorkspace?.name ?? messages.loadingWorkspaces"
-    :nav-items="navItems"
-    :home-to="workspaceHomePath"
-    :breadcrumbs="breadcrumbs"
-    :app-navigation-label="messages.appShellNavigation"
-    :workspace-label="messages.workspace"
-    :skip-to-content-label="messages.skipToContent"
-    :breadcrumb-label="messages.breadcrumbLabel"
-    :command-palette-label="messages.commandPalette"
-    :command-palette-hint="messages.commandPaletteHint"
-    :close-navigation-label="navMessages.closeMenu"
-    :workspaces="sidebarWorkspaces"
-    :current-workspace-id="workspaceParam"
-    :workspace-plan="selectedWorkspace ? PLAN_NAMES[selectedPlan] : ''"
-    :workspace-plan-id="selectedPlan"
-    :workspace-plan-label="messages.workspacePlan"
-    :switch-workspace-label="messages.switchWorkspace"
-    :collapse-navigation-label="messages.sidebarCollapse"
-    :expand-navigation-label="messages.sidebarExpand"
-    :user-name="session?.user?.fullName ?? ''"
-    :user-email="session?.user?.email ?? ''"
-    :flush-content="flushContent"
-    :fill-content="fillContent"
-  >
-    <template v-if="upgradeHref" #sidebar-footer>
-      <RouterLink
-        :to="upgradeHref"
-        class="sidebar-upgrade"
-        data-testid="sidebar-upgrade"
-        :title="messages.sidebarUpgrade"
-      >
-        <Sparkles :size="16" aria-hidden="true" />
-        <span class="sidebar-upgrade__label">{{ messages.sidebarUpgrade }}</span>
-      </RouterLink>
-    </template>
-    <template #top-actions>
-      <LocaleSwitcher class="topbar-locale" />
-      <ThemeToggle :label="navMessages.toggleTheme" />
-      <button v-if="session" type="button" class="ghost-button topbar-logout" @click="handleLogout">
-        {{ messages.logOut }}
-      </button>
-    </template>
+  <div class="dash-shell" data-testid="dashboard-shell">
+    <a class="skip-link" href="#app-main-content">{{ messages.skipToContent }}</a>
+    <DashboardTopBar
+      :locale="locale"
+      :home-to="workspaceHomePath"
+      :primary-nav="primaryNav"
+      :admin-nav="adminNav"
+      :workspace-name="selectedWorkspace?.name ?? messages.loadingWorkspaces"
+      :workspace-plan="selectedWorkspace ? PLAN_NAMES[selectedPlan] : ''"
+      :workspace-plan-id="selectedPlan"
+      :upgrade-href="upgradeHref"
+      :workspaces="topBarWorkspaces"
+      :current-workspace-id="workspaceParam"
+      :user-name="session?.user?.fullName ?? ''"
+      :user-email="session?.user?.email ?? ''"
+      :search-query="searchQuery"
+      @update:search-query="searchQuery = $event"
+      @logout="handleLogout"
+    />
 
-    <div v-if="loading" class="state-card" role="status" :aria-label="messages.loadingWorkspaces">
-      {{ messages.loadingWorkspaces }}
-    </div>
-    <div v-else-if="loadError" class="state-card error" role="alert">
-      <p>{{ loadError }}</p>
-      <button type="button" class="primary-button" @click="loadWorkspaces">{{ messages.retry }}</button>
-    </div>
-    <RouterView v-else class="shell-route" />
-  </AppShell>
+    <main
+      id="app-main-content"
+      class="dash-shell__main"
+      :class="{
+        'dash-shell__main--flush': flushContent,
+        'dash-shell__main--fill': fillContent
+      }"
+      tabindex="-1"
+    >
+      <div v-if="loading" class="dash-shell__loading" role="status" :aria-label="messages.loadingWorkspaces">
+        <HexLoader :label="messages.loadingWorkspaces" />
+      </div>
+      <ErrorState
+        v-else-if="loadError"
+        :title="messages.loadWorkspaceError"
+        :detail="loadError"
+        :retry-label="messages.retry"
+        @retry="loadWorkspaces"
+      />
+      <RouterView v-else class="shell-route" />
+    </main>
+  </div>
 </template>
 
 <style scoped>
-.sidebar-upgrade {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-block-size: 34px;
-  margin-block-end: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--button-primary-border);
-  border-radius: var(--r-sm);
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  font-size: var(--text-13);
-  font-weight: var(--font-weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.sidebar-upgrade:hover { background: var(--button-primary-hover-bg); }
-.topbar-logout {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  block-size: var(--header-control-h);
-  padding: 0 var(--space-3);
-  font-size: var(--text-13);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  white-space: nowrap;
-}
-.topbar-locale :deep(select) {
-  inline-size: 7.5rem;
-  min-block-size: var(--header-control-h);
-  padding-block: var(--space-1);
-  font-size: var(--text-13);
-}
-.shell-route {
+.dash-shell {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-}
-
-.state-card {
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--r-md);
-  background: var(--color-surface);
-}
-
-.state-card.error {
-  color: var(--color-danger);
-}
-
-.ghost-button {
-  justify-self: start;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-
-.ghost-button:hover {
-  background: var(--gray-3);
+  min-height: 100vh;
+  width: 100%;
+  background: var(--color-canvas);
   color: var(--color-text-primary);
 }
 
-.user-meta {
-  margin: 0;
-  font-size: var(--text-12);
-  line-height: var(--text-12-lh);
-  color: var(--color-text-muted);
+.skip-link {
+  position: absolute;
+  inset-inline-start: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 8px 14px;
+  background: var(--color-brand-amber-ui, #e0a040);
+  color: #0b0d10;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.primary-button {
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--button-primary-border);
-  border-radius: var(--r-sm);
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-  font-size: var(--text-14);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
+.skip-link:focus {
+  inset-inline-start: 16px;
+  top: 8px;
+  border-radius: 6px;
 }
 
-.primary-button:hover {
-  background: var(--button-primary-hover-bg);
+.dash-shell__main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 24px clamp(16px, 2.8vw, 40px) 36px;
+  background: radial-gradient(50% 40% at 50% 0%, rgb(18 38 74 / 0.34), transparent 70%);
+}
+
+:global([data-theme='light']) .dash-shell__main {
+  background: radial-gradient(50% 40% at 50% 0%, rgb(91 157 255 / 0.08), transparent 70%);
+}
+
+.dash-shell__main--flush {
+  padding: 0;
+  background: none;
+}
+
+.dash-shell__main--fill {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 56px);
+}
+
+.dash-shell__loading {
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+}
+
+.shell-route {
+  width: 100%;
+  min-width: 0;
 }
 </style>

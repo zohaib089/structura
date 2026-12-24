@@ -65,10 +65,11 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 })
 })
 
-test('Settings and Plan & billing are separate pages with distinct sidebar state', async ({ page }) => {
+test('Settings and Plan & billing are separate pages with distinct workspace menu state', async ({ page }) => {
   await mockApi(page, 'owner')
   await page.goto('/en/w/workspace-1/settings')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
+  await page.getByTestId('workspace-menu-trigger').click()
   await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('nav-billing')).not.toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('billing-panel')).toHaveCount(0)
@@ -78,6 +79,7 @@ test('Settings and Plan & billing are separate pages with distinct sidebar state
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan & billing')
   await expect(page.getByTestId('billing-panel')).toBeVisible()
+  await page.getByTestId('workspace-menu-trigger').click()
   await expect(page.getByTestId('nav-billing')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('nav-settings')).not.toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('weekly-digest-section')).toHaveCount(0)

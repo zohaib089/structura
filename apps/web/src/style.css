@@ -1,6 +1,7 @@
 @import './styles/variables.css';
 @import './styles/motion.css';
 @import './styles/dashboard-forms.css';
+@import './styles/i18n-typography.css';
 
 * {
   box-sizing: border-box;
@@ -143,4 +144,16 @@ html[dir='rtl'] .report-header__back svg,
 html[dir='rtl'] .head-back svg,
 html[dir='rtl'] .projects-home__chevron svg {
   transform: scaleX(-1);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

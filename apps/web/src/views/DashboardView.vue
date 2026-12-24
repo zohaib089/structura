@@ -6,6 +6,8 @@ import SkeletonTableRows from '../components/ui/skeleton/SkeletonTableRows.vue'
 import { useToast } from '../composables/useToast'
 import DashboardScansHub from '../components/dashboard/DashboardScansHub.vue'
 import ProjectsHomePanel from '../components/dashboard/ProjectsHomePanel.vue'
+import WorkspaceRulesPanel from '../components/dashboard/WorkspaceRulesPanel.vue'
+import { dashboardHomeMessages } from '../services/dashboard-home-messages'
 import OpenProjectPanel from '../components/dashboard/OpenProjectPanel.vue'
 import WorkspaceMembersPanel from '../components/dashboard/WorkspaceMembersPanel.vue'
 import WorkspaceActivityPanel from '../components/dashboard/WorkspaceActivityPanel.vue'
@@ -45,6 +47,7 @@ const locale = computed(() => {
   return resolvePreferredWebLocale(readLocalePreference(), navigator.languages)
 })
 const messages = computed(() => dashboardMessages(locale.value))
+const homeCopy = computed(() => dashboardHomeMessages(locale.value))
 const entitlements = useEntitlements()
 const gateCopy = computed(() => pricingMessages(locale.value))
 type DashboardSection =
@@ -56,6 +59,7 @@ type DashboardSection =
   | 'scan-report'
   | 'scan-compare'
   | 'workspace-scans'
+  | 'rules'
   | 'settings'
   | 'billing'
   | 'members'
@@ -86,6 +90,7 @@ const sectionTitle = computed(() => ({
   'scan-report': messages.value.scansNav,
   'scan-compare': compareScansMessages(locale.value).compareTitle,
   'workspace-scans': messages.value.scansNav,
+  rules: homeCopy.value.rulesTitle,
   settings: messages.value.settingsNav,
   billing: messages.value.planBillingNav,
   members: messages.value.membersNav,
@@ -94,7 +99,8 @@ const sectionTitle = computed(() => ({
 }[activeSection.value]))
 const workspaces = ref<Workspace[]>([])
 const projects = ref<Project[]>([])
-const projectSearch = ref('')
+const injectedSearch = inject<import('vue').Ref<string> | null>('dashboardSearch', null)
+const projectSearch = injectedSearch ?? ref('')
 const selectedWorkspaceId = ref('')
 const loading = ref(true)
 const projectsLoading = ref(false)
@@ -259,7 +265,7 @@ onMounted(loadDashboard)
       <div v-if="activeSection !== 'projects'" class="page-header">
         <div>
           <!-- Scan report: the breadcrumb and the report title already say where you are. -->
-          <h1 :class="{ 'sr-only': activeSection === 'scan-report' || activeSection === 'scan-compare' }">{{ sectionTitle }}</h1>
+          <h1 :class="{ 'sr-only': activeSection === 'rules' || activeSection === 'scan-report' || activeSection === 'scan-compare' }">{{ sectionTitle }}</h1>
         </div>
         <label v-if="workspaces.length > 1" class="workspace-picker">
           <span class="sr-only">{{ messages.selectWorkspace }}</span>
@@ -315,6 +321,7 @@ onMounted(loadDashboard)
             :locale="locale"
             :workspace-id="selectedWorkspaceId"
             :workspace-name="selectedWorkspace?.name ?? ''"
+            :workspace-role="selectedWorkspace?.role ?? 'member'"
             :projects="projects"
             :loading="projectsLoading"
             :error="projectsError"
@@ -469,6 +476,12 @@ onMounted(loadDashboard)
             :current-user-id="currentUserId"
             @left="onLeftWorkspace"
             @role-changed="onWorkspaceRoleChanged"
+          />
+
+          <WorkspaceRulesPanel
+            v-else-if="activeSection === 'rules' && selectedWorkspaceId"
+            :locale="locale"
+            :workspace-id="selectedWorkspaceId"
           />
 
           <WorkspaceActivityPanel

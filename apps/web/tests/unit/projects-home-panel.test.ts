@@ -20,7 +20,10 @@ vi.mock('../../src/api/scans', () => ({
       startedAt: '2026-11-05T12:00:00.000Z',
       finishedAt: '2026-11-05T12:05:00.000Z'
     }
-  ])
+  ]),
+  createGitScan: vi.fn(),
+  createUploadScan: vi.fn(),
+  deleteScan: vi.fn()
 }))
 
 describe('ProjectsHomePanel', () => {
@@ -42,12 +45,13 @@ describe('ProjectsHomePanel', () => {
       props: {
         locale: 'en',
         workspaceId: 'ws-1',
-        workspaceName: 'tes',
+        workspaceName: 'Acme workspace',
+        workspaceRole: 'owner',
         projects: [
           {
             id: 'p1',
-            name: 'tesoooo',
-            description: '',
+            name: 'shop-web',
+            description: 'Frontend storefront',
             created_at: '2026-10-21T00:00:00.000Z',
             updated_at: '2026-10-21T00:00:00.000Z'
           }
@@ -67,25 +71,21 @@ describe('ProjectsHomePanel', () => {
     })
   }
 
-  it('renders a full-width projects table with truthful workspace-scan strip', async () => {
+  it('renders the scan drop zone, project cards grid, and recent scans strip', async () => {
     const wrapper = await mountPanel()
     await flushPromises()
 
     expect(wrapper.find('[data-testid="projects-home"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="projects-table"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('tesoooo')
-    expect(wrapper.text()).toContain('Projects name areas of work')
-    expect(wrapper.text()).toContain('not filtered by project yet')
-    expect(wrapper.get('[data-testid="projects-open-cta"]').text()).toContain('Scan a project')
-    expect(wrapper.get('[data-testid="project-open-link"]').attributes('href')).toBe(
-      '/en/w/ws-1/projects/p1/graph'
-    )
-    expect(wrapper.get('[data-testid="recent-workspace-scans"]').text()).toContain(
-      'Recent workspace scans'
-    )
-    expect(wrapper.get('[data-testid="recent-workspace-scans"]').text()).toContain(
-      'belong to the workspace'
-    )
+    expect(wrapper.find('[data-testid="scan-drop-zone"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="projects-grid"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="project-card"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain('shop-web')
+    expect(wrapper.text()).toContain('Rule breaks')
+    expect(wrapper.text()).toContain('Circular links')
+    expect(wrapper.text()).toContain('Hotspots')
+    expect(wrapper.get('[data-testid="project-open-map"]').text()).toContain('Open map')
+    expect(wrapper.find('[data-testid="projects-recent-scans"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="recent-scan-row"]')).toHaveLength(1)
     wrapper.unmount()
   })
 
@@ -93,18 +93,22 @@ describe('ProjectsHomePanel', () => {
     const wrapper = await mountPanel()
     await flushPromises()
     expect(wrapper.find('[data-testid="projects-create-form"]').exists()).toBe(false)
-    await wrapper.get('[data-testid="projects-create-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="projects-new-toggle"]').trigger('click')
     expect(wrapper.find('[data-testid="projects-create-form"]').exists()).toBe(true)
     await wrapper.get('[data-testid="projects-create-form"]').trigger('submit')
     expect(wrapper.emitted('create')).toBeTruthy()
     wrapper.unmount()
   })
 
-  it('shows approachable empty state with scan CTA when there are no projects', async () => {
-    const wrapper = await mountPanel({ projects: [] })
+  it('shows approachable empty state and skeleton loaders cleanly', async () => {
+    const empty = await mountPanel({ projects: [] })
     await flushPromises()
-    expect(wrapper.get('[data-testid="projects-empty"]').text()).toContain('No projects yet')
-    expect(wrapper.get('[data-testid="projects-empty"]').text()).toContain('Scan a project')
-    wrapper.unmount()
+    expect(empty.get('[data-testid="projects-empty"]').text()).toContain('No projects yet')
+    expect(empty.get('[data-testid="scan-drop-zone"]').text()).toContain('Scan a codebase')
+    empty.unmount()
+
+    const loading = await mountPanel({ loading: true })
+    expect(loading.find('[data-testid="projects-skeleton"]').exists()).toBe(true)
+    loading.unmount()
   })
 })

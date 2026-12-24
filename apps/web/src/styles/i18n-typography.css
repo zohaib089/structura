@@ -1,0 +1,207 @@
+/* Global non-Latin typography rules (Urdu RTL, Hindi Devanagari, Japanese, Simplified Chinese).
+ * Fixes word overlap, broken Arabic/Urdu cursive joining from non-zero letter-spacing,
+ * and clipped Nastaliq / Devanagari ascenders, descenders, and matras. */
+
+:root[lang='ur'] {
+  --font-family-sans: 'Inter', 'Noto Sans Arabic', 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --line-height-display: 1.55;
+  --line-height-tight: 1.65;
+  --line-height-normal: 1.85;
+  --line-height-relaxed: 2;
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+  --tracking-display: 0;
+  --tracking-wide: 0;
+  --tracking-wider: 0;
+  --tracking-widest: 0;
+  --tracking-caps: 0;
+  --text-12-lh: 1.45rem;
+  --text-13-lh: 1.55rem;
+  --text-14-lh: 1.65rem;
+  --text-16-lh: 1.85rem;
+  --text-20-lh: 2.2rem;
+  --text-24-lh: 2.6rem;
+  --text-32-lh: 3.4rem;
+}
+
+:root[lang='ur'] * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+:root[lang='ur'] :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.55 !important;
+  word-spacing: 0.04em;
+}
+
+:root[lang='ur'] :is(
+  p,
+  li,
+  label,
+  dd,
+  dt,
+  .eyebrow,
+  .auth-eyebrow,
+  .auth-card-eyebrow,
+  .auth-lead,
+  .auth-card-title,
+  .auth-card-sub,
+  .auth-value-card__title,
+  .auth-value-card__body,
+  .auth-footer-note,
+  .auth-no-account,
+  .dash-eyebrow,
+  .dash-greet__sub,
+  .dash-drop__sub,
+  .dash-card__health
+) {
+  line-height: 1.75 !important;
+  word-spacing: 0.03em;
+}
+
+:root[lang='ur'] :is(
+  button,
+  .primary-button,
+  .secondary-button,
+  .ghost-button,
+  .auth-tab,
+  .auth-submit,
+  .auth-otp-btn,
+  .auth-no-account,
+  .dash-btn,
+  .dash-pill,
+  .status-pill,
+  .topbar-nav__link,
+  .nav-cta,
+  [role='tab']
+) {
+  line-height: 1.65 !important;
+  height: auto;
+  min-height: 36px;
+  padding-top: max(6px, 0.35em);
+  padding-bottom: max(6px, 0.35em);
+}
+
+:root[lang='ur'] .auth-card-eyebrow {
+  margin-bottom: 10px;
+}
+
+:root[lang='ur'] .auth-headline {
+  line-height: 1.5 !important;
+}
+
+:root[lang='ur'] .auth-value-card {
+  gap: 14px;
+}
+
+/* Hindi (Devanagari): prevent matra / shirorekha vertical collision and broken ligatures */
+:root[lang='hi'] {
+  --font-family-sans: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --line-height-display: 1.38;
+  --line-height-tight: 1.48;
+  --line-height-normal: 1.7;
+  --line-height-relaxed: 1.85;
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+  --tracking-display: 0;
+  --tracking-wide: 0;
+  --tracking-wider: 0;
+  --tracking-widest: 0;
+  --tracking-caps: 0;
+  --text-12-lh: 1.35rem;
+  --text-13-lh: 1.45rem;
+  --text-14-lh: 1.55rem;
+  --text-16-lh: 1.7rem;
+  --text-20-lh: 2.05rem;
+  --text-24-lh: 2.45rem;
+  --text-32-lh: 3.15rem;
+}
+
+:root[lang='hi'] * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+:root[lang='hi'] :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.42 !important;
+}
+
+:root[lang='hi'] :is(
+  p,
+  li,
+  label,
+  dd,
+  dt,
+  .eyebrow,
+  .auth-eyebrow,
+  .auth-card-eyebrow,
+  .auth-lead,
+  .auth-card-title,
+  .auth-card-sub,
+  .auth-value-card__title,
+  .auth-value-card__body,
+  .auth-footer-note,
+  .auth-no-account,
+  .dash-eyebrow,
+  .dash-greet__sub,
+  .dash-drop__sub,
+  .dash-card__health
+) {
+  line-height: 1.68 !important;
+}
+
+:root[lang='hi'] :is(
+  button,
+  .primary-button,
+  .secondary-button,
+  .ghost-button,
+  .auth-tab,
+  .auth-submit,
+  .auth-otp-btn,
+  .auth-no-account,
+  .dash-btn,
+  .dash-pill,
+  .status-pill,
+  .topbar-nav__link,
+  .nav-cta,
+  [role='tab']
+) {
+  line-height: 1.55 !important;
+  height: auto;
+  min-height: 36px;
+  padding-top: max(6px, 0.3em);
+  padding-bottom: max(6px, 0.3em);
+}
+
+/* CJK locales: remove negative tracking on headings and give comfortable line-height */
+:root[lang='ja'] {
+  --font-family-sans: 'Inter', 'Noto Sans CJK JP', 'Hiragino Sans', system-ui, sans-serif;
+  --line-height-display: 1.32;
+  --line-height-tight: 1.45;
+  --line-height-normal: 1.68;
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+  --tracking-display: 0;
+}
+
+:root[lang='zh-Hans'] {
+  --font-family-sans: 'Inter', 'Noto Sans CJK SC', 'PingFang SC', system-ui, sans-serif;
+  --line-height-display: 1.32;
+  --line-height-tight: 1.45;
+  --line-height-normal: 1.68;
+  --tracking-tight: 0;
+  --tracking-tighter: 0;
+  --tracking-display: 0;
+}
+
+:root[lang='ja'] :is(h1, h2, h3, h4),
+:root[lang='zh-Hans'] :is(h1, h2, h3, h4) {
+  letter-spacing: 0 !important;
+  line-height: 1.38 !important;
+}
+
+:root[lang='ur'] :is(.eyebrow, .auth-eyebrow, .auth-card-eyebrow, .dash-eyebrow, .auth-no-account, .dash-pill),
+:root[lang='hi'] :is(.eyebrow, .auth-eyebrow, .auth-card-eyebrow, .dash-eyebrow, .auth-no-account, .dash-pill) {
+  font-family: var(--font-family-sans) !important;
+  font-size: max(12.5px, 0.8em);
+}
