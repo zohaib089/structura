@@ -105,7 +105,7 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
         @focusout="onFocusOut($event, toast)"
         @keydown="onKeydown($event, toast)"
       >
-        <component :is="icons[toast.variant]" class="toast-item__icon" :size="18" aria-hidden="true" />
+        <span class="toast-item__icon-badge" aria-hidden="true"><component :is="icons[toast.variant]" class="toast-item__icon" :size="16" /></span>
         <div class="toast-item__content">
           <p :id="`${toast.id}-title`" class="toast-item__title">
             <span class="toast-item__variant">{{ variantLabels[toast.variant] }}: </span>{{ titleText(toast) }}
@@ -163,24 +163,26 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
 }
 
 .toast-item {
-  --toast-accent: var(--color-text-secondary);
+  --toast-accent: #6cb6ff;
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 26%, var(--surface-glass-border));
   border-inline-start: 3px solid var(--toast-accent);
-  border-radius: var(--r-sm);
-  background: var(--color-surface-raised);
+  border-radius: var(--r-lg, 12px);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+  backdrop-filter: blur(12px);
   color: var(--color-text-primary);
   font-size: var(--text-13);
   line-height: var(--text-13-lh);
 }
-.toast-item--success { --toast-accent: var(--color-success); }
-.toast-item--info { --toast-accent: var(--color-text-secondary); }
-.toast-item--warning { --toast-accent: var(--color-warning); }
-.toast-item--error { --toast-accent: var(--color-danger); }
+.toast-item--success { --toast-accent: var(--color-success, #3fb950); }
+.toast-item--info { --toast-accent: #6cb6ff; }
+.toast-item--warning { --toast-accent: var(--color-warning, #e0a040); }
+.toast-item--error { --toast-accent: var(--color-danger, #ff6b6b); }
 .toast-item:focus-visible,
 .toast-item__action:focus-visible,
 .toast-item__dismiss:focus-visible,
@@ -189,10 +191,18 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
   outline-offset: 2px;
 }
 
+.toast-item__icon-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: var(--r-md, 8px);
+  background: color-mix(in srgb, var(--toast-accent) 14%, transparent);
+  color: var(--toast-accent);
+}
 .toast-item__icon {
   flex: none;
-  margin-block-start: 1px;
-  color: var(--toast-accent);
 }
 .toast-item__content {
   display: grid;
@@ -259,12 +269,15 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
 /* 150ms slide/fade; none under reduced motion. */
 .toast-enter-active,
 .toast-leave-active {
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: opacity 200ms var(--ease-out-expo, ease), transform 220ms var(--ease-out-expo, ease);
 }
-.toast-enter-from,
+.toast-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
 .toast-leave-to {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(-4px) scale(0.98);
 }
 
 @media (max-width: 639px) {

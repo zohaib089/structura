@@ -22,7 +22,8 @@ describe('localized routes', () => {
 
     await router.push('/dashboard?source=landing#projects')
 
-    expect(router.currentRoute.value.fullPath).toBe('/pt/auth/login?source=landing#projects')
+    expect(router.currentRoute.value.path).toBe('/pt/auth')
+    expect(router.currentRoute.value.query.redirect).toBe('/pt/w/pending?source=landing#projects')
     expect(document.documentElement.lang).toBe('pt')
     expect(localStorage.getItem(LOCALE_PREFERENCE_KEY)).toBe('pt')
   })
@@ -42,7 +43,8 @@ describe('localized routes', () => {
 
     await router.push('/ja/dashboard?tab=projects')
 
-    expect(router.currentRoute.value.fullPath).toBe('/ja/auth/login?tab=projects')
+    expect(router.currentRoute.value.path).toBe('/ja/auth')
+    expect(router.currentRoute.value.query.redirect).toBe('/ja/w/pending?tab=projects')
     expect(document.documentElement.lang).toBe('ja')
   })
 

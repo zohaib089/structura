@@ -9,6 +9,7 @@ import {
   resolvePreferredWebLocale,
   webLocaleDirection
 } from '../services/locale'
+import { encodeAuthRedirect, safeRedirectPath } from './redirect'
 
 const localePattern = WEB_LOCALES.map(locale => locale.tag).join('|')
 
@@ -29,6 +30,7 @@ function localizedDashboardRedirect(
 export function createAppRouter(history: RouterHistory = createWebHistory(import.meta.env.BASE_URL)) {
   const localePath = `/:locale(${localePattern})`
   const dashboardView = () => import('../views/DashboardView.vue')
+  const notFoundView = () => import('../views/NotFoundView.vue')
   const appRouter = createRouter({
     history,
     routes: [
@@ -56,6 +58,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         path: '/dashboard',
         redirect: to =>
           localizedDashboardRedirect('/w/pending', to.query, to.hash ?? '')
+      },
+      {
+        path: '/w/:workspace/:rest(.*)*',
+        redirect: to =>
+          localizedDashboardRedirect(to.path, to.query, to.hash ?? '')
       },
       {
         path: '/shared/:token',
@@ -212,6 +219,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         name: 'localized-auth',
         component: () => import('../views/AuthView.vue'),
         meta: { guestOnly: true }
+      },
+      {
+        path: `${localePath}/:pathMatch(.*)*`,
+        name: 'not-found',
+        component: notFoundView
+      },
+      {
+        path: '/:pathMatch(.*)*',
+        name: 'unlocalized-not-found',
+        component: notFoundView
       }
     ]
   })
@@ -240,10 +257,32 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
 
     const session = getCurrentSession()
     if (to.meta.requiresAuth && !session) {
-      return { path: `/${routeLocale}/auth/login`, query: to.query, hash: to.hash }
+      const redirect = encodeAuthRedirect(to.fullPath)
+      const nextQuery: Record<string, string> = {}
+      if (typeof to.query.invitation === 'string' && to.query.invitation) {
+        nextQuery.invitation = to.query.invitation
+      }
+      if (redirect) {
+        nextQuery.redirect = redirect
+      }
+      return { path: `/${routeLocale}/auth`, query: nextQuery, replace: true }
     }
 
-    if (hostedAppEnabled && session && (to.meta.guestOnly || to.name === 'localized-home')) {
+    if (hostedAppEnabled && session && to.meta.guestOnly) {
+      const safeTarget = safeRedirectPath(to.query.redirect)
+      if (safeTarget) {
+        const resolved = appRouter.resolve(safeTarget)
+        return {
+          path: resolved.path,
+          query: resolved.query,
+          hash: resolved.hash,
+          replace: true
+        }
+      }
+      return { path: `/${routeLocale}/w/pending`, replace: true }
+    }
+
+    if (hostedAppEnabled && session && to.name === 'localized-home') {
       return { path: `/${routeLocale}/w/pending`, replace: true }
     }
 

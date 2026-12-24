@@ -1,24 +1,16 @@
 <script setup lang="ts">
-/**
- * HomeView - the advanced marketing landing (design: landing-advanced.md, D10).
- * Marketing route only: full-bleed bands, Nucleus brand, radial sample graph as the signature.
- */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
-import LandingClosing from '../components/landing/LandingClosing.vue'
-import LandingConnections from '../components/landing/LandingConnections.vue'
-import LandingCoverage from '../components/landing/LandingCoverage.vue'
+import LandingBelowHero from '../components/landing/LandingBelowHero.vue'
 import LandingFooter from '../components/landing/LandingFooter.vue'
 import LandingHero from '../components/landing/LandingHero.vue'
-import LandingHow from '../components/landing/LandingHow.vue'
 import LandingNav from '../components/landing/LandingNav.vue'
-import LandingProof from '../components/landing/LandingProof.vue'
-import { useToast } from '../composables/useToast'
 import { useLandingCopy } from '../composables/useLandingCopy'
-
-const copy = useLandingCopy()
+import { useToast } from '../composables/useToast'
 import '../styles/landing.css'
 
 const toast = useToast()
+const copy = useLandingCopy()
+
 let previousTitle = ''
 let metaDescription: HTMLMetaElement | null = null
 let createdMeta = false
@@ -39,7 +31,6 @@ onMounted(() => {
   previousDescription = metaDescription.getAttribute('content')
   metaDescription.setAttribute('content', copy.metaDescription)
 
-  // "Sample project loaded" once the hero graph has drawn (instantly when motion is reduced).
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   watch(() => [copy.documentTitle, copy.metaDescription] as const, ([title, description]) => {
     document.title = title
@@ -68,11 +59,7 @@ onBeforeUnmount(() => {
     <LandingNav />
     <main id="main">
       <LandingHero />
-      <LandingProof />
-      <LandingHow />
-      <LandingConnections />
-      <LandingCoverage />
-      <LandingClosing />
+      <LandingBelowHero />
     </main>
     <LandingFooter />
   </div>

@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { AlertCircle, CheckCircle2 } from '@lucide/vue'
+import { Mail } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthField from '../components/auth/AuthField.vue'
-import AuthShell from '../components/auth/AuthShell.vue'
 import AuthNav from '../components/auth/AuthNav.vue'
+import AuthShell from '../components/auth/AuthShell.vue'
+import InlineAlert from '../components/ui/InlineAlert.vue'
+import InlineSpinner from '../components/ui/InlineSpinner.vue'
+import { safeRedirectPath } from '../router/redirect'
 import { authCoreMessages } from '../services/auth-core-messages'
 import {
-    deleteAccount,
-    loginUser,
-    requestPasswordReset,
-    resendVerificationCode,
-    resetPassword,
-    sendOtpCode,
-    signupUser,
-    verifyEmail,
-    verifyOtp,
-    type AuthAccountType
+  deleteAccount,
+  loginUser,
+  requestPasswordReset,
+  resendVerificationCode,
+  resetPassword,
+  sendOtpCode,
+  signupUser,
+  verifyEmail,
+  verifyOtp,
+  type AuthAccountType
 } from '../services/auth'
-import { safeReturnPath } from '../services/billing'
 import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
 
 type AuthView = 'login' | 'signup' | 'forgot-password' | 'reset-password' | 'verify-email' | 'otp' | 'delete-account'
@@ -32,7 +34,7 @@ const routeLocale = computed(() => {
 })
 const coreMessages = computed(() => authCoreMessages(routeLocale.value))
 
-const accountType = ref<AuthAccountType>((route.query.plan === 'enterprise') ? 'enterprise' : 'individual')
+const accountType = ref<AuthAccountType>(route.query.plan === 'enterprise' ? 'enterprise' : 'individual')
 const fullName = ref('')
 const email = ref('')
 const company = ref('')
@@ -53,7 +55,14 @@ const formError = ref('')
 
 const activeView = computed<AuthView>(() => {
   const value = route.params.view
-  if (value === 'signup' || value === 'forgot-password' || value === 'reset-password' || value === 'verify-email' || value === 'otp' || value === 'delete-account') {
+  if (
+    value === 'signup' ||
+    value === 'forgot-password' ||
+    value === 'reset-password' ||
+    value === 'verify-email' ||
+    value === 'otp' ||
+    value === 'delete-account'
+  ) {
     return value
   }
 
@@ -67,12 +76,7 @@ const routeEmail = computed(() => (
 watch(
   () => route.query.plan,
   (plan) => {
-    if (plan === 'enterprise') {
-      accountType.value = 'enterprise'
-      return
-    }
-
-    accountType.value = 'individual'
+    accountType.value = plan === 'enterprise' ? 'enterprise' : 'individual'
   },
   { immediate: true }
 )
@@ -80,9 +84,7 @@ watch(
 watch(
   routeEmail,
   (value) => {
-    if (value) {
-      email.value = value
-    }
+    if (value) email.value = value
   },
   { immediate: true }
 )
@@ -105,21 +107,43 @@ watch(
   { immediate: true }
 )
 
+function preservedQuery(extra: Record<string, string | undefined> = {}) {
+  const query: Record<string, string> = {}
+  if (accountType.value === 'enterprise') query.plan = 'enterprise'
+  if (typeof route.query.invitation === 'string' && route.query.invitation) {
+    query.invitation = route.query.invitation
+  }
+  const redirect = safeRedirectPath(route.query.redirect)
+  if (redirect) query.redirect = redirect
+  for (const [k, v] of Object.entries(extra)) {
+    if (v) query[k] = v
+    else delete query[k]
+  }
+  return query
+}
+
 function setAccountType(type: AuthAccountType) {
   accountType.value = type
-  const query = {
-    ...(type === 'enterprise' ? { plan: 'enterprise' } : {}),
-    ...(typeof route.query.invitation === 'string' ? { invitation: route.query.invitation } : {})
-  }
+  const query = preservedQuery({ plan: type === 'enterprise' ? 'enterprise' : undefined })
   router.replace({ path: localizedPath(routeLocale.value, `/auth/${activeView.value}`), query })
 }
 
 function setView(view: AuthView) {
-  const query = {
-    ...(accountType.value === 'enterprise' ? { plan: 'enterprise' } : {}),
-    ...(typeof route.query.invitation === 'string' ? { invitation: route.query.invitation } : {})
-  }
+  const query = preservedQuery()
   router.push({ path: localizedPath(routeLocale.value, `/auth/${view}`), query })
+}
+
+function navigatePostAuth() {
+  const invitation = typeof route.query.invitation === 'string' ? route.query.invitation : ''
+  const back = safeRedirectPath(route.query.redirect)
+  if (back) {
+    router.push(back)
+    return
+  }
+  router.push({
+    path: localizedPath(routeLocale.value, '/dashboard'),
+    query: invitation ? { invitation } : {}
+  })
 }
 
 async function handleResendCode() {
@@ -133,7 +157,6 @@ async function handleResendCode() {
       formError.value = result.message
       return
     }
-
     formMessage.value = result.message
   } finally {
     isSubmitting.value = false
@@ -151,9 +174,11 @@ async function handleOtpFlow() {
       formError.value = result.message
       return
     }
-
     formMessage.value = result.message
-    router.push({ path: localizedPath(routeLocale.value, '/auth/otp'), query: { email: email.value, plan: accountType.value === 'enterprise' ? 'enterprise' : undefined } })
+    router.push({
+      path: localizedPath(routeLocale.value, '/auth/otp'),
+      query: preservedQuery({ email: email.value })
+    })
   } finally {
     isSubmitting.value = false
   }
@@ -171,18 +196,8 @@ async function handleSubmit() {
         formError.value = result.message
         return
       }
-
       formMessage.value = result.message
-      const invitation = typeof route.query.invitation === 'string' ? route.query.invitation : ''
-      const back = safeReturnPath(route.query.redirect)
-      if (back) {
-        router.push(back)
-        return
-      }
-      router.push({
-        path: localizedPath(routeLocale.value, '/dashboard'),
-        query: invitation ? { invitation } : {}
-      })
+      navigatePostAuth()
       return
     }
 
@@ -191,7 +206,6 @@ async function handleSubmit() {
         formError.value = coreMessages.value.acceptTermsError
         return
       }
-
       if (password.value !== confirmPassword.value) {
         formError.value = coreMessages.value.passwordsMismatch
         return
@@ -213,11 +227,7 @@ async function handleSubmit() {
       formMessage.value = coreMessages.value.signupSuccess
       router.push({
         path: localizedPath(routeLocale.value, '/auth/verify-email'),
-        query: {
-          email: email.value,
-          plan: accountType.value === 'enterprise' ? 'enterprise' : undefined,
-          invitation: typeof route.query.invitation === 'string' ? route.query.invitation : undefined
-        }
+        query: { email: email.value, ...preservedQuery() }
       })
       return
     }
@@ -249,7 +259,7 @@ async function handleSubmit() {
       formMessage.value = result.message
       router.push({
         path: localizedPath(routeLocale.value, '/auth/login'),
-        query: typeof route.query.invitation === 'string' ? { invitation: route.query.invitation } : {}
+        query: preservedQuery()
       })
       return
     }
@@ -264,10 +274,9 @@ async function handleSubmit() {
       formMessage.value = result.message
       router.push({
         path: localizedPath(routeLocale.value, '/auth/login'),
-        query: typeof route.query.invitation === 'string'
-          ? { invitation: route.query.invitation }
-          : {}
+        query: preservedQuery()
       })
+      return
     }
 
     if (activeView.value === 'otp') {
@@ -278,7 +287,8 @@ async function handleSubmit() {
       }
 
       formMessage.value = result.message
-      router.push(localizedPath(routeLocale.value, '/dashboard'))
+      navigatePostAuth()
+      return
     }
 
     if (activeView.value === 'delete-account') {
@@ -314,6 +324,7 @@ const activeTitle = computed(() => activeView.value === 'login'
           : activeView.value === 'otp'
             ? coreMessages.value.otpTitle
             : coreMessages.value.deleteAccountTitle)
+
 const activeSubtitle = computed(() => activeView.value === 'login'
   ? coreMessages.value.loginSubtitle
   : activeView.value === 'signup'
@@ -327,6 +338,7 @@ const activeSubtitle = computed(() => activeView.value === 'login'
           : activeView.value === 'otp'
             ? coreMessages.value.otpSubtitle
             : coreMessages.value.deleteAccountSubtitle)
+
 const activeEyebrow = computed(() => activeView.value === 'login'
   ? coreMessages.value.loginEyebrow
   : activeView.value === 'signup'
@@ -337,32 +349,55 @@ const activeEyebrow = computed(() => activeView.value === 'login'
 </script>
 
 <template>
+  <div class="auth-page">
   <AuthNav />
 
   <AuthShell
     :eyebrow="activeEyebrow"
     :title="activeTitle"
     :subtitle="activeSubtitle"
+    :locale="routeLocale"
   >
     <template #top>
       <div class="mode-switcher" :aria-label="coreMessages.modeSelector">
         <div class="mode-group">
-          <button :class="{ active: activeView === 'login' }" @click="setView('login')" type="button">{{ coreMessages.logIn }}</button>
-          <button :class="{ active: activeView === 'signup' }" @click="setView('signup')" type="button">{{ coreMessages.signUp }}</button>
+          <button :class="{ active: activeView === 'login' }" type="button" @click="setView('login')">
+            {{ coreMessages.logIn }}
+          </button>
+          <button :class="{ active: activeView === 'signup' }" type="button" @click="setView('signup')">
+            {{ coreMessages.signUp }}
+          </button>
         </div>
-        <div class="account-type" :aria-label="coreMessages.accountTypeSelector">
-          <button :class="{ active: accountType === 'individual' }" @click="setAccountType('individual')" type="button">{{ coreMessages.individual }}</button>
-          <button :class="{ active: accountType === 'enterprise' }" @click="setAccountType('enterprise')" type="button">{{ coreMessages.enterprise }}</button>
+        <div v-if="activeView === 'signup'" class="account-type" :aria-label="coreMessages.accountTypeSelector">
+          <button :class="{ active: accountType === 'individual' }" type="button" @click="setAccountType('individual')">
+            {{ coreMessages.individual }}
+          </button>
+          <button :class="{ active: accountType === 'enterprise' }" type="button" @click="setAccountType('enterprise')">
+            {{ coreMessages.enterprise }}
+          </button>
         </div>
       </div>
     </template>
 
     <form v-if="activeView === 'login'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
-      <AuthField v-model="email" :label="coreMessages.workEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
-      <AuthField v-model="password" :label="coreMessages.password" type="password" :placeholder="coreMessages.enterPassword" autocomplete="current-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
+      <AuthField
+        v-model="email"
+        :label="coreMessages.workEmail"
+        type="email"
+        :placeholder="coreMessages.workEmailPlaceholder"
+        autocomplete="email"
+      />
+      <AuthField
+        v-model="password"
+        :label="coreMessages.password"
+        type="password"
+        :placeholder="coreMessages.enterPassword"
+        autocomplete="current-password"
+        :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+      />
 
       <div class="row split">
         <label class="checkbox-row">
@@ -370,37 +405,65 @@ const activeEyebrow = computed(() => activeView.value === 'login'
           <span>{{ coreMessages.rememberMe }}</span>
         </label>
 
-        <button class="text-button" type="button" @click="setView('forgot-password')">{{ coreMessages.forgotPassword }}</button>
+        <button class="text-button" type="button" @click="setView('forgot-password')">
+          {{ coreMessages.forgotPassword }}
+        </button>
       </div>
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.signingIn : coreMessages.signInToDashboard }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.signingIn : coreMessages.signInToDashboard }}</span>
       </button>
 
       <div class="divider"><span>{{ coreMessages.orContinueWith }}</span></div>
 
-      <button type="button" class="text-button" @click="handleOtpFlow">{{ coreMessages.emailCodeSignIn }}</button>
-      <p class="helper-text">{{ coreMessages.ssoUnavailable }}</p>
+      <button type="button" class="otp-button" :disabled="isSubmitting" @click="handleOtpFlow">
+        <Mail :size="15" aria-hidden="true" />
+        <span>{{ coreMessages.emailCodeSignIn }}</span>
+      </button>
 
       <p class="meta-copy">
-        {{ coreMessages.teamAccessPrompt }} <button type="button" class="inline-link" @click="setView('signup')">{{ coreMessages.createEnterpriseWorkspace }}</button>
+        {{ coreMessages.teamAccessPrompt }}
+        <button type="button" class="inline-link" @click="setView('signup')">
+          {{ coreMessages.createEnterpriseWorkspace }}
+        </button>
       </p>
     </form>
 
     <form v-else-if="activeView === 'signup'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
       <div class="row two-col">
         <AuthField v-model="fullName" :label="coreMessages.fullName" :placeholder="coreMessages.namePlaceholder" />
         <AuthField v-model="company" :label="coreMessages.company" :placeholder="coreMessages.companyPlaceholder" />
       </div>
 
-      <AuthField v-model="email" :label="coreMessages.workEmail" type="email" :placeholder="coreMessages.emailPlaceholder" autocomplete="email" />
+      <AuthField
+        v-model="email"
+        :label="coreMessages.workEmail"
+        type="email"
+        :placeholder="coreMessages.emailPlaceholder"
+        autocomplete="email"
+      />
 
       <div class="row two-col">
-        <AuthField v-model="password" :label="coreMessages.password" type="password" :placeholder="coreMessages.createPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
-        <AuthField v-model="confirmPassword" :label="coreMessages.confirm" type="password" :placeholder="coreMessages.repeatPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
+        <AuthField
+          v-model="password"
+          :label="coreMessages.password"
+          type="password"
+          :placeholder="coreMessages.createPassword"
+          autocomplete="new-password"
+          :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+        />
+        <AuthField
+          v-model="confirmPassword"
+          :label="coreMessages.confirm"
+          type="password"
+          :placeholder="coreMessages.repeatPassword"
+          autocomplete="new-password"
+          :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+        />
       </div>
 
       <div class="password-meta">
@@ -413,59 +476,88 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </label>
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.creatingAccount : accountType === 'enterprise' ? coreMessages.createEnterpriseAccount : coreMessages.createPersonalAccount }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.creatingAccount : accountType === 'enterprise' ? coreMessages.createEnterpriseAccount : coreMessages.createPersonalAccount }}</span>
       </button>
-
     </form>
 
     <form v-else-if="activeView === 'forgot-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
-      <AuthField v-model="email" :label="coreMessages.recoveryEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
+      <AuthField
+        v-model="email"
+        :label="coreMessages.recoveryEmail"
+        type="email"
+        :placeholder="coreMessages.workEmailPlaceholder"
+        autocomplete="email"
+      />
 
-      <p class="helper-text" v-if="!verificationSent">
+      <p v-if="!verificationSent" class="helper-text">
         {{ coreMessages.recoveryInstructions }}
       </p>
 
-      <div v-if="verificationSent" class="success-box">
-        <strong>{{ coreMessages.resetLinkSent }}</strong>
-        <p>{{ coreMessages.resetLinkInstructions }}</p>
-      </div>
+      <InlineAlert
+        v-if="verificationSent"
+        variant="success"
+        :title="coreMessages.resetLinkSent"
+        :message="coreMessages.resetLinkInstructions"
+      />
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.sending : verificationSent ? coreMessages.sendAgain : coreMessages.sendResetLink }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.sending : verificationSent ? coreMessages.sendAgain : coreMessages.sendResetLink }}</span>
       </button>
 
-      <button class="text-button back-link" type="button" @click="setView('login')">{{ coreMessages.backToLogin }}</button>
+      <button class="text-button back-link" type="button" @click="setView('login')">
+        {{ coreMessages.backToLogin }}
+      </button>
     </form>
 
     <form v-else-if="activeView === 'reset-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
-      <AuthField v-model="resetPasswordValue" :label="coreMessages.newPassword" type="password" :placeholder="coreMessages.createPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
-      <AuthField v-model="confirmResetPassword" :label="coreMessages.confirmNewPassword" type="password" :placeholder="coreMessages.repeatPassword" autocomplete="new-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
+      <AuthField
+        v-model="resetPasswordValue"
+        :label="coreMessages.newPassword"
+        type="password"
+        :placeholder="coreMessages.createPassword"
+        autocomplete="new-password"
+        :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+      />
+      <AuthField
+        v-model="confirmResetPassword"
+        :label="coreMessages.confirmNewPassword"
+        type="password"
+        :placeholder="coreMessages.repeatPassword"
+        autocomplete="new-password"
+        :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+      />
       <p class="password-meta">{{ coreMessages.passwordRequirements }}</p>
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.updatingPassword : coreMessages.setNewPassword }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.updatingPassword : coreMessages.setNewPassword }}</span>
       </button>
-      <button class="text-button back-link" type="button" @click="setView('login')">{{ coreMessages.backToLogin }}</button>
+      <button class="text-button back-link" type="button" @click="setView('login')">
+        {{ coreMessages.backToLogin }}
+      </button>
     </form>
 
     <form v-else-if="activeView === 'verify-email'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
       <AuthField v-model="verificationCode" :label="coreMessages.verificationCode" :placeholder="coreMessages.enterSixDigitCode" />
 
       <p class="helper-text">
-        {{ coreMessages.verificationSentTo }} <strong>{{ email || coreMessages.yourInbox }}</strong>.
+        {{ coreMessages.verificationSentTo }} <strong><bdi dir="ltr">{{ email || coreMessages.yourInbox }}</bdi></strong>.
       </p>
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.verifying : coreMessages.verifyEmail }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.verifying : coreMessages.verifyEmail }}</span>
       </button>
 
       <div class="inline-actions">
@@ -475,14 +567,21 @@ const activeEyebrow = computed(() => activeView.value === 'login'
     </form>
 
     <form v-else-if="activeView === 'otp'" class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
-      <AuthField v-model="email" :label="coreMessages.emailAddress" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
+      <AuthField
+        v-model="email"
+        :label="coreMessages.emailAddress"
+        type="email"
+        :placeholder="coreMessages.workEmailPlaceholder"
+        autocomplete="email"
+      />
       <AuthField v-model="otpCode" :label="coreMessages.oneTimePassword" :placeholder="coreMessages.enterSixDigitOtp" />
 
       <button class="primary-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.checkingOtp : coreMessages.verifyOtp }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.checkingOtp : coreMessages.verifyOtp }}</span>
       </button>
 
       <div class="inline-actions">
@@ -492,11 +591,24 @@ const activeEyebrow = computed(() => activeView.value === 'login'
     </form>
 
     <form v-else class="auth-form" novalidate @submit.prevent="handleSubmit">
-      <div v-if="formError" class="alert error" role="alert" data-testid="auth-form-error"><AlertCircle :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formError }}</span></div>
-      <div v-if="formMessage" class="alert success" role="status" data-testid="auth-form-success"><CheckCircle2 :size="16" class="alert__icon" aria-hidden="true" /><span class="alert__text">{{ formMessage }}</span></div>
+      <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
+      <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
-      <AuthField v-model="email" :label="coreMessages.accountEmail" type="email" :placeholder="coreMessages.workEmailPlaceholder" autocomplete="email" />
-      <AuthField v-model="deletePassword" :label="coreMessages.confirmPassword" type="password" :placeholder="coreMessages.enterPassword" autocomplete="current-password" :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }" />
+      <AuthField
+        v-model="email"
+        :label="coreMessages.accountEmail"
+        type="email"
+        :placeholder="coreMessages.workEmailPlaceholder"
+        autocomplete="email"
+      />
+      <AuthField
+        v-model="deletePassword"
+        :label="coreMessages.confirmPassword"
+        type="password"
+        :placeholder="coreMessages.enterPassword"
+        autocomplete="current-password"
+        :password-visibility-labels="{ show: coreMessages.showPassword, hide: coreMessages.hidePassword }"
+      />
 
       <label class="checkbox-row full-width warning-row">
         <input v-model="deleteConfirmed" type="checkbox" />
@@ -504,30 +616,42 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </label>
 
       <button class="danger-button" type="submit" :disabled="isSubmitting">
-        {{ isSubmitting ? coreMessages.deletingAccount : coreMessages.deleteMyAccount }}
+        <InlineSpinner v-if="isSubmitting" :size="15" />
+        <span>{{ isSubmitting ? coreMessages.deletingAccount : coreMessages.deleteMyAccount }}</span>
       </button>
 
-      <button class="text-button back-link" type="button" @click="setView('login')">{{ coreMessages.keepMyAccount }}</button>
+      <button class="text-button back-link" type="button" @click="setView('login')">
+        {{ coreMessages.keepMyAccount }}
+      </button>
     </form>
   </AuthShell>
+  </div>
 </template>
 
 <style scoped>
 .mode-switcher {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
+  display: grid;
+  gap: 10px;
 }
 
-.mode-group,
-.account-type {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--gray-4);
+.mode-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--gray-4, #2a2f36);
   border-radius: 10px;
-  background: var(--gray-0);
+  background: var(--gray-0, #0b0d10);
+}
+
+.account-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--gray-4, #2a2f36);
+  border-radius: 8px;
+  background: var(--gray-0, #0b0d10);
 }
 
 button {
@@ -536,15 +660,42 @@ button {
 
 .mode-group button,
 .account-type button {
-  border: none;
+  position: relative;
+  border: 1px solid transparent;
   border-radius: 7px;
-  padding: 6px var(--space-3);
+  padding: 8px var(--space-3);
   background: transparent;
-  color: var(--gray-8);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+  color: var(--gray-8, #9ba1a9);
+  font-size: var(--font-size-sm, 13.5px);
+  font-weight: var(--font-weight-semibold, 600);
   cursor: pointer;
-  transition: background var(--dur-1) var(--easing-product), color var(--dur-1) var(--easing-product), box-shadow var(--dur-1) var(--easing-product);
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.mode-group button.active {
+  background: var(--gray-2, #181b20);
+  border-color: var(--gray-4, #2a2f36);
+  color: var(--gray-10, #e6e8eb);
+}
+
+.mode-group button.active::after {
+  content: '';
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline: 14px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--color-brand-amber-ui, #e0a040);
+}
+
+.account-type button.active {
+  background: var(--gray-3, #1f2329);
+  color: var(--gray-10, #e6e8eb);
+}
+
+.mode-group button:hover:not(.active),
+.account-type button:hover:not(.active) {
+  color: var(--gray-10, #e6e8eb);
 }
 
 .mode-group button:focus-visible,
@@ -552,32 +703,16 @@ button {
 .text-button:focus-visible,
 .inline-link:focus-visible,
 .primary-button:focus-visible,
+.otp-button:focus-visible,
 .danger-button:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.mode-group button:hover:not(.active),
-.account-type button:hover:not(.active) {
-  color: var(--gray-10);
-}
-
-.mode-group button.active,
-.account-type button.active {
-  background: var(--gray-3);
-  color: var(--gray-10);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px var(--gray-5);
-}
-
-.mode-group button.active {
-  background: color-mix(in srgb, var(--color-brand-amber-ui) 16%, var(--gray-2));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui) 45%, transparent);
-}
-
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 15px;
 }
 
 .row {
@@ -587,23 +722,25 @@ button {
 
 .two-col > * {
   flex: 1;
+  min-inline-size: 0;
 }
 
 .split {
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
 .checkbox-row {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--gray-8);
-  font-size: var(--font-size-sm);
+  color: var(--gray-8, #9ba1a9);
+  font-size: var(--font-size-sm, 13px);
 }
 
 .checkbox-row input {
-  accent-color: var(--color-brand-amber-ui);
+  accent-color: var(--color-brand-amber-ui, #e0a040);
 }
 
 .text-button,
@@ -611,31 +748,38 @@ button {
   border: none;
   background: transparent;
   padding: 0;
-  color: var(--color-brand-amber-ui);
-  font-weight: var(--font-weight-bold);
+  color: var(--color-brand-amber-ui, #e0a040);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.text-button:hover,
+.inline-link:hover {
+  text-decoration: underline;
 }
 
 .primary-button {
-  width: 100%;
-  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 44px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 9px;
   padding: 0 var(--space-4);
-  background: var(--color-brand-amber-ui);
-  color: var(--color-on-brand-amber, #1a1203);
-  font-weight: var(--font-weight-semibold);
+  background: var(--gray-10, #e6e8eb);
+  color: var(--gray-0, #0b0d10);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--color-brand-amber-ui) 80%, transparent);
-  transition: background var(--dur-1) var(--easing-product), transform var(--dur-1) var(--easing-product);
+  transition: background 150ms ease, transform 150ms ease;
 }
 
 .primary-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-brand-amber-ui) 86%, #ffffff);
-}
-
-.primary-button:active:not(:disabled) {
-  transform: translateY(1px);
+  background: #ffffff;
+  transform: translateY(-1px);
 }
 
 .primary-button:disabled {
@@ -643,17 +787,42 @@ button {
   cursor: not-allowed;
 }
 
+.otp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 40px;
+  border: 1px solid var(--gray-5, #3a4049);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.02);
+  color: var(--gray-10, #e6e8eb);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.otp-button:hover:not(:disabled) {
+  border-color: var(--gray-7, #7d838c);
+  background: rgb(255 255 255 / 0.05);
+}
+
 .danger-button {
-  width: 100%;
-  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 44px;
   border: 1px solid var(--sev-critical-border);
-  border-radius: 10px;
+  border-radius: 9px;
   padding: 0 var(--space-4);
   background: var(--sev-critical-bg);
   color: var(--sev-critical-fg);
-  font-weight: var(--font-weight-extrabold);
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: none;
 }
 
 .danger-button:disabled {
@@ -665,9 +834,9 @@ button {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--gray-7);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--tracking-widest);
+  color: var(--gray-7, #7d838c);
+  font: 500 11px/1 var(--font-mono, monospace);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -675,186 +844,51 @@ button {
 .divider::after {
   content: '';
   flex: 1;
-  height: 1px;
-  background: var(--gray-4);
-}
-
-.sso-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.sso-button {
-  padding: var(--space-3) var(--space-2);
-  border: 1px solid var(--gray-5);
-  border-radius: var(--r-md);
-  background: var(--gray-2);
-  color: var(--gray-10);
-  font-weight: var(--font-weight-bold);
-  cursor: pointer;
+  block-size: 1px;
+  background: var(--gray-4, #2a2f36);
 }
 
 .meta-copy,
 .helper-text {
-  color: var(--gray-8);
-  line-height: var(--line-height-relaxed);
-  font-size: var(--font-size-sm);
+  margin: 0;
+  color: var(--gray-8, #9ba1a9);
+  line-height: 1.5;
+  font-size: 13px;
+  text-align: center;
 }
 
 .password-meta {
-  font-size: var(--font-size-xs);
-  color: var(--gray-7);
-  line-height: var(--line-height-normal);
+  margin: 0;
+  font-size: 12px;
+  color: var(--gray-7, #7d838c);
+  line-height: 1.45;
 }
 
 .full-width {
-  width: 100%;
+  inline-size: 100%;
 }
 
-.alert {
-  position: relative;
+.inline-actions {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding-block: 11px;
-  padding-inline-start: calc(var(--space-3) + 6px);
-  padding-inline-end: var(--space-3);
-  border-radius: 10px;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-relaxed);
-  text-align: start;
-  overflow: hidden;
-}
-
-.alert::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 3.5px;
-  background: currentColor;
-}
-
-.alert__icon {
-  flex: 0 0 auto;
-  margin-block-start: 2px;
-}
-
-.alert__text {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.alert.success {
-  background: color-mix(in srgb, #16a34a 16%, var(--gray-1));
-  border: 1px solid color-mix(in srgb, #22c55e 42%, var(--gray-4));
-  color: #86efac;
-}
-
-.alert.error {
-  background: color-mix(in srgb, #dc2626 18%, var(--gray-1));
-  border: 1px solid color-mix(in srgb, #f87171 45%, var(--gray-4));
-  color: #fecaca;
-}
-
-[data-theme='light'] .alert.success {
-  background: #f0fdf4;
-  border-color: #86efac;
-  color: #166534;
-}
-
-[data-theme='light'] .alert.error {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #991b1b;
-}
-
-.success-box {
-  padding: var(--space-4) var(--space-4);
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--color-success) var(--alpha-24), transparent);
-  background: color-mix(in srgb, var(--color-success) var(--alpha-08), transparent);
-}
-
-.success-box strong {
-  display: block;
-  margin-bottom: var(--space-1);
-}
-
-.success-box p {
-  margin: 0;
-  color: var(--gray-8);
-  line-height: var(--line-height-relaxed);
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .back-link {
   align-self: center;
 }
 
-.inline-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+[data-theme='light'] .primary-button {
+  background: #0f172a;
+  color: #ffffff;
 }
-
-.inline-actions.compact {
-  justify-content: flex-start;
-}
-
-.warning-row {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--color-danger) var(--alpha-16), transparent);
-  background: color-mix(in srgb, var(--color-danger) var(--alpha-04), transparent);
-}
-
-@media (max-width: 640px) {
-  .row.two-col,
-  .row.split {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .mode-switcher {
-    flex-direction: column;
-  }
-}
-
-[data-theme='light'] .mode-group,
-[data-theme='light'] .account-type,
-[data-theme='light'] .sso-button {
-  background: var(--gray-1);
-  border-color: var(--gray-4);
-}
-
-[data-theme='light'] .mode-group button,
-[data-theme='light'] .account-type button {
-  color: var(--gray-8);
-}
-
-[data-theme='light'] .account-type button.active {
-  color: var(--gray-10);
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), inset 0 0 0 1px var(--gray-4);
-}
-
-[data-theme='light'] .mode-group button.active {
-  color: var(--gray-10);
-  background: color-mix(in srgb, var(--color-brand-amber-ui) 16%, #ffffff);
-}
-
 [data-theme='light'] .primary-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-brand-amber-ui) 88%, #000000);
+  background: #1e293b;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mode-group button,
-  .account-type button,
-  .primary-button {
-    transition: none;
+@media (max-width: 560px) {
+  .two-col {
+    flex-direction: column;
   }
 }
 </style>

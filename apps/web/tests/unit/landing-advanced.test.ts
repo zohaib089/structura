@@ -103,10 +103,7 @@ describe('HomeView', () => {
     const headings = wrapper.findAll('h1, h2').map(h => h.text())
     expect(headings).toEqual([
       "See how your code fits together — and what's risky.",
-      'Three steps from folder to map.',
-      'Every connection is labelled.',
-      'Nothing is skipped silently.',
-      'Ready to see your project as a map?'
+      'Drop your code. See the map.Fix what’s breaking.'
     ])
     expect(wrapper.find('#self-host').exists()).toBe(false)
     expect(wrapper.find('a.landing-skip').attributes('href')).toBe('#main')
@@ -124,8 +121,8 @@ describe('HomeView', () => {
     const labels = (root: string) =>
       wrapper.findAll(`${root} a`).map(a => a.text()).filter(t => ['Try the viewer', 'Self-host', 'GitHub'].includes(t))
     expect(labels('#top')).toEqual(['Try the viewer', 'GitHub'])
-    expect(labels('.closing')).toEqual(['Try the viewer', 'GitHub'])
-    expect(wrapper.findAll('.landing-cta--amber')).toHaveLength(2)
+    expect(labels('[data-testid="landing-below-hero"]')).toEqual(['Try the viewer'])
+    expect(wrapper.findAll('.landing-cta--amber, .bh-btn--amber')).toHaveLength(2)
     const viewer = wrapper.get('#top a.landing-cta--amber')
     expect(viewer.attributes('href')).toBe('/en/viewer')
   })
