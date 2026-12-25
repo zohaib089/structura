@@ -153,3 +153,39 @@ suite('delete workspace: owner-only, cascade, last-workspace guard and errors', 
     await h.close()
   }
 })
+
+suite('delete workspace: live Stripe subscriptions block deletion with 409 ACTIVE_SUBSCRIPTION', async () => {
+  const h = await seeded()
+  try {
+    const path = (ws: string) => `/api/workspaces/${ws}`
+    const cases: Array<[string | null, boolean, string | null]> = [
+      ['active', true, 'sub'], ['trialing', true, 'sub'], ['past_due', true, 'sub'], ['unpaid', true, 'sub'],
+      ['canceled', false, 'sub'], ['incomplete_expired', false, 'sub'], [null, false, 'sub'], ['active', false, null]
+    ]
+    for (const [status, blocked, sub] of cases) {
+      const ws: string = randomUUID()
+      await h.pool.query(
+        `INSERT INTO workspaces (id, name, created_by, plan, stripe_subscription_id, billing_status) VALUES ($1, 'B', 'u1', $2, $3, $4)`,
+        [ws, sub ? 'pro' : 'free', sub ? `sub_${ws}` : null, status]
+      )
+      await h.pool.query(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, 'u1', 'owner')`, [ws])
+      const res = await h.req('u1', 'DELETE', path(ws))
+      const label = `${status}/${sub}`
+      if (blocked) {
+        assert.equal(res.statusCode, 409, `${label}: ${res.body}`)
+        assert.deepEqual(res.json(), {
+          success: false,
+          code: 'ACTIVE_SUBSCRIPTION',
+          message: "Cancel this workspace's active subscription in Plan & billing before deleting the workspace."
+        })
+        assert.equal((await h.pool.query('SELECT 1 FROM workspaces WHERE id = $1', [ws])).rowCount, 1, label)
+        assert.equal((await h.pool.query('SELECT 1 FROM workspace_members WHERE workspace_id = $1', [ws])).rowCount, 1, label)
+      } else {
+        assert.equal(res.statusCode, 200, `${label}: ${res.body}`)
+        assert.equal((await h.pool.query('SELECT 1 FROM workspaces WHERE id = $1', [ws])).rowCount, 0, label)
+      }
+    }
+  } finally {
+    await h.close()
+  }
+})
