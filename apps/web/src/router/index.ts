@@ -198,7 +198,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
           {
             path: 'projects/:projectId/graph',
             name: 'project-graph',
-            component: () => import('../views/dashboard/ScanGraphView.vue'),
+            component: () => import('../views/dashboard/ProjectWorkspaceView.vue'),
             meta: { dashboardSection: 'project-graph' },
             props: route => ({
               workspaceId: String(route.params.workspace),
