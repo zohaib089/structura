@@ -220,4 +220,56 @@ describe('scans API client', () => {
       expect.objectContaining({ method: 'POST' })
     )
   })
+
+  it('sends project_id in createGitScan JSON body when provided and omits it when absent or default', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      status: 202,
+      json: async () => ({
+        success: true,
+        scan: sampleScan({ projectId: 'proj-42' })
+      })
+    } as Response)
+
+    await createGitScan('workspace-1', 'https://github.com/acme/app', 'main', 'proj-42')
+    const [, initWithProject] = vi.mocked(fetch).mock.calls[0]!
+    expect(JSON.parse(String(initWithProject?.body))).toEqual({
+      source: 'git',
+      url: 'https://github.com/acme/app',
+      branch: 'main',
+      project_id: 'proj-42'
+    })
+
+    vi.mocked(fetch).mockClear()
+    await createGitScan('workspace-1', 'https://github.com/acme/app', undefined, 'default')
+    const [, initDefault] = vi.mocked(fetch).mock.calls[0]!
+    expect(JSON.parse(String(initDefault?.body))).toEqual({
+      source: 'git',
+      url: 'https://github.com/acme/app'
+    })
+  })
+
+  it('appends project_id to createUploadScan FormData when provided and omits it when absent', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      status: 202,
+      json: async () => ({
+        success: true,
+        scan: sampleScan({ source: 'upload', projectId: 'proj-99' })
+      })
+    } as Response)
+
+    const blob = new Blob(['zip'], { type: 'application/zip' })
+    await createUploadScan('workspace-1', blob, 'repo.zip', 'proj-99')
+    const [, initWithProject] = vi.mocked(fetch).mock.calls[0]!
+    const formWith = initWithProject?.body as FormData
+    expect(formWith.get('source')).toBe('upload')
+    expect(formWith.get('project_id')).toBe('proj-99')
+
+    vi.mocked(fetch).mockClear()
+    await createUploadScan('workspace-1', blob, 'repo.zip')
+    const [, initWithout] = vi.mocked(fetch).mock.calls[0]!
+    const formWithout = initWithout?.body as FormData
+    expect(formWithout.get('project_id')).toBeNull()
+  })
 })

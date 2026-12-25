@@ -122,11 +122,7 @@ function hashString(input: string): number {
 }
 
 function scanForProject(project: Project): Scan | null {
-  const byId = recentScans.value.find(s => s.projectId && s.projectId === project.id)
-  if (byId) return byId
-  const lower = project.name.toLowerCase()
-  const byUrl = recentScans.value.find(s => s.url && s.url.toLowerCase().includes(lower))
-  return byUrl ?? null
+  return recentScans.value.find(s => s.projectId === project.id) ?? null
 }
 
 type HealthKind = 'healthy' | 'mostly' | 'attention' | 'none'

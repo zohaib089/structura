@@ -271,10 +271,11 @@ async function loadWorkspace() {
 
   try {
     const allScans = await listScans(props.workspaceId)
-    const projectMatches = props.projectId
-      ? allScans.filter(scan => scan.projectId === props.projectId)
-      : []
-    scans.value = projectMatches.length > 0 ? projectMatches : allScans
+    const scopedProjectId = props.projectId?.trim() || null
+    const hasExplicitProject = Boolean(scopedProjectId && scopedProjectId !== 'default')
+    scans.value = hasExplicitProject
+      ? allScans.filter(scan => scan.projectId === scopedProjectId)
+      : allScans
 
     const requestedScanId =
       typeof route.query.scan === 'string' && route.query.scan.trim()
@@ -289,6 +290,9 @@ async function loadWorkspace() {
     if (!targetScanId) {
       emptyState.value = true
       activeScanId.value = null
+      ownFindings.value = null
+      reportHistory.value = null
+      reportAvailable.value = null
       loading.value = false
       return
     }
@@ -317,13 +321,18 @@ function handleOpenHistoryMap(scanId: string) {
   }
 }
 
+const rescanRoute = computed(() => {
+  const scopedProjectId = props.projectId?.trim()
+  return {
+    path: openProjectPath(locale.value, props.workspaceId),
+    query: scopedProjectId && scopedProjectId !== 'default' ? { projectId: scopedProjectId } : undefined
+  }
+})
+
 function handleRescan() {
   rescanning.value = true
   toast.info(copy.value.rescanToast)
-  void router.push({
-    path: openProjectPath(locale.value, props.workspaceId),
-    query: props.projectId ? { projectId: props.projectId } : undefined
-  })
+  void router.push(rescanRoute.value)
 }
 
 async function loadFileSummary(path: string): Promise<string | null> {
@@ -529,7 +538,7 @@ onMounted(() => {
         <h1 class="ws-empty-hero__title">{{ copy.emptyProjectTitle }}</h1>
         <p class="ws-empty-hero__body">{{ copy.emptyProjectBody }}</p>
         <RouterLink
-          :to="openProjectPath(locale, workspaceId)"
+          :to="rescanRoute"
           class="ws-empty-hero__cta"
           data-testid="workspace-empty-scan-cta"
         >

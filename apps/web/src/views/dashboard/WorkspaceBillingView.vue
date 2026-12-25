@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import WorkspaceBillingPanel from '../../components/dashboard/WorkspaceBillingPanel.vue'
+import WorkspaceUsagePanel from '../../components/dashboard/WorkspaceUsagePanel.vue'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import type { WebLocale } from '../../services/locale'
 import type { Workspace } from '../../services/workspaces'
@@ -23,6 +24,7 @@ const messages = computed(() => dashboardMessages(props.locale))
   <section class="billing-section" data-testid="workspace-billing-view">
     <p class="eyebrow">{{ workspaceName }}</p>
     <p>{{ messages.billingDescription }}</p>
+    <WorkspaceUsagePanel :locale="locale" :workspace-id="workspaceId" />
     <WorkspaceBillingPanel :locale="locale" :workspace-id="workspaceId" :role="role" />
   </section>
 </template>

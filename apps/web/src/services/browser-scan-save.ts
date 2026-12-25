@@ -42,7 +42,8 @@ export async function saveBrowserScan(
   const session = getCurrentSession()
   if (!session) return { ok: false, reason: 'signed-out' }
   if (graphBytes.byteLength > BROWSER_SCAN_SAVE_MAX_BYTES) return { ok: false, reason: 'too-large' }
-  const projectId = options?.projectId?.trim()
+  const rawProjectId = options?.projectId?.trim()
+  const projectId = rawProjectId && rawProjectId !== 'default' ? rawProjectId : ''
   const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''
   let response: Response
   try {

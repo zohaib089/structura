@@ -313,7 +313,7 @@ test.describe('Redesign PR 3 — Project Workspace (Map | Findings | History)', 
     await mockWorkspaceApi(page, { emptyScans: true })
     await page.goto(`/en/w/${WS_ID}/projects/${PROJ_ID}/graph`)
     await expect(page.getByTestId('workspace-empty')).toBeVisible()
-    await expect(page.getByTestId('workspace-empty-scan-cta')).toHaveAttribute('href', `/en/w/${WS_ID}/new`)
+    await expect(page.getByTestId('workspace-empty-scan-cta')).toHaveAttribute('href', `/en/w/${WS_ID}/new?projectId=${PROJ_ID}`)
   })
 
   test('renders ErrorState fallback on failure and recovers on Retry', async ({ page }) => {
