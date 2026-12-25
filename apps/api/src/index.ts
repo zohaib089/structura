@@ -21,6 +21,7 @@ import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
 import { registerPlanRoutes } from './routes/plan-routes.js'
+import { registerUsageRoutes } from './routes/usage-routes.js'
 import { registerBillingRoutes } from './routes/billing-routes.js'
 import { billingConfigFromEnv } from './config/billing.js'
 import { createStripeClient } from './services/stripe-client.js'
@@ -95,6 +96,7 @@ digestTimer.unref()
 registerBrowserScanRoutes(app, workspaceDatabase, undefined, undefined, undefined, undefined, { durable: true })
 const billingConfig = billingConfigFromEnv()
 registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)
+registerUsageRoutes(app, workspaceDatabase)
 registerBillingRoutes(app, workspaceDatabase, {
   config: billingConfig,
   stripe: billingConfig.configured && billingConfig.secretKey ? createStripeClient(billingConfig.secretKey) : null,
