@@ -852,7 +852,7 @@ onBeforeUnmount(() => {
           </time>
           <div class="dash-recent__actions">
             <RouterLink
-              :to="scanOpenPath(locale, workspaceId, scan.projectId || 'default', scan)"
+              :to="projectGraphPath(locale, workspaceId, scan.projectId || 'default', undefined, scan.id, scan.status === 'failed' ? 'findings' : undefined)"
               class="dash-recent__btn"
               data-testid="recent-scan-open"
             >
@@ -964,11 +964,8 @@ onBeforeUnmount(() => {
 .dash-drop__content {
   position: relative;
   z-index: 1;
-  padding: 22px 24px 22px 38px;
-}
-
-:global(html[dir='rtl']) .dash-drop__content {
-  padding: 22px 38px 22px 24px;
+  padding-block: 22px;
+  padding-inline: 38px 24px;
 }
 
 .dash-eyebrow {
@@ -997,7 +994,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: var(--color-text-primary);
+  color: #f4f5f7;
 }
 
 .dash-drop__sub {

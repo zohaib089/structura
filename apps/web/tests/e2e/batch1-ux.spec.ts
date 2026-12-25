@@ -141,9 +141,9 @@ test('Urdu RTL: scans rows, sidebar, digest toggle and language list align to th
   await page.getByTestId('avatar-menu-trigger').click()
   const select = page.getByTestId('avatar-locale-select')
   await expect(select).toBeVisible()
-  const brand = (await page.getByTestId('topbar-brand-link').boundingBox())!
-  const bar = (await page.getByTestId('dashboard-topbar').boundingBox())!
-  expect(bar.x + bar.width - (brand.x + brand.width)).toBeLessThan(64)
+  const brand = (await page.getByTestId('sidebar-brand-link').boundingBox())!
+  const sb = (await page.getByTestId('dashboard-sidebar').boundingBox())!
+  expect(sb.x + sb.width - (brand.x + brand.width)).toBeLessThan(64)
   await shot(page, 'sidebar-lang-toggle-ur-rtl')
 })
 

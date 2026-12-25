@@ -217,6 +217,7 @@ function showAllFindings() {
         :tab-label="tabLabel"
         :show-sections="activeTab === 'findings'"
         :fix-suggestions="fixSuggestions"
+        :graph="graph"
         :graph-href="graphHref"
         @update:filters="onFiltersUpdate"
         @show-all="showAllFindings"

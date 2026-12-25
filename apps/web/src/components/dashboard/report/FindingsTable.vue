@@ -12,6 +12,7 @@ import type { ScanReportMessages } from '../../../services/scan-report-messages'
 import SeverityChip from '../../ui/SeverityChip.vue'
 import FixSuggestionDisclosure from './FixSuggestionDisclosure.vue'
 import { fixSuggestionsForFinding, type FindingFixSuggestion } from '../../../services/scan-report-fix-suggestions'
+import type { GraphDocument } from '../../../viewer/graph-types'
 import Button from '../../ui/Button.vue'
 
 const props = withDefaults(
@@ -25,6 +26,7 @@ const props = withDefaults(
     pageSize?: number
   /** Deterministic fix suggestions computed from the scan graph. */
   fixSuggestions?: FindingFixSuggestion[]
+  graph?: GraphDocument | null
   }>(),
   { emptyKind: 'none', pageSize: 50, fixSuggestions: () => [] }
 )
@@ -77,7 +79,7 @@ watch(
           </tr>
         </thead>
         <tbody>
-          <template v-for="finding in paged" :key="finding.id">
+          <template v-for="(finding, findingIndex) in paged" :key="finding.id">
           <tr>
             <td>
               <SeverityChip
@@ -112,6 +114,9 @@ watch(
               <FixSuggestionDisclosure
                 :suggestions="fixSuggestionsForFinding(finding, fixSuggestions)"
                 :messages="messages"
+                :finding="finding"
+                :graph="graph"
+                :default-open="findingIndex === 0"
               />
             </td>
           </tr>

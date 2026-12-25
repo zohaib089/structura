@@ -11,7 +11,7 @@ import { scanReportMessages } from '../../services/scan-report-messages'
 import ScanReportPanel from './ScanReportPanel.vue'
 import { pollScanUntilTerminal } from '../../services/scan-poll'
 import { scanMessages } from '../../services/scan-messages'
-import { openProjectPath, projectScansPath, scanGraphPath, scanOpenPath, scanReportPath } from '../../services/dashboard-routes'
+import { openProjectPath, projectGraphPath, projectScansPath, scanGraphPath, scanReportPath } from '../../services/dashboard-routes'
 import type { WebLocale } from '../../services/locale'
 import OpenProjectPanel from './OpenProjectPanel.vue'
 import ScanListPanel from './ScanListPanel.vue'
@@ -174,12 +174,20 @@ function onScanDeleted(scanId: string) {
 
 function selectScan(scanId: string) {
   selectedScanId.value = scanId
-  insightView.value = 'report'
   const locale = props.locale
   const workspaceId = props.workspaceId
-  const projectId = props.projectId ?? 'default'
   const scan = scans.value.find(row => row.id === scanId)
-  void router.push(scanOpenPath(locale, workspaceId, projectId, scan ?? { id: scanId }))
+  const projectId = scan?.projectId || props.projectId || 'default'
+  void router.push(
+    projectGraphPath(
+      locale,
+      workspaceId,
+      projectId,
+      undefined,
+      scanId,
+      scan?.status === 'failed' ? 'findings' : undefined
+    )
+  )
 }
 
 watch(

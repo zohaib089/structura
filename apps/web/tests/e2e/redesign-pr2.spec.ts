@@ -177,7 +177,8 @@ test('renders full-width 56px top bar, workspace menu, avatar menu, drop zone, p
   await expect(topbar).toBeVisible()
   const topbarBox = await topbar.boundingBox()
   expect(topbarBox).not.toBeNull()
-  expect(topbarBox!.width).toBeGreaterThanOrEqual(1430)
+  const sidebarBox = (await page.getByTestId('dashboard-sidebar').boundingBox())!
+  expect(topbarBox!.width + sidebarBox.width).toBeGreaterThanOrEqual(1430)
   expect(topbarBox!.height).toBeLessThanOrEqual(60)
 
   await expect(page.getByTestId('nav-projects')).toBeVisible()
@@ -206,7 +207,8 @@ test('renders full-width 56px top bar, workspace menu, avatar menu, drop zone, p
 
   await snap(page, 'dashboard-workspace-menu-dark.png')
 
-  // Navigate to Rules via top bar
+  // Close workspace dropdown before clicking sidebar Rules link
+  await page.keyboard.press('Escape')
   await page.getByTestId('nav-rules').click()
   await expect(page.getByTestId('workspace-rules-page')).toBeVisible()
 

@@ -105,10 +105,11 @@ test('dashboard fills full viewport width with 56px top bar and mobile-to-deskto
   const topbar = await box(page.getByTestId('dashboard-topbar'))
   const main = await box(page.locator('.dash-shell__main'))
   const home = await box(page.getByTestId('projects-home'))
-  expect(topbar.width).toBeGreaterThanOrEqual(1430)
+  const sidebarBox = await box(page.getByTestId('dashboard-sidebar'))
+  expect(topbar.width + sidebarBox.width).toBeGreaterThanOrEqual(1430)
   expect(topbar.height).toBeLessThanOrEqual(60)
-  expect(main.width).toBeGreaterThanOrEqual(1430)
-  expect(home.width).toBeGreaterThan(1200)
+  expect(main.width + sidebarBox.width).toBeGreaterThanOrEqual(1430)
+  expect(home.width).toBeGreaterThan(1050)
 
   await snap(page, 'dashboard-expanded-desktop')
 
@@ -117,5 +118,6 @@ test('dashboard fills full viewport width with 56px top bar and mobile-to-deskto
   await expect(page.getByTestId('mobile-nav-drawer')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
   const mainAfterResize = await box(page.locator('.dash-shell__main'))
-  expect(mainAfterResize.width).toBeGreaterThanOrEqual(1430)
+  const sidebarAfterResize = await box(page.getByTestId('dashboard-sidebar'))
+  expect(mainAfterResize.width + sidebarAfterResize.width).toBeGreaterThanOrEqual(1430)
 })

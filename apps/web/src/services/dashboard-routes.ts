@@ -101,11 +101,21 @@ export function scanOpenPath(
     : scanReportPath(locale, workspaceId, projectId, scan.id)
 }
 
-export function projectGraphPath(locale: WebLocale, workspaceId: string, projectId: string, nodePath?: string) {
+export function projectGraphPath(
+  locale: WebLocale,
+  workspaceId: string,
+  projectId: string,
+  nodePath?: string,
+  scanId?: string,
+  view?: 'map' | 'findings' | 'history'
+) {
   const path = `${projectPath(locale, workspaceId, projectId)}/graph`
-  if (!nodePath?.trim()) return path
-  const query = new URLSearchParams({ node: nodePath.replace(/^\/+/, '') })
-  return `${path}?${query.toString()}`
+  const query = new URLSearchParams()
+  if (nodePath?.trim()) query.set('node', nodePath.replace(/^\/+/, ''))
+  if (scanId?.trim()) query.set('scan', scanId.trim())
+  if (view && view !== 'map') query.set('view', view)
+  const qs = query.toString()
+  return qs ? `${path}?${qs}` : path
 }
 
 export function workspaceScansPath(locale: WebLocale, workspaceId: string) {
