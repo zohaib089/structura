@@ -66,10 +66,21 @@ async function loadScans() {
   listLoading.value = true
   listError.value = ''
   try {
-    scans.value = await listScans(props.workspaceId)
+    const allScans = await listScans(props.workspaceId)
+    const scopedProjectId = props.projectId?.trim() || null
+    const hasExplicitProject = Boolean(scopedProjectId && scopedProjectId !== 'default')
+    scans.value = hasExplicitProject
+      ? allScans.filter(scan => scan.projectId === scopedProjectId)
+      : allScans
     trackInFlightScans()
+    if (selectedScanId.value && !scans.value.some(scan => scan.id === selectedScanId.value)) {
+      selectedScanId.value = null
+    }
     if (!selectedScanId.value) {
-      const preferred = props.initialScanId
+      const requested = props.initialScanId && scans.value.some(scan => scan.id === props.initialScanId)
+        ? props.initialScanId
+        : null
+      const preferred = requested
         ?? scans.value.find(scan => scan.status === 'succeeded')?.id
       if (preferred) selectedScanId.value = preferred
     }

@@ -75,6 +75,13 @@ const routeProjectId = computed(() =>
   typeof route.params.projectId === 'string' ? route.params.projectId : ''
 )
 
+const openProjectQueryId = computed(() => {
+  const raw = route.query.projectId
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  return trimmed && trimmed !== 'default' ? trimmed : null
+})
+
 const routeScanId = computed(() => (typeof route.params.scanId === 'string' ? route.params.scanId : ''))
 
 const currentProjectName = computed(() => {
@@ -313,6 +320,7 @@ onMounted(loadDashboard)
             <OpenProjectPanel
               :workspace-id="selectedWorkspaceId"
               :locale="locale"
+              :project-id="openProjectQueryId"
             />
           </section>
 
@@ -350,7 +358,7 @@ onMounted(loadDashboard)
               </div>
               <RouterLink
                 class="project-summary__cta"
-                :to="openProjectPath(locale, selectedWorkspaceId)"
+                :to="{ path: openProjectPath(locale, selectedWorkspaceId), query: routeProjectId ? { projectId: routeProjectId } : undefined }"
               >
                 {{ messages.scanAProject }}
               </RouterLink>

@@ -158,10 +158,13 @@ export async function listScans(workspaceId: string): Promise<Scan[]> {
 export async function createGitScan(
   workspaceId: string,
   url: string,
-  branch?: string
+  branch?: string,
+  projectId?: string | null
 ): Promise<Scan> {
-  const payload: { source: 'git'; url: string; branch?: string } = { source: 'git', url }
+  const payload: { source: 'git'; url: string; branch?: string; project_id?: string } = { source: 'git', url }
   if (branch?.trim()) payload.branch = branch.trim()
+  const scopedProjectId = projectId?.trim()
+  if (scopedProjectId && scopedProjectId !== 'default') payload.project_id = scopedProjectId
   const result = await requestJson(workspacePath(workspaceId), 'POST', payload)
   return parseScan(result.scan)
 }
@@ -169,13 +172,18 @@ export async function createGitScan(
 export async function createUploadScan(
   workspaceId: string,
   archive: Blob,
-  filename: string
+  filename: string,
+  projectId?: string | null
 ): Promise<Scan> {
   const session = getCurrentSession()
   if (!session) throw new Error('Your session has expired. Please sign in again.')
 
   const form = new FormData()
   form.append('source', 'upload')
+  const scopedProjectId = projectId?.trim()
+  if (scopedProjectId && scopedProjectId !== 'default') {
+    form.append('project_id', scopedProjectId)
+  }
   form.append('archive', archive, filename)
 
   const response = await fetch(`/api${workspacePath(workspaceId)}`, {

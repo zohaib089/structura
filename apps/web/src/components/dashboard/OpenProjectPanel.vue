@@ -289,8 +289,17 @@ async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<v
   finishAndNavigate(saved.scan ?? null, saved.scanId)
 }
 
+const scopedProjectId = computed(() => {
+  const id = props.projectId?.trim()
+  return id && id !== 'default' ? id : null
+})
+
 async function startGitScan(payload: { url: string; branch?: string }) {
-  await runAfterCreate(async () => createGitScan(props.workspaceId, payload.url, payload.branch))
+  await runAfterCreate(async () =>
+    scopedProjectId.value
+      ? createGitScan(props.workspaceId, payload.url, payload.branch, scopedProjectId.value)
+      : createGitScan(props.workspaceId, payload.url, payload.branch)
+  )
 }
 
 async function onZipFile(file: File) {
@@ -303,7 +312,11 @@ async function onZipFile(file: File) {
   const paidFallback =
     issue === null
       ? async () => {
-          await runAfterCreate(async () => createUploadScan(props.workspaceId, file, file.name))
+          await runAfterCreate(async () =>
+            scopedProjectId.value
+              ? createUploadScan(props.workspaceId, file, file.name, scopedProjectId.value)
+              : createUploadScan(props.workspaceId, file, file.name)
+          )
         }
       : undefined
 
@@ -317,7 +330,10 @@ async function onFolderFiles(files: File[]) {
       async () => {
         archive = await zipBrowserFiles(files)
       },
-      async () => createUploadScan(props.workspaceId, archive!, archive!.name)
+      async () =>
+        scopedProjectId.value
+          ? createUploadScan(props.workspaceId, archive!, archive!.name, scopedProjectId.value)
+          : createUploadScan(props.workspaceId, archive!, archive!.name)
     )
   })
 }
@@ -340,7 +356,10 @@ async function pickDirectoryHandle() {
         async () => {
           archive = await zipDirectoryHandle(handle, handle.name || 'project')
         },
-        async () => createUploadScan(props.workspaceId, archive!, archive!.name),
+        async () =>
+        scopedProjectId.value
+          ? createUploadScan(props.workspaceId, archive!, archive!.name, scopedProjectId.value)
+          : createUploadScan(props.workspaceId, archive!, archive!.name),
         `Zipping ${handle.name || 'folder'}…`
       )
     })
