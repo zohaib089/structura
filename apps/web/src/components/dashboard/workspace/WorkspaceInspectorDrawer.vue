@@ -214,7 +214,7 @@ function severityClass(severity: string) {
                 data-testid="inspector-copy-fix"
                 @click="emit('copy-fix', item)"
               >
-                <Check v-if="copiedId === item.id" :size="13" aria-hidden="true" />
+                <Check v-if="copiedId === item.id" :size="13" class="am-check-pop" aria-hidden="true" />
                 <Copy v-else :size="13" aria-hidden="true" />
                 <span>{{ copiedId === item.id ? copy.copiedFix : copy.copyFix }}</span>
               </button>

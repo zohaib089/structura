@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
 
       <button
         type="button"
-        class="ws-topbar__rescan"
+        class="ws-topbar__rescan am-cta-sheen"
         data-testid="workspace-rescan-btn"
         :disabled="rescanning"
         @click="emit('rescan')"

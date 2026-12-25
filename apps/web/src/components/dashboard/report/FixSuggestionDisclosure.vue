@@ -78,7 +78,7 @@ onBeforeUnmount(() => clearTimeout(resetTimer))
             data-testid="fix-suggestion-copy"
             @click="copySuggestion(suggestion)"
           >
-            <component :is="copiedId === suggestion.id ? Check : Copy" :size="14" aria-hidden="true" />
+            <component :is="copiedId === suggestion.id ? Check : Copy" :size="14" :class="{ 'am-check-pop': copiedId === suggestion.id }" aria-hidden="true" />
             <span aria-live="polite">
               {{
                 copiedId === suggestion.id
@@ -193,6 +193,10 @@ onBeforeUnmount(() => clearTimeout(resetTimer))
   font-weight: var(--font-weight-regular, 400);
   color: var(--color-text-secondary);
   background: var(--color-surface);
+}
+
+.fix[open] .fix__body {
+  animation: am-fade-up 220ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .fix__body {

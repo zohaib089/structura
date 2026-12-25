@@ -72,17 +72,17 @@ function downloadYaml() {
     </header>
 
     <div class="rules-benefits">
-      <article class="rules-benefit-card">
+      <article class="rules-benefit-card am-fade-up am-spotlight">
         <span class="rules-benefit-card__icon" aria-hidden="true"><Layers :size="18" /></span>
         <h2>{{ copy.rulesBenefitBoundariesTitle }}</h2>
         <p>{{ copy.rulesBenefitBoundariesBody }}</p>
       </article>
-      <article class="rules-benefit-card">
+      <article class="rules-benefit-card am-fade-up am-spotlight">
         <span class="rules-benefit-card__icon" aria-hidden="true"><GitBranch :size="18" /></span>
         <h2>{{ copy.rulesBenefitCyclesTitle }}</h2>
         <p>{{ copy.rulesBenefitCyclesBody }}</p>
       </article>
-      <article class="rules-benefit-card">
+      <article class="rules-benefit-card am-fade-up am-spotlight">
         <span class="rules-benefit-card__icon" aria-hidden="true"><ShieldCheck :size="18" /></span>
         <h2>{{ copy.rulesBenefitCiTitle }}</h2>
         <p>{{ copy.rulesBenefitCiBody }}</p>
@@ -97,11 +97,11 @@ function downloadYaml() {
         </div>
         <div class="rules-starter__actions">
           <button type="button" class="rules-btn rules-btn--ghost" data-testid="rules-copy-yaml" @click="copyYaml">
-            <Check v-if="copied" :size="14" aria-hidden="true" />
+            <Check v-if="copied" :size="14" class="am-check-pop" aria-hidden="true" />
             <Copy v-else :size="14" aria-hidden="true" />
             <span>{{ copied ? copy.rulesCopied : copy.rulesCopyYaml }}</span>
           </button>
-          <button type="button" class="rules-btn rules-btn--primary" data-testid="rules-download-yaml" @click="downloadYaml">
+          <button type="button" class="rules-btn rules-btn--primary am-cta-sheen" data-testid="rules-download-yaml" @click="downloadYaml">
             <Download :size="14" aria-hidden="true" />
             <span>{{ copy.rulesDownloadYaml }}</span>
           </button>
@@ -166,10 +166,11 @@ function downloadYaml() {
 }
 
 .rules-benefit-card {
-  padding: 18px;
+  padding: 20px;
   border-radius: 14px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -200,8 +201,9 @@ function downloadYaml() {
 
 .rules-starter {
   border-radius: 16px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
   overflow: hidden;
 }
 

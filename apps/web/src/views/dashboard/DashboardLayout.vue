@@ -260,7 +260,11 @@ onMounted(loadWorkspaces)
         :retry-label="messages.retry"
         @retry="loadWorkspaces"
       />
-      <RouterView v-else class="shell-route" />
+      <RouterView v-else v-slot="{ Component }">
+        <Transition name="am-panel-swap" mode="out-in">
+          <component :is="Component" class="shell-route" />
+        </Transition>
+      </RouterView>
     </main>
   </div>
 </template>

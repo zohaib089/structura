@@ -176,9 +176,10 @@ function severityClass(severity: string) {
 
     <div v-else class="ws-findings-grid" data-testid="findings-cards-grid">
       <article
-        v-for="item in filtered"
+        v-for="(item, idx) in filtered"
         :key="item.id"
-        class="ws-fcard am-lift"
+        class="ws-fcard am-fade-up am-spotlight"
+        :style="{ '--stagger-delay': Math.min(idx, 8) * 40 + 'ms' }"
         :class="{ 'is-fixed': fixedIds.has(item.id) }"
       >
         <div class="ws-fcard__top">

@@ -92,18 +92,29 @@ const edges = computed(() => {
       stroke-opacity="0.22"
       stroke-width="1"
     />
-    <line
-      v-for="(edge, idx) in edges"
-      :key="idx"
-      :x1="edge.x1"
-      :y1="edge.y1"
-      :x2="edge.x2"
-      :y2="edge.y2"
-      stroke="currentColor"
-      :stroke-opacity="edge.dashed ? 0.22 : 0.16"
-      stroke-width="1"
-      :stroke-dasharray="edge.dashed ? '3 3' : undefined"
-    />
+    <g class="nucleus-art__orbit">
+      <line
+        v-for="(edge, idx) in edges"
+        :key="idx"
+        :x1="edge.x1"
+        :y1="edge.y1"
+        :x2="edge.x2"
+        :y2="edge.y2"
+        stroke="currentColor"
+        :stroke-opacity="edge.dashed ? 0.22 : 0.16"
+        stroke-width="1"
+        :stroke-dasharray="edge.dashed ? '3 3' : undefined"
+      />
+      <!-- Satellite nodes -->
+      <circle
+        v-for="(node, idx) in nodes"
+        :key="`n-${idx}`"
+        :cx="node.x"
+        :cy="node.y"
+        :r="node.r"
+        :fill="node.color"
+      />
+    </g>
     <!-- Center Nucleus core -->
     <circle :cx="cx" :cy="cy" :r="size * (variant === 'hero' ? 0.1 : 0.14)" fill="#12264a" fill-opacity="0.72" />
     <circle
@@ -122,15 +133,7 @@ const edges = computed(() => {
       :r="size * (variant === 'hero' ? 0.032 : 0.05)"
       fill="#e0a040"
     />
-    <!-- Satellite nodes -->
-    <circle
-      v-for="(node, idx) in nodes"
-      :key="`n-${idx}`"
-      :cx="node.x"
-      :cy="node.y"
-      :r="node.r"
-      :fill="node.color"
-    />
+
   </svg>
 </template>
 
@@ -140,16 +143,26 @@ const edges = computed(() => {
   color: #8fb4eb;
 }
 
-.nucleus-art--hero .nucleus-art__core {
-  animation: nucleus-pulse 3.6s ease-in-out infinite;
+.nucleus-art__orbit {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: am-orbit-spin 72s linear infinite;
 }
 
-@keyframes nucleus-pulse {
-  0%, 100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 1;
+.nucleus-art--hero .nucleus-art__orbit {
+  animation-duration: 54s;
+}
+
+.nucleus-art__core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: am-nucleus-pulse 3.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nucleus-art__orbit,
+  .nucleus-art__core {
+    animation: none !important;
   }
 }
 </style>

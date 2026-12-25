@@ -272,3 +272,38 @@
   padding-top: 4px;
   padding-bottom: 4px;
 }
+
+:root[lang="ur"] .divider {
+  font-family: var(--font-family-sans) !important;
+  font-size: 12.5px;
+  line-height: 1.85 !important;
+  padding-block: 6px;
+}
+
+:root[lang="ur"] .divider span {
+  line-height: 1.85 !important;
+  padding-block: 2px;
+}
+
+:root[lang="ur"] .viewer-pill {
+  font-family: var(--font-family-sans) !important;
+  font-size: 13px;
+  line-height: 1.8 !important;
+  block-size: auto !important;
+  min-block-size: 38px;
+  padding: 7px 16px !important;
+}
+
+:root[lang="hi"] .divider {
+  font-family: var(--font-family-sans) !important;
+  line-height: 1.7 !important;
+  padding-block: 5px;
+}
+
+:root[lang="hi"] .viewer-pill {
+  font-family: var(--font-family-sans) !important;
+  line-height: 1.65 !important;
+  block-size: auto !important;
+  min-block-size: 36px;
+  padding: 6px 15px !important;
+}

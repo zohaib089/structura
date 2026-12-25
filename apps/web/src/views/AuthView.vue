@@ -410,7 +410,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         </button>
       </div>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.signingIn : coreMessages.signInToDashboard }}</span>
       </button>
@@ -475,7 +475,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         <span>{{ coreMessages.acceptTerms }}</span>
       </label>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.creatingAccount : accountType === 'enterprise' ? coreMessages.createEnterpriseAccount : coreMessages.createPersonalAccount }}</span>
       </button>
@@ -504,7 +504,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         :message="coreMessages.resetLinkInstructions"
       />
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.sending : verificationSent ? coreMessages.sendAgain : coreMessages.sendResetLink }}</span>
       </button>
@@ -536,7 +536,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       />
       <p class="password-meta">{{ coreMessages.passwordRequirements }}</p>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.updatingPassword : coreMessages.setNewPassword }}</span>
       </button>
@@ -555,7 +555,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         {{ coreMessages.verificationSentTo }} <strong><bdi dir="ltr">{{ email || coreMessages.yourInbox }}</bdi></strong>.
       </p>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.verifying : coreMessages.verifyEmail }}</span>
       </button>
@@ -579,7 +579,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       />
       <AuthField v-model="otpCode" :label="coreMessages.oneTimePassword" :placeholder="coreMessages.enterSixDigitOtp" />
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button am-cta-sheen" type="submit" :disabled="isSubmitting">
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.checkingOtp : coreMessages.verifyOtp }}</span>
       </button>
@@ -834,8 +834,9 @@ button {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  padding-block: 4px;
   color: var(--gray-7, #7d838c);
-  font: 500 11px/1 var(--font-mono, monospace);
+  font: 500 11px/1.5 var(--font-mono, monospace);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }

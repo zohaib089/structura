@@ -671,7 +671,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <Transition name="ws-drawer">
+        <Transition name="am-drawer">
           <WorkspaceInspectorDrawer
             v-if="inspectorOpen"
             :locale="locale"

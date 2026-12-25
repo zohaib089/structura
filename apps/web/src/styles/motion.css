@@ -1,5 +1,5 @@
 /* Atlasmith redesign motion & obsidian glass tokens.
- * All motion is disabled under prefers-reduced-motion: reduce. */
+ * All animations are GPU-composited (transform/opacity) and disabled under prefers-reduced-motion: reduce. */
 
 :root {
   --surface-glass: linear-gradient(180deg, rgb(24 27 32 / 0.92), rgb(17 19 23 / 0.92));
@@ -11,9 +11,15 @@
   --surface-navy-glow:
     radial-gradient(55% 60% at 70% -10%, rgb(18 38 74 / 0.55) 0%, transparent 70%),
     radial-gradient(30% 30% at 18% 8%, rgb(224 160 64 / 0.05), transparent 70%);
+  --spotlight-sheen: radial-gradient(
+    80% 60% at 50% 0%,
+    rgb(212 168 83 / 0.14) 0%,
+    rgb(91 157 255 / 0.05) 45%,
+    transparent 100%
+  );
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-route: 200ms;
-  --dur-enter: 420ms;
+  --dur-route: 220ms;
+  --dur-enter: 440ms;
 }
 
 [data-theme='light'] {
@@ -26,23 +32,29 @@
   --surface-navy-glow:
     radial-gradient(55% 60% at 70% -10%, rgb(18 38 74 / 0.08) 0%, transparent 70%),
     radial-gradient(30% 30% at 18% 8%, rgb(224 160 64 / 0.08), transparent 70%);
+  --spotlight-sheen: radial-gradient(
+    80% 60% at 50% 0%,
+    rgb(212 168 83 / 0.16) 0%,
+    rgb(59 130 246 / 0.04) 50%,
+    transparent 100%
+  );
 }
 
-/* Route fade/slide transition */
+/* Route cross-fade + subtle lift */
 .route-fade-enter-active,
 .route-fade-leave-active {
   transition: opacity var(--dur-route) var(--ease-out-expo), transform var(--dur-route) var(--ease-out-expo);
 }
 .route-fade-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(8px);
 }
 .route-fade-leave-to {
   opacity: 0;
   transform: translateY(-4px);
 }
 
-/* Staggered section & card entrance */
+/* Staggered section, card & row entrance */
 @keyframes am-fade-up {
   from {
     opacity: 0;
@@ -59,42 +71,238 @@
   animation-delay: var(--stagger-delay, 0ms);
 }
 
-/* Subtle Nucleus ambient pulse */
+/* Living Nucleus ambient motion */
 @keyframes am-nucleus-pulse {
   0%, 100% {
-    opacity: 0.72;
+    opacity: 0.76;
     transform: scale(1);
   }
   50% {
     opacity: 1;
-    transform: scale(1.04);
+    transform: scale(1.06);
+  }
+}
+
+@keyframes am-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes am-orbit-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
   }
 }
 
 .am-nucleus-pulse {
-  animation: am-nucleus-pulse 3.6s ease-in-out infinite;
+  animation: am-nucleus-pulse 3.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-/* Interactive hover lift for cards */
+.am-orbit-slow {
+  animation: am-orbit-spin 64s linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
+
+.am-orbit-slower-rev {
+  animation: am-orbit-spin-reverse 88s linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
+
+/* Interactive hover lift & warm-gold spotlight border sheen */
 .am-lift {
-  transition: transform 180ms var(--ease-out-expo), border-color 180ms var(--ease-out-expo), box-shadow 180ms var(--ease-out-expo);
+  transition: transform 200ms var(--ease-out-expo), border-color 200ms var(--ease-out-expo), box-shadow 200ms var(--ease-out-expo);
 }
 .am-lift:hover {
   transform: translateY(-2px);
 }
 
-/* Smooth panel/tab swap */
+.am-spotlight {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 220ms var(--ease-out-expo),
+    border-color 220ms var(--ease-out-expo),
+    box-shadow 220ms var(--ease-out-expo);
+}
+
+.am-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--spotlight-sheen);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease-out-expo);
+}
+
+.am-spotlight:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 42%, var(--surface-glass-border));
+  box-shadow: var(--shadow-glass-sm), 0 0 0 1px rgb(212 168 83 / 0.14);
+}
+
+.am-spotlight:hover::before {
+  opacity: 1;
+}
+
+/* Unified obsidian glass surface for secondary dashboard panels */
+.am-glass-card {
+  border: 1px solid var(--surface-glass-border);
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+}
+
+/* Tactile button press & subtle warm-gold sheen on primary CTAs */
+.am-cta-sheen {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 140ms var(--ease-out-expo),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.am-cta-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.24) 50%, transparent 70%);
+  transform: translateX(-130%);
+  pointer-events: none;
+  transition: transform 520ms var(--ease-out-expo);
+}
+
+.am-cta-sheen:not(:disabled):hover::after {
+  transform: translateX(130%);
+}
+
+.am-cta-sheen:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Checkmark morph pop for copy buttons */
+@keyframes am-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.14) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.am-check-pop {
+  animation: am-check-pop 240ms var(--ease-out-expo) both;
+}
+
+/* Smooth panel / tab swap */
 .am-panel-swap-enter-active,
 .am-panel-swap-leave-active {
-  transition: opacity 160ms var(--ease-out-expo), transform 160ms var(--ease-out-expo);
+  transition: opacity 180ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
 }
 .am-panel-swap-enter-from {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(6px);
 }
 .am-panel-swap-leave-to {
   opacity: 0;
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+}
+
+/* Smooth dropdown / popover transition */
+.am-dropdown-enter-active,
+.am-dropdown-leave-active {
+  transition: opacity 160ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
+  transform-origin: top center;
+}
+.am-dropdown-enter-from,
+.am-dropdown-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
+/* Smooth inline-end inspector drawer slide */
+.am-drawer-enter-active,
+.am-drawer-leave-active {
+  transition: opacity 200ms var(--ease-out-expo), transform 240ms var(--ease-out-expo);
+}
+.am-drawer-enter-from,
+.am-drawer-leave-to {
+  opacity: 0;
+  transform: translateX(18px);
+}
+[dir='rtl'] .am-drawer-enter-from,
+[dir='rtl'] .am-drawer-leave-to {
+  transform: translateX(-18px);
+}
+
+/* Smooth disclosure reveal */
+.am-disclosure-enter-active,
+.am-disclosure-leave-active {
+  transition: opacity 180ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
+}
+.am-disclosure-enter-from,
+.am-disclosure-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Native dialog smooth entrance */
+@keyframes am-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes am-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+dialog[open] {
+  animation: am-dialog-in 200ms var(--ease-out-expo);
+}
+
+dialog[open]::backdrop {
+  animation: am-backdrop-in 180ms ease-out;
+}
+
+/* Animated drop-zone border glow */
+@keyframes am-drop-border-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* Toast slide-in / fade-out transitions */
@@ -116,18 +324,35 @@
   .route-fade-leave-active,
   .am-panel-swap-enter-active,
   .am-panel-swap-leave-active,
+  .am-dropdown-enter-active,
+  .am-dropdown-leave-active,
+  .am-drawer-enter-active,
+  .am-drawer-leave-active,
+  .am-disclosure-enter-active,
+  .am-disclosure-leave-active,
   .toast-slide-enter-active,
   .toast-slide-leave-active,
-  .am-lift {
+  .am-lift,
+  .am-spotlight,
+  .am-spotlight::before,
+  .am-cta-sheen,
+  .am-cta-sheen::after {
     transition: none !important;
   }
   .am-fade-up,
-  .am-nucleus-pulse {
+  .am-nucleus-pulse,
+  .am-orbit-slow,
+  .am-orbit-slower-rev,
+  .am-check-pop,
+  dialog[open],
+  dialog[open]::backdrop {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
-  .am-lift:hover {
+  .am-lift:hover,
+  .am-spotlight:hover,
+  .am-cta-sheen:not(:disabled):active {
     transform: none !important;
   }
 }

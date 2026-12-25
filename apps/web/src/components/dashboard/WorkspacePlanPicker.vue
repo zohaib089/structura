@@ -139,10 +139,11 @@ async function upgrade(plan: PaidPlan): Promise<void> {
     </p>
     <div class="plan-picker__cards">
       <article
-        v-for="item in tiers"
+        v-for="(item, planIdx) in tiers"
         :key="item.id"
-        class="plan-card"
+        class="plan-card am-fade-up am-spotlight"
         :class="{ 'plan-card--highlight': item.highlighted, 'plan-card--current': isCurrent(item.id) }"
+        :style="{ '--stagger-delay': `${planIdx * 65}ms` }"
         :data-testid="'plan-card-' + item.id"
         :aria-labelledby="'plan-card-name-' + item.id"
       >
@@ -184,7 +185,7 @@ async function upgrade(plan: PaidPlan): Promise<void> {
           <button
             type="button"
             class="plan-card__button"
-            :class="[item.id === 'team' ? 'plan-card__button--secondary' : 'plan-card__button--primary', { 'plan-card__button--muted': !configured }]"
+            :class="[item.id === 'team' ? 'plan-card__button--secondary' : 'plan-card__button--primary am-cta-sheen', { 'plan-card__button--muted': !configured }]"
             :aria-disabled="!configured ? 'true' : undefined"
             :disabled="busy !== null"
             :data-testid="'plan-picker-upgrade-' + item.id"
@@ -222,8 +223,8 @@ async function upgrade(plan: PaidPlan): Promise<void> {
 }
 .plan-picker__notice-icon { flex: none; margin-block-start: 2px; color: var(--color-info); }
 .plan-picker__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-4); }
-.plan-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: 24px; border: 1px solid var(--color-border, var(--gray-4)); border-radius: 12px; background: var(--color-surface, transparent); }
-.plan-card--highlight { border-color: var(--color-brand-amber-ui, var(--gray-7)); background: linear-gradient(180deg, var(--surface-brand-soft), transparent 40%), var(--color-surface, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui) 35%, transparent); }
+.plan-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: 24px; border: 1px solid var(--surface-glass-border, var(--color-border)); border-radius: 16px; background: var(--surface-glass); box-shadow: var(--shadow-glass-sm); }
+.plan-card--highlight { border-color: color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 55%, var(--surface-glass-border)); background: linear-gradient(180deg, rgb(212 168 83 / 0.11), transparent 44%), var(--surface-glass); box-shadow: var(--shadow-glass-sm), 0 0 0 1px color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 26%, transparent); }
 .plan-card--current { box-shadow: inset 0 0 0 1px var(--color-brand-amber-ui, var(--gray-7)); }
 .plan-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .plan-card__name { margin: 0; font-size: var(--text-18, 1.125rem); }

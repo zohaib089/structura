@@ -278,7 +278,7 @@ watch(() => props.workspaceId, () => {
             autocomplete="email"
             required
           >
-          <button class="invite-submit" type="submit" :disabled="submitting">
+          <button class="invite-submit am-cta-sheen" type="submit" :disabled="submitting">
             <HexLoader v-if="submitting" size="sm" :label="messages.sendInvitation" hide-label inline :delay="0" :min-visible="0" />
             {{ messages.sendInvitation }}
           </button>
@@ -535,9 +535,10 @@ watch(() => props.workspaceId, () => {
 
 .members-card {
   min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--r-md);
-  background: var(--color-surface);
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
   overflow: hidden;
 }
 
@@ -573,6 +574,11 @@ watch(() => props.workspaceId, () => {
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border-block-end: 1px solid var(--color-border);
+  transition: background-color 150ms ease;
+}
+
+.team-item:hover {
+  background: color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 5%, transparent);
 }
 
 .team-item:last-child {
