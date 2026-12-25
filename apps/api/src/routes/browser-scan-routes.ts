@@ -12,6 +12,7 @@ import {
 } from '../services/browser-graph-worker.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { recordScanCreated } from '../services/workspace-audit.js'
+import { PROJECT_NOT_FOUND, projectBelongsToWorkspace } from '../services/project-ownership.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
@@ -347,6 +348,7 @@ export function registerBrowserScanRoutes(
         log: options.log ?? (message => request.log.warn(message))
       })
       const inserted = await database.transaction(async query => {
+        if (projectId && !(await projectBelongsToWorkspace(query, workspaceId, projectId))) return 'not-found' as const
         if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
         if (durable && rawKey) {
           // Lock the workspace row so concurrent duplicate Idempotency-Key requests serialize cleanly.
@@ -381,6 +383,7 @@ export function registerBrowserScanRoutes(
         }
         return created
       })
+      if (inserted === 'not-found') return reply.code(404).send(PROJECT_NOT_FOUND)
       if (!inserted) return fail(reply, 404, 'Project not found.')
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       const scan = serializeScan(inserted.rows[0] as never)
