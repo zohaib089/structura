@@ -425,7 +425,7 @@ onMounted(loadDashboard)
                 </p>
                 <RouterLink
                   v-if="selectedWorkspaceId"
-                  class="settings-members-link"
+                  class="settings-members-link am-cta-sheen"
                   :to="workspaceMembersPath(locale, selectedWorkspaceId)"
                   data-testid="settings-manage-members"
                 >
@@ -610,10 +610,11 @@ onMounted(loadDashboard)
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-4, 1rem);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--r-md, 8px);
-  background: var(--color-surface);
+  padding: 20px;
+  border: 1px solid var(--surface-glass-border, var(--color-border-strong));
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
 }
 
 .settings-access__title {

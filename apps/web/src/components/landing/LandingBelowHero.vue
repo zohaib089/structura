@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
       <!-- 3-step core loop -->
       <ol class="bh-loop" :aria-label="copy.eyebrow">
         <template v-for="(step, idx) in copy.steps" :key="step.num">
-          <li class="bh-step am-fade-up am-lift" :style="{ '--stagger-delay': `${idx * 70}ms` }">
+          <li class="bh-step am-fade-up am-spotlight" :style="{ '--stagger-delay': `${idx * 70}ms` }">
             <span class="bh-step__num">{{ step.num }}</span>
             <div class="bh-step__body">
               <h3>{{ step.title }}</h3>
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
                 data-testid="landing-copy-fix"
                 @click="handleCopyFix"
               >
-                <Check v-if="copied" :size="14" aria-hidden="true" />
+                <Check v-if="copied" :size="14" class="am-check-pop" aria-hidden="true" />
                 <Copy v-else :size="14" aria-hidden="true" />
                 <span>{{ copied ? copy.copiedFix : copy.copyFix }}</span>
               </button>
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
 
       <!-- Bottom 2-column band: Local-first privacy + Quiet pricing strip -->
       <section class="bh-bottom" aria-label="Privacy and pricing">
-        <div class="bh-panel bh-privacy am-fade-up am-lift">
+        <div class="bh-panel bh-privacy am-fade-up am-spotlight">
           <h3 class="bh-privacy__title">{{ copy.privacyTitle }}</h3>
           <p class="bh-privacy__body">{{ copy.privacyBody }}</p>
           <div class="bh-privacy__pills">
@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="bh-panel bh-pricing am-fade-up am-lift" style="--stagger-delay: 80ms">
+        <div class="bh-panel bh-pricing am-fade-up am-spotlight" style="--stagger-delay: 80ms">
           <div class="bh-pricing__copy">
             <span class="bh-micro-label">{{ copy.pricingEyebrow }}</span>
             <h3 class="bh-pricing__title">
@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
             <p class="bh-pricing__body">{{ copy.pricingBody }}</p>
           </div>
           <div class="bh-pricing__ctas">
-            <RouterLink :to="links.viewer.value" class="bh-btn bh-btn--amber" data-testid="below-hero-try-viewer">
+            <RouterLink :to="links.viewer.value" class="bh-btn bh-btn--amber am-cta-sheen" data-testid="below-hero-try-viewer">
               {{ copy.tryViewer }}
             </RouterLink>
             <RouterLink :to="links.pricing.value" class="bh-btn bh-btn--ghost" data-testid="below-hero-see-pricing">

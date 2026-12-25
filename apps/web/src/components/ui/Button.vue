@@ -75,10 +75,30 @@ const isDisabled = computed(() => props.disabled || props.loading)
   padding-inline: var(--space-4);
 }
 
+.ui-button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
 .ui-button--primary {
+  position: relative;
+  overflow: hidden;
   background: var(--button-primary-bg);
   color: var(--button-primary-fg);
   border-color: var(--button-primary-border);
+}
+
+.ui-button--primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+  transform: translateX(-130%);
+  pointer-events: none;
+  transition: transform 520ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.ui-button--primary:not(:disabled):hover::after {
+  transform: translateX(130%);
 }
 
 .ui-button--primary:not(:disabled):hover {
@@ -136,6 +156,12 @@ const isDisabled = computed(() => props.disabled || props.loading)
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-button:not(:disabled):active {
+    transform: none;
+  }
+  .ui-button--primary::after {
+    transition: none;
+  }
   .ui-button__spinner {
     animation: none;
     border-inline-end-color: currentColor;

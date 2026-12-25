@@ -184,11 +184,16 @@ watch(() => props.workspaceId, () => void load())
 .billing-stat {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border, var(--gray-4));
-  border-radius: var(--r-md, 10px);
-  background: var(--color-surface, transparent);
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+  transition: border-color 180ms var(--ease-out-expo, ease), transform 180ms var(--ease-out-expo, ease);
+}
+.billing-stat:hover {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 36%, var(--surface-glass-border));
 }
 .billing-panel__grid dt {
   font-size: var(--text-12, 0.75rem);
@@ -246,9 +251,11 @@ watch(() => props.workspaceId, () => void load())
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 10px 12px;
-  border: 1px solid var(--color-border, var(--gray-4));
-  border-radius: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  border-radius: 12px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
 }
 .billing-panel__banner p {
   margin: 0;

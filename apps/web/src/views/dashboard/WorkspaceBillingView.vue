@@ -30,7 +30,13 @@ const messages = computed(() => dashboardMessages(props.locale))
 <style scoped>
 .billing-section {
   display: grid;
-  gap: 12px;
+  gap: 16px;
+}
+.billing-section .eyebrow {
+  color: var(--color-brand-amber-ui, #e0a040);
+  font: 500 11.5px/1.3 var(--font-mono, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .billing-section > p {
   margin: 0;

@@ -73,7 +73,7 @@ const constellationNodes: ConstellationNode[] = [
           </defs>
           <rect width="640" height="520" fill="url(#authGlow)" />
           <circle :cx="CX" :cy="CY" r="95" stroke="#2a4a80" stroke-opacity="0.45" />
-          <circle :cx="CX" :cy="CY" r="175" stroke="#2a4a80" stroke-opacity="0.3" stroke-dasharray="3 5" />
+          <circle class="constellation-ring" :cx="CX" :cy="CY" r="175" stroke="#2a4a80" stroke-opacity="0.34" stroke-dasharray="3 5" />
           <circle :cx="CX" :cy="CY" r="245" stroke="#2a4a80" stroke-opacity="0.18" />
 
           <line
@@ -98,7 +98,7 @@ const constellationNodes: ConstellationNode[] = [
           />
           <circle :cx="CX" :cy="CY" r="26" fill="#12264a" stroke="#4a6fa8" stroke-width="1.8" />
           <circle :cx="CX" :cy="CY" r="15" fill="#0e1d38" stroke="#4a6fa8" stroke-opacity="0.65" />
-          <circle :cx="CX" :cy="CY" r="6.5" fill="#e0a040" />
+          <circle class="am-nucleus-pulse" :cx="CX" :cy="CY" r="6.5" fill="#e0a040" />
         </svg>
       </div>
       <div class="brand-panel__fade" aria-hidden="true" />
@@ -424,19 +424,31 @@ const constellationNodes: ConstellationNode[] = [
   justify-content: center;
 }
 
+.constellation-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: am-orbit-spin 84s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constellation-ring {
+    animation: none !important;
+  }
+}
+
 .viewer-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  block-size: 30px;
-  padding: 0 13px;
+  min-block-size: 34px;
+  padding: 6px 15px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #3fb950 38%, var(--gray-4, #2a2f36));
   background: rgb(63 185 80 / 0.08);
   color: #9fd8a8;
-  font: 500 12px/1 var(--font-mono, monospace);
+  font: 500 12px/1.45 var(--font-mono, monospace);
   text-decoration: none;
-  transition: background 150ms ease, border-color 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms var(--ease-out-expo, ease);
 }
 
 .viewer-pill:hover {

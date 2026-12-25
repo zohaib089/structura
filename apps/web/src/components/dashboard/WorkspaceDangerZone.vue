@@ -221,12 +221,11 @@ async function confirmDelete() {
 .settings-danger {
   display: grid;
   gap: var(--space-4);
-  margin-block-start: var(--space-5);
-  padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface));
-  text-align: start;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 42%, var(--surface-glass-border, var(--color-border)));
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(249 112 102 / 0.08), transparent 55%), var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
 }
 
 .settings-danger__row {

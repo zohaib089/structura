@@ -235,7 +235,15 @@ async function revoke(id: string) {
 </template>
 
 <style scoped>
-.tokens { margin-block-start: var(--space-5, 1.25rem); padding: var(--space-4, 1rem); border: 1px solid var(--color-border-strong); border-radius: var(--r-md, 8px); background: var(--color-surface); color: var(--color-text-primary); }
+.tokens {
+  margin-block-start: var(--space-5, 1.25rem);
+  padding: 20px;
+  border: 1px solid var(--surface-glass-border, var(--color-border-strong));
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+  color: var(--color-text-primary);
+}
 .tokens__title { margin: 0 0 var(--space-1); font-size: 1.0625rem; }
 .tokens__subtitle { margin: var(--space-4, 1rem) 0 var(--space-2); font-size: 0.9375rem; }
 .tokens__form .tokens__subtitle { margin-block-start: 0; }

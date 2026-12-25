@@ -223,7 +223,7 @@ watch(
         <p>{{ messages.hubDescription }}</p>
       </div>
       <RouterLink
-        class="hub-header__cta"
+        class="hub-header__cta am-cta-sheen"
         :to="openProjectPath(locale, workspaceId)"
         data-testid="scans-new-scan-cta"
       >
@@ -415,12 +415,13 @@ watch(
 }
 
 .insight-tab {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  border-radius: 10px;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-surface);
+  background: var(--surface-glass);
   cursor: pointer;
   font: inherit;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .insight-tab.active {

@@ -124,6 +124,14 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
         <button type="button" class="toast-item__dismiss" :aria-label="toast.dismissLabel" @click="dismiss(toast.id)">
           <X :size="16" aria-hidden="true" />
         </button>
+        <span
+          v-if="toast.duration && toast.duration > 0"
+          :key="toast.revision"
+          class="toast-item__progress"
+          data-testid="toast-progress"
+          aria-hidden="true"
+          :style="{ '--toast-duration': toast.duration + 'ms' }"
+        />
       </article>
     </TransitionGroup>
     <button
@@ -165,6 +173,7 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
 .toast-item {
   --toast-accent: #6cb6ff;
   position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -266,7 +275,36 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
   background: var(--gray-3);
 }
 
-/* 150ms slide/fade; none under reduced motion. */
+.toast-item__progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: linear-gradient(90deg, var(--toast-accent), color-mix(in srgb, var(--toast-accent) 45%, transparent));
+  transform-origin: left center;
+  animation: toast-progress-shrink var(--toast-duration, 5000ms) linear forwards;
+}
+
+[dir='rtl'] .toast-item__progress {
+  transform-origin: right center;
+}
+
+.toast-item:hover .toast-item__progress,
+.toast-item:focus-within .toast-item__progress {
+  animation-play-state: paused;
+}
+
+@keyframes toast-progress-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Smooth slide/fade + list reflow; none under reduced motion. */
+.toast-move,
 .toast-enter-active,
 .toast-leave-active {
   transition: opacity 200ms var(--ease-out-expo, ease), transform 220ms var(--ease-out-expo, ease);
@@ -299,6 +337,10 @@ function onFocusOut(event: FocusEvent, toast: ToastItem) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toast-item__progress {
+    animation: none;
+    opacity: 0.45;
+  }
   .toast-enter-active,
   .toast-leave-active {
     transition: none;

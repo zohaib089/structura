@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
         <div class="dash-drop__actions">
           <button
             type="button"
-            class="dash-btn dash-btn--amber"
+            class="dash-btn dash-btn--amber am-cta-sheen"
             data-testid="dropzone-choose-folder"
             :disabled="scanBusy"
             @click="onChooseFolder"
@@ -754,7 +754,7 @@ onBeforeUnmount(() => {
       <article
         v-for="(card, idx) in projectCards"
         :key="card.project.id"
-        class="dash-card"
+        class="dash-card am-fade-up am-spotlight"
         :style="{ '--card-idx': idx }"
         data-testid="project-card"
       >
@@ -932,6 +932,20 @@ onBeforeUnmount(() => {
     radial-gradient(60% 120% at 85% 50%, rgb(91 157 255 / 0.14), transparent 75%),
     linear-gradient(180deg, #ffffff, #f6f8fb);
   box-shadow: 0 10px 30px rgb(15 23 42 / 0.06);
+}
+
+.dash-drop:hover {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #e0a040) 42%, var(--surface-glass-border));
+}
+
+.dash-drop:hover .dash-drop__frame {
+  border-color: color-mix(in srgb, var(--color-brand-amber-ui, #e0a040) 48%, transparent);
+  animation: am-drop-border-pulse 2.2s ease-in-out infinite;
+}
+
+.dash-drop.is-drag-active .dash-drop__frame {
+  border-color: var(--color-brand-amber-ui, #e0a040);
+  animation: am-drop-border-pulse 1.1s ease-in-out infinite;
 }
 
 .dash-drop.is-drag-active {

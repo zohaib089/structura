@@ -164,8 +164,15 @@ function formatDate(value: string) {
 <style scoped>
 .scan-list {
   display: grid;
-  gap: var(--space-3);
-  min-width: 0;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  border-radius: 14px;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+  overflow: hidden;
 }
 
 .list-heading {
