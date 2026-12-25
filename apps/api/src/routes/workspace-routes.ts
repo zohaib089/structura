@@ -1,3 +1,4 @@
+import { hasBlockingStripeSubscription } from '../services/workspace-delete-guard.js'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 
@@ -189,7 +190,10 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
     }
     // Every table referencing workspaces(id) (or its projects/scans) cascades, so deleting the row is enough.
     const outcome = await database.transaction(async query => {
-      const exists = await query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [workspaceId])
+      const exists = await query(
+        'SELECT id, stripe_subscription_id, billing_status FROM workspaces WHERE id = $1 FOR UPDATE',
+        [workspaceId]
+      )
       if (!exists.rows[0]) return 'missing' as const
       // Serialize this owner's deletions so two concurrent deletes cannot both pass the last-workspace check.
       await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`workspace-delete:${userId}`])
@@ -202,12 +206,21 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         [userId, workspaceId]
       )
       if (!owned.rows[0]) return 'last' as const
+      // Checked on the locked row, so a concurrent billing webhook cannot slip in between check and delete.
+      if (hasBlockingStripeSubscription(exists.rows[0])) return 'subscription' as const
       await query('DELETE FROM workspaces WHERE id = $1', [workspaceId])
       return 'deleted' as const
     })
     if (outcome === 'missing') return reply.code(404).send({ success: false, code: 'NOT_FOUND', message: 'Workspace not found.' })
     if (outcome === 'forbidden') {
       return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Only the workspace owner can delete a workspace.' })
+    }
+    if (outcome === 'subscription') {
+      return reply.code(409).send({
+        success: false,
+        code: 'ACTIVE_SUBSCRIPTION',
+        message: "Cancel this workspace's active subscription in Plan & billing before deleting the workspace."
+      })
     }
     if (outcome === 'last') {
       return reply.code(409).send({
