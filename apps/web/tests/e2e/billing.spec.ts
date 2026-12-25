@@ -254,7 +254,7 @@ test('Plan & billing shows plan, status, renewal and usage, and open the billing
   await page.getByTestId('billing-manage').click()
   await expect.poll(() => calls.portal.length).toBe(1)
   expect(String(calls.portal[0].returnUrl)).toMatch(/\/en\/w\/workspace-1\/billing$/)
-  expect(await billingUrls(page)).toEqual(['https://billing.stripe.com/p/session/e2e'])
+  await expect.poll(() => billingUrls(page)).toEqual(['https://billing.stripe.com/p/session/e2e'])
 })
 
 test('a Free workspace picks Pro or Team inside the dashboard and checkout returns to Plan & billing', async ({ page }) => {

@@ -124,14 +124,14 @@ test('Architecture tab shows drift suggestions with the config snippet (light)',
   await page.screenshot(shot('scan-report-fix-suggestions-light.png'))
 })
 
-test('Light mode findings also render the expanded suggestion', async ({ page }) => {
+test('Light mode findings render the top suggestion expanded by default with a code diff', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await mockApi(page, 'light')
   await page.goto(tabPath('en', 'findings'))
-  const toggle = page.getByTestId('fix-suggestion-toggle').first()
-  await expect(toggle).toBeVisible({ timeout: 15000 })
-  await toggle.click()
-  await expect(page.getByTestId('fix-suggestion').first()).toHaveAttribute('open', '')
+  const first = page.getByTestId('fix-suggestion').first()
+  await expect(first).toBeVisible({ timeout: 15000 })
+  await expect(first).toHaveAttribute('open', '')
+  await expect(first.getByTestId('fix-suggestion-diff')).toBeVisible()
 })
 
 test('Urdu renders suggested fixes right to left with LTR code', async ({ page }) => {

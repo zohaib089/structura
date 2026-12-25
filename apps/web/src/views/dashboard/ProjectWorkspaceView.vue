@@ -140,7 +140,7 @@ const severityCounts = computed(() =>
 const fixSuggestions = computed(() => computeFixSuggestions(graphDocument.value))
 
 const workspaceFindings = computed(() =>
-  buildWorkspaceFindings(findings.value, fixSuggestions.value, copy.value)
+  buildWorkspaceFindings(findings.value, fixSuggestions.value, copy.value, graphDocument.value)
 )
 
 const reportLink = computed(() => {
@@ -453,6 +453,11 @@ async function handleLogout() {
 }
 
 watch(() => route.query.view, syncTabFromQuery, { immediate: true })
+watch(() => route.query.scan, raw => {
+  if (typeof raw === 'string' && raw.trim() && raw.trim() !== activeScanId.value && scans.value.some(s => s.id === raw.trim())) {
+    void loadGraphForScan(raw.trim())
+  }
+})
 watch(
   () => [props.workspaceId, props.projectId] as const,
   () => {

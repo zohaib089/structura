@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { WEB_LOCALES } from '../../src/services/locale'
 import { dashboardHomeMessages } from '../../src/services/dashboard-home-messages'
+import DashboardSidebar from '../../src/components/dashboard/DashboardSidebar.vue'
 import DashboardTopBar from '../../src/components/dashboard/DashboardTopBar.vue'
 
 describe('Redesign PR 2 — i18n parity & typography', () => {
@@ -37,12 +38,12 @@ describe('Redesign PR 2 — i18n parity & typography', () => {
   })
 })
 
-describe('DashboardTopBar', () => {
+describe('DashboardSidebar & DashboardTopBar', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
 
-  it('renders 3 primary nav links, workspace admin dropdown, and avatar menu', async () => {
+  it('renders persistent sidebar navigation, workspace switcher, and top bar avatar/search', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }]
@@ -50,7 +51,7 @@ describe('DashboardTopBar', () => {
     await router.push('/en/w/ws-1')
     await router.isReady()
 
-    const wrapper = mount(DashboardTopBar, {
+    const sidebar = mount(DashboardSidebar, {
       props: {
         locale: 'en',
         homeTo: '/en/w/ws-1',
@@ -71,6 +72,35 @@ describe('DashboardTopBar', () => {
         upgradeHref: '/en/w/ws-1/billing',
         workspaces: [{ id: 'ws-1', name: 'Acme workspace', to: '/en/w/ws-1', roleLabel: 'Owner' }],
         currentWorkspaceId: 'ws-1',
+        collapsed: false,
+        mobileOpen: false,
+        userName: 'Zohaib',
+        userEmail: 'zohaib@example.test'
+      },
+      global: { plugins: [router] }
+    })
+
+    expect(sidebar.get('[data-testid="nav-projects"]').text()).toBe('Projects')
+    expect(sidebar.get('[data-testid="nav-scans"]').text()).toBe('Scans')
+    expect(sidebar.get('[data-testid="nav-rules"]').text()).toBe('Rules')
+    expect(sidebar.get('[data-testid="nav-members"]').attributes('href')).toBe('/en/w/ws-1/members')
+    expect(sidebar.get('[data-testid="nav-activity"]').attributes('href')).toBe('/en/w/ws-1/activity')
+    expect(sidebar.get('[data-testid="nav-settings"]').attributes('href')).toBe('/en/w/ws-1/settings')
+    expect(sidebar.get('[data-testid="nav-billing"]').attributes('href')).toBe('/en/w/ws-1/billing')
+    expect(sidebar.get('[data-testid="workspace-plan-badge"]').text()).toBe('Free')
+
+    await sidebar.get('[data-testid="workspace-menu-trigger"]').trigger('click')
+    expect(sidebar.find('[data-testid="workspace-menu-panel"]').exists()).toBe(true)
+    sidebar.unmount()
+
+    const topbar = mount(DashboardTopBar, {
+      props: {
+        locale: 'en',
+        homeTo: '/en/w/ws-1',
+        scanTo: '/en/w/ws-1/new',
+        workspaceName: 'Acme workspace',
+        currentSectionLabel: 'Projects',
+        mobileOpen: false,
         userName: 'Zohaib',
         userEmail: 'zohaib@example.test',
         searchQuery: ''
@@ -78,28 +108,12 @@ describe('DashboardTopBar', () => {
       global: { plugins: [router] }
     })
 
-    expect(wrapper.get('[data-testid="nav-projects"]').text()).toBe('Projects')
-    expect(wrapper.get('[data-testid="nav-scans"]').text()).toBe('Scans')
-    expect(wrapper.get('[data-testid="nav-rules"]').text()).toBe('Rules')
+    await topbar.get('[data-testid="avatar-menu-trigger"]').trigger('click')
+    expect(topbar.find('[data-testid="avatar-menu-panel"]').exists()).toBe(true)
+    expect(topbar.findAll('[data-testid="avatar-locale-select"] option')).toHaveLength(10)
 
-    // Open Workspace menu
-    await wrapper.get('[data-testid="workspace-menu-trigger"]').trigger('click')
-    expect(wrapper.find('[data-testid="workspace-menu-panel"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="nav-members"]').attributes('href')).toBe('/en/w/ws-1/members')
-    expect(wrapper.get('[data-testid="nav-activity"]').attributes('href')).toBe('/en/w/ws-1/activity')
-    expect(wrapper.get('[data-testid="nav-settings"]').attributes('href')).toBe('/en/w/ws-1/settings')
-    expect(wrapper.get('[data-testid="nav-billing"]').attributes('href')).toBe('/en/w/ws-1/billing')
-    expect(wrapper.get('[data-testid="workspace-plan-badge"]').text()).toBe('Free')
-
-    // Open Avatar menu (closes workspace menu)
-    await wrapper.get('[data-testid="avatar-menu-trigger"]').trigger('click')
-    expect(wrapper.find('[data-testid="workspace-menu-panel"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="avatar-menu-panel"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="avatar-locale-select"] option')).toHaveLength(10)
-
-    // Quick search emits update
-    await wrapper.get('[data-testid="topbar-search"]').setValue('shop')
-    expect(wrapper.emitted('update:searchQuery')?.[0]).toEqual(['shop'])
-    wrapper.unmount()
+    await topbar.get('[data-testid="topbar-search"]').setValue('shop')
+    expect(topbar.emitted('update:searchQuery')?.[0]).toEqual(['shop'])
+    topbar.unmount()
   })
 })

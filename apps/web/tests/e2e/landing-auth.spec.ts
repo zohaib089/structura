@@ -224,8 +224,7 @@ test('auth card fits a mobile viewport without horizontal overflow', async ({ pa
 
 /** Members/Settings moved from the sidebar into the top-bar Workspace menu. */
 async function openWorkspaceAdmin(page: Page, testId: 'nav-members' | 'nav-settings') {
-  await page.getByTestId('workspace-menu-trigger').click()
-  await page.getByTestId('workspace-menu-panel').getByTestId(testId).click()
+  await page.getByTestId(testId).click()
 }
 
 test('dashboard displays real workspace and project states instead of fabricated metrics', async ({ page }) => {

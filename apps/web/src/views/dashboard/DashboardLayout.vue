@@ -4,15 +4,18 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { PLAN_NAMES } from '../../config/pricing'
 import { checkoutReturnFrom } from '../../services/billing'
 import { useRoute, useRouter } from 'vue-router'
+import DashboardSidebar from '../../components/dashboard/DashboardSidebar.vue'
 import DashboardTopBar, { type TopBarNavItem, type TopBarWorkspaceItem } from '../../components/dashboard/DashboardTopBar.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
 import HexLoader from '../../components/ui/HexLoader.vue'
+import { storageKey } from '../../../../../packages/brand/src/brand'
 import { getCurrentSession, logoutUser } from '../../services/auth'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale } from '../../services/locale'
 import { listWorkspaces, type Workspace } from '../../services/workspaces'
 import {
+  openProjectPath,
   rememberLastWorkspaceId,
   workspaceActivityPath,
   workspaceBillingPath,
@@ -23,6 +26,8 @@ import {
   workspaceSettingsPath
 } from '../../services/dashboard-routes'
 
+const SIDEBAR_PREF_KEY = storageKey('dashboard-sidebar-collapsed')
+
 const route = useRoute()
 const router = useRouter()
 const session = getCurrentSession()
@@ -30,6 +35,18 @@ const workspaces = ref<Workspace[]>([])
 const loading = ref(true)
 const loadError = ref('')
 const searchQuery = ref('')
+const mobileNavOpen = ref(false)
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_PREF_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+const sidebarCollapsedPref = ref(readSidebarCollapsed())
+const workspaceRailOverride = ref<boolean | null>(null)
 
 const locale = computed(() => {
   const routeLocale = route.params.locale
@@ -67,6 +84,12 @@ const upgradeHref = computed(() =>
 const workspaceHomePath = computed(() =>
   workspaceParam.value && workspaceParam.value !== 'pending'
     ? workspaceRootPath(locale.value, workspaceParam.value)
+    : undefined
+)
+
+const quickScanPath = computed(() =>
+  workspaceParam.value && workspaceParam.value !== 'pending'
+    ? openProjectPath(locale.value, workspaceParam.value)
     : undefined
 )
 
@@ -137,6 +160,16 @@ const adminNav = computed(() => {
   }
 })
 
+const currentSectionLabel = computed(() => {
+  const activePrimary = primaryNav.value.find(item => item.active)
+  if (activePrimary) return activePrimary.label
+  if (adminNav.value.members.active) return adminNav.value.members.label
+  if (adminNav.value.activity.active) return adminNav.value.activity.label
+  if (adminNav.value.billing.active) return adminNav.value.billing.label
+  if (adminNav.value.settings.active) return adminNav.value.settings.label
+  return messages.value.projects
+})
+
 const topBarWorkspaces = computed<TopBarWorkspaceItem[]>(() =>
   workspaces.value.map(workspace => ({
     id: workspace.id,
@@ -156,6 +189,31 @@ const flushContent = computed(() => isProjectWorkspace.value)
 const fillContent = computed(
   () => route.name === 'project-graph' || (route.name === 'scan-report' && scanTab.value === 'graph')
 )
+
+// On Project Workspace, auto-collapse to the sleek 64px icon rail so the Nucleus map stays wide;
+// user can still toggle it open/closed at any time.
+const effectiveSidebarCollapsed = computed(() =>
+  isProjectWorkspace.value
+    ? (workspaceRailOverride.value ?? true)
+    : sidebarCollapsedPref.value
+)
+
+function toggleSidebarCollapse() {
+  if (isProjectWorkspace.value) {
+    workspaceRailOverride.value = !effectiveSidebarCollapsed.value
+    return
+  }
+  sidebarCollapsedPref.value = !sidebarCollapsedPref.value
+  try {
+    localStorage.setItem(SIDEBAR_PREF_KEY, sidebarCollapsedPref.value ? '1' : '0')
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+watch(isProjectWorkspace, inWorkspace => {
+  if (!inWorkspace) workspaceRailOverride.value = null
+})
 
 async function loadWorkspaces() {
   loading.value = true
@@ -222,8 +280,8 @@ onMounted(loadWorkspaces)
 <template>
   <div class="dash-shell" data-testid="dashboard-shell">
     <a class="skip-link" href="#app-main-content">{{ messages.skipToContent }}</a>
-    <DashboardTopBar
-      v-if="!isProjectWorkspace"
+
+    <DashboardSidebar
       :locale="locale"
       :home-to="workspaceHomePath"
       :primary-nav="primaryNav"
@@ -234,79 +292,107 @@ onMounted(loadWorkspaces)
       :upgrade-href="upgradeHref"
       :workspaces="topBarWorkspaces"
       :current-workspace-id="workspaceParam"
+      :collapsed="effectiveSidebarCollapsed"
+      :mobile-open="mobileNavOpen"
       :user-name="session?.user?.fullName ?? ''"
       :user-email="session?.user?.email ?? ''"
-      :search-query="searchQuery"
-      @update:search-query="searchQuery = $event"
+      @toggle-collapse="toggleSidebarCollapse"
+      @close-mobile="mobileNavOpen = false"
       @logout="handleLogout"
     />
 
-    <main
-      id="app-main-content"
-      class="dash-shell__main"
-      :class="{
-        'dash-shell__main--flush': flushContent,
-        'dash-shell__main--fill': fillContent
-      }"
-      tabindex="-1"
-    >
-      <div v-if="loading" class="dash-shell__loading" role="status" :aria-label="messages.loadingWorkspaces">
-        <HexLoader :label="messages.loadingWorkspaces" />
-      </div>
-      <ErrorState
-        v-else-if="loadError"
-        :title="messages.loadWorkspaceError"
-        :detail="loadError"
-        :retry-label="messages.retry"
-        @retry="loadWorkspaces"
+    <div class="dash-shell__body">
+      <DashboardTopBar
+        v-if="!isProjectWorkspace"
+        :locale="locale"
+        :home-to="workspaceHomePath"
+        :scan-to="quickScanPath"
+        :workspace-name="selectedWorkspace?.name ?? messages.loadingWorkspaces"
+        :current-section-label="currentSectionLabel"
+        :mobile-open="mobileNavOpen"
+        :user-name="session?.user?.fullName ?? ''"
+        :user-email="session?.user?.email ?? ''"
+        :search-query="searchQuery"
+        @update:search-query="searchQuery = $event"
+        @toggle-mobile="mobileNavOpen = !mobileNavOpen"
+        @logout="handleLogout"
       />
-      <RouterView v-else v-slot="{ Component }">
-        <Transition name="am-panel-swap" mode="out-in">
-          <component :is="Component" class="shell-route" />
-        </Transition>
-      </RouterView>
-    </main>
+
+      <main
+        id="app-main-content"
+        class="dash-shell__main"
+        :class="{
+          'dash-shell__main--flush': flushContent,
+          'dash-shell__main--fill': fillContent
+        }"
+        tabindex="-1"
+      >
+        <div v-if="loading" class="dash-shell__loading" role="status" :aria-label="messages.loadingWorkspaces">
+          <HexLoader :label="messages.loadingWorkspaces" />
+        </div>
+        <ErrorState
+          v-else-if="loadError"
+          :title="messages.loadWorkspaceError"
+          :detail="loadError"
+          :retry-label="messages.retry"
+          @retry="loadWorkspaces"
+        />
+        <RouterView v-else v-slot="{ Component }">
+          <Transition name="am-panel-swap" mode="out-in">
+            <component :is="Component" class="shell-route" />
+          </Transition>
+        </RouterView>
+      </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .dash-shell {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   min-height: 100vh;
   width: 100%;
   background: var(--color-canvas);
   color: var(--color-text-primary);
 }
 
+.dash-shell__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 100vh;
+}
+
 .skip-link {
-  position: absolute;
-  inset-inline-start: -9999px;
-  top: 0;
+  position: fixed;
+  inset-inline-start: 16px;
+  top: 8px;
   z-index: 100;
   padding: 8px 14px;
+  border-radius: 6px;
   background: var(--color-brand-amber-ui, #e0a040);
   color: #0b0d10;
   font-weight: 600;
   text-decoration: none;
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .skip-link:focus {
-  inset-inline-start: 16px;
-  top: 8px;
-  border-radius: 6px;
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .dash-shell__main {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  padding: 24px clamp(16px, 2.8vw, 40px) 36px;
+  padding: 24px clamp(16px, 2.5vw, 36px) 36px;
   background: radial-gradient(50% 40% at 50% 0%, rgb(18 38 74 / 0.34), transparent 70%);
-}
-
-:global([data-theme='light']) .dash-shell__main {
-  background: radial-gradient(50% 40% at 50% 0%, rgb(91 157 255 / 0.08), transparent 70%);
 }
 
 .dash-shell__main--flush {
@@ -317,7 +403,7 @@ onMounted(loadWorkspaces)
 .dash-shell__main--fill {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 56px);
+  min-height: 100vh;
 }
 
 .dash-shell__loading {
@@ -329,5 +415,11 @@ onMounted(loadWorkspaces)
 .shell-route {
   width: 100%;
   min-width: 0;
+}
+</style>
+
+<style>
+html[data-theme='light'] .dash-shell__main {
+  background: radial-gradient(50% 40% at 50% 0%, rgb(91 157 255 / 0.08), transparent 70%);
 }
 </style>

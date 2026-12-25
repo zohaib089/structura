@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
+import { ArrowRight, CreditCard, TriangleAlert } from '@lucide/vue'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import InlineSpinner from '../ui/InlineSpinner.vue'
 import { useToast } from '../../composables/useToast'
 import { dashboardMessages } from '../../services/dashboard-messages'
-import { workspaceMembersPath, workspaceRootPath } from '../../services/dashboard-routes'
+import { workspaceBillingPath, workspaceMembersPath, workspaceRootPath } from '../../services/dashboard-routes'
 import type { WebLocale } from '../../services/locale'
 import {
   WorkspaceApiError,
@@ -35,6 +35,7 @@ const confirming = ref(false)
 const typedName = ref('')
 const deleting = ref(false)
 const errorMessage = ref('')
+const activeSubscriptionBlocked = ref(false)
 const inputEl = ref<HTMLInputElement | null>(null)
 const openButtonEl = ref<HTMLButtonElement | null>(null)
 
@@ -58,12 +59,14 @@ function reset() {
   confirming.value = false
   typedName.value = ''
   errorMessage.value = ''
+  activeSubscriptionBlocked.value = false
 }
 
 async function openConfirm() {
   confirming.value = true
   typedName.value = ''
   errorMessage.value = ''
+  activeSubscriptionBlocked.value = false
   await nextTick()
   inputEl.value?.focus()
 }
@@ -77,6 +80,7 @@ async function cancelConfirm() {
 
 function describeError(cause: unknown): string {
   if (cause instanceof WorkspaceApiError) {
+    if (cause.code === 'ACTIVE_SUBSCRIPTION') return messages.value.dangerZoneActiveSubscriptionBody
     if (cause.code === 'LAST_WORKSPACE_CANNOT_BE_DELETED' || cause.status === 409) return messages.value.dangerZoneLastWorkspace
     if (cause.code === 'FORBIDDEN' || cause.status === 403) return messages.value.dangerZoneForbidden
     if (cause.code === 'NOT_FOUND' || cause.status === 404) return messages.value.dangerZoneNotFound
@@ -89,9 +93,13 @@ async function confirmDelete() {
   const deletedId = props.workspace.id
   deleting.value = true
   errorMessage.value = ''
+  activeSubscriptionBlocked.value = false
   try {
     await deleteWorkspace(deletedId)
   } catch (cause) {
+    if (cause instanceof WorkspaceApiError && cause.code === 'ACTIVE_SUBSCRIPTION') {
+      activeSubscriptionBlocked.value = true
+    }
     const message = describeError(cause)
     errorMessage.value = message
     toast.error(messages.value.dangerZoneDelete, { body: message, dismissLabel: messages.value.dismissNotification, key: 'workspace-delete-error' })
@@ -183,8 +191,31 @@ async function confirmDelete() {
         :disabled="deleting"
         :aria-describedby="errorMessage ? 'settings-danger-error' : undefined"
       />
+      <div
+        v-if="activeSubscriptionBlocked"
+        id="settings-danger-error"
+        class="settings-danger__sub-banner"
+        role="alert"
+        data-testid="settings-danger-active-subscription"
+      >
+        <div class="settings-danger__sub-head">
+          <CreditCard :size="16" class="settings-danger__sub-icon" aria-hidden="true" />
+          <div class="settings-danger__sub-copy">
+            <strong class="settings-danger__sub-title">{{ messages.dangerZoneActiveSubscriptionTitle }}</strong>
+            <p class="settings-danger__sub-body" data-testid="settings-danger-error">{{ messages.dangerZoneActiveSubscriptionBody }}</p>
+          </div>
+        </div>
+        <RouterLink
+          class="settings-danger__billing-cta"
+          data-testid="settings-danger-billing-link"
+          :to="workspaceBillingPath(locale, workspace.id)"
+        >
+          <span>{{ messages.dangerZoneGoToBilling }}</span>
+          <ArrowRight :size="14" class="settings-danger__billing-arrow" aria-hidden="true" />
+        </RouterLink>
+      </div>
       <p
-        v-if="errorMessage"
+        v-else-if="errorMessage"
         id="settings-danger-error"
         class="settings-danger__error"
         role="alert"
@@ -392,5 +423,85 @@ async function confirmDelete() {
   flex: none;
   margin-block-start: 0.15em;
   color: var(--color-danger);
+}
+
+.settings-danger__sub-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-amber-ui, #d4a853) 50%, var(--surface-glass-border, var(--color-border)));
+  background: linear-gradient(135deg, rgb(212 168 83 / 0.14), rgb(249 112 102 / 0.08));
+  color: var(--color-text-primary);
+}
+
+.settings-danger__sub-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 280px;
+  min-inline-size: 0;
+}
+
+.settings-danger__sub-icon {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--color-brand-amber-ui, #d4a853);
+}
+
+.settings-danger__sub-copy {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.settings-danger__sub-title {
+  font-size: var(--text-14);
+  line-height: 1.45;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.settings-danger__sub-body {
+  margin: 0;
+  font-size: var(--text-13);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.settings-danger__billing-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: var(--color-brand-amber-ui, #d4a853);
+  color: #0b0b0d;
+  font-size: var(--text-13);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+}
+
+.settings-danger__billing-cta:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 18px rgb(212 168 83 / 0.25);
+  transform: translateY(-1px);
+}
+
+.settings-danger__billing-cta:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+</style>
+
+<style>
+html[dir='rtl'] .settings-danger__billing-arrow {
+  transform: scaleX(-1);
 }
 </style>

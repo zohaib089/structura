@@ -149,14 +149,14 @@ describe('scan report fix suggestions mapping', () => {
 })
 
 describe('scan report fix suggestions UI', () => {
-  it('shows a collapsed Suggested fix under a supported finding and expands it', async () => {
+  it('expands the top Suggested fix by default with a syntax-colored diff snippet', async () => {
     const wrapper = await mountPanel(BASE + '/findings')
     const toggle = wrapper.get('[data-testid="fix-suggestion-toggle"]')
     expect(toggle.text()).toContain('Suggested fix')
     expect(toggle.text()).toContain('Unused file')
     const details = wrapper.get('details[data-testid="fix-suggestion"]')
-    expect((details.element as HTMLDetailsElement).open).toBe(false)
-    await toggle.trigger('click')
+    expect((details.element as HTMLDetailsElement).open).toBe(true)
+    expect(wrapper.get('[data-testid="fix-suggestion-diff"]').text()).toContain('packages/core/src/index.ts')
     expect(wrapper.get('[data-testid="fix-suggestion-steps"]').findAll('li').length).toBe(3)
     expect(wrapper.get('[data-testid="fix-suggestion-body"]').text()).toContain('packages/core/src/index.ts')
     wrapper.unmount()
