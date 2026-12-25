@@ -285,7 +285,7 @@ test('a Free workspace picks Pro or Team inside the dashboard and checkout retur
   expect(calls.checkout[0].interval).toBe('month')
   expect(String(calls.checkout[0].successUrl)).toMatch(/\/en\/w\/workspace-1\/billing\?checkout=success$/)
   expect(String(calls.checkout[0].cancelUrl)).toMatch(/\/en\/w\/workspace-1\/billing\?checkout=canceled$/)
-  expect(await billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
+  await expect.poll(() => billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/billing/)
 })
 

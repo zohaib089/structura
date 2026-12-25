@@ -23,8 +23,11 @@ async function cropShot(page: Page, name: string, selector: string, padding = 24
 }
 
 const now = new Date().toISOString()
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+// Anchor activity fixtures to local calendar days so grouping stays stable just after midnight.
+const clock = new Date()
+const todayAt = clock.toISOString()
+const localNoonDaysAgo = (days: number) =>
+  new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() - days, 12, 0, 0).toISOString()
 
 async function mockApi(page: Page, opts: { theme?: 'light' | 'dark'; configured?: boolean; plan?: 'free' | 'pro' } = {}) {
   await page.addInitScript(({ theme }) => {
@@ -38,11 +41,11 @@ async function mockApi(page: Page, opts: { theme?: 'light' | 'dark'; configured?
   const plan = opts.plan ?? 'free'
   const PLAN = { success: true, plan, limits: { serverScans: true, monthlyServerScans: 100, monthlyServerScansPerSeat: null, savedBrowserScans: 50 }, serverScansThisMonth: 3, savedBrowserScans: 1, usage: { month: '2026-12', serverScans: 3, savedBrowserScans: 1, seats: 2 }, features: {}, billing: { configured, status: null, interval: null, seatLimit: null, currentPeriodEnd: null, hasCustomer: false } }
   const events = [
-    { id: 'ev-1', actor_user_id: 'user-1', action: 'scan.deleted', target_type: 'scan', target_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', details: { project_id: 'project-1' }, created_at: ago(20) },
-    { id: 'ev-2', actor_user_id: 'user-2', action: 'member.invited', target_type: 'invite', target_id: 'inv-1', details: { email: 'sam@example.test' }, created_at: ago(120) },
-    { id: 'ev-3', actor_user_id: 'user-1', action: 'scan.created', target_type: 'scan', target_id: 'aaaa1111-0000-4000-8000-000000000001', details: { project_id: 'project-1' }, created_at: daysAgo(1) },
-    { id: 'ev-4', actor_user_id: 'user-2', action: 'member.role_changed', target_type: 'member', target_id: 'user-1', details: { member_id: 'user-1', to: 'admin' }, created_at: daysAgo(1) },
-    { id: 'ev-5', actor_user_id: 'user-1', action: 'project.deleted', target_type: 'project', target_id: 'project-9', details: { name: 'legacy-api' }, created_at: daysAgo(4) }
+    { id: 'ev-1', actor_user_id: 'user-1', action: 'scan.deleted', target_type: 'scan', target_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', details: { project_id: 'project-1' }, created_at: todayAt },
+    { id: 'ev-2', actor_user_id: 'user-2', action: 'member.invited', target_type: 'invite', target_id: 'inv-1', details: { email: 'sam@example.test' }, created_at: todayAt },
+    { id: 'ev-3', actor_user_id: 'user-1', action: 'scan.created', target_type: 'scan', target_id: 'aaaa1111-0000-4000-8000-000000000001', details: { project_id: 'project-1' }, created_at: localNoonDaysAgo(1) },
+    { id: 'ev-4', actor_user_id: 'user-2', action: 'member.role_changed', target_type: 'member', target_id: 'user-1', details: { member_id: 'user-1', to: 'admin' }, created_at: localNoonDaysAgo(1) },
+    { id: 'ev-5', actor_user_id: 'user-1', action: 'project.deleted', target_type: 'project', target_id: 'project-9', details: { name: 'legacy-api' }, created_at: localNoonDaysAgo(4) }
   ]
   await page.route('**/api/**', route => {
     const request = route.request()
