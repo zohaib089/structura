@@ -151,7 +151,8 @@ const topBarWorkspaces = computed<TopBarWorkspaceItem[]>(() =>
   }))
 )
 
-const flushContent = computed(() => route.name === 'project-graph')
+const isProjectWorkspace = computed(() => route.name === 'project-graph')
+const flushContent = computed(() => isProjectWorkspace.value)
 const fillContent = computed(
   () => route.name === 'project-graph' || (route.name === 'scan-report' && scanTab.value === 'graph')
 )
@@ -222,6 +223,7 @@ onMounted(loadWorkspaces)
   <div class="dash-shell" data-testid="dashboard-shell">
     <a class="skip-link" href="#app-main-content">{{ messages.skipToContent }}</a>
     <DashboardTopBar
+      v-if="!isProjectWorkspace"
       :locale="locale"
       :home-to="workspaceHomePath"
       :primary-nav="primaryNav"

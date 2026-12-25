@@ -205,3 +205,70 @@
   font-family: var(--font-family-sans) !important;
   font-size: max(12.5px, 0.8em);
 }
+
+/* Project Workspace (PR 3): ensure zero word/matra overlap in Urdu RTL and Hindi */
+:root[lang='ur'] :is(
+  .ws-topbar__crumb,
+  .ws-topbar__crumb-link,
+  .ws-view-tab,
+  .ws-topbar__priv,
+  .ws-topbar__rescan,
+  .ws-chip,
+  .ws-sev,
+  .ws-btn,
+  .ws-finding__title,
+  .ws-why p,
+  .ws-fix__desc,
+  .ws-inspector__sub,
+  .ws-inspector__steps,
+  .ws-findings-view__sub,
+  .ws-history-view__sub,
+  .graph-level-toggle button,
+  .graph-view-report,
+  .graph-starter-config,
+  .ws-open-inspector-btn
+) {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  line-height: 1.65 !important;
+}
+
+:root[lang='ur'] :is(.ws-view-tab, .ws-chip, .ws-btn, .ws-sev, .ws-topbar__rescan) {
+  height: auto;
+  min-height: 32px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+:root[lang='hi'] :is(
+  .ws-topbar__crumb,
+  .ws-topbar__crumb-link,
+  .ws-view-tab,
+  .ws-topbar__priv,
+  .ws-topbar__rescan,
+  .ws-chip,
+  .ws-sev,
+  .ws-btn,
+  .ws-finding__title,
+  .ws-why p,
+  .ws-fix__desc,
+  .ws-inspector__sub,
+  .ws-inspector__steps,
+  .ws-findings-view__sub,
+  .ws-history-view__sub,
+  .graph-level-toggle button,
+  .graph-view-report,
+  .graph-starter-config,
+  .ws-open-inspector-btn
+) {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  line-height: 1.55 !important;
+}
+
+:root[lang='hi'] :is(.ws-view-tab, .ws-chip, .ws-btn, .ws-sev, .ws-topbar__rescan) {
+  height: auto;
+  min-height: 30px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
