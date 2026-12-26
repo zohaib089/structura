@@ -1,4 +1,6 @@
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { apiTokenMessages } from '../../src/services/api-token-messages'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /** Optional screenshots: set API_TOKENS_SHOTS to an output directory (never hardcoded here). */
@@ -72,7 +74,7 @@ test('owner creates, copies, lists and revokes API tokens', async ({ page, conte
   const rows = section.getByTestId('api-token-row')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(0).getByTestId('api-token-prefix')).toContainText('atm_GhAcTiOn')
-  await expect(rows.nth(0).getByTestId('api-token-scope')).toHaveText(['Read scans & reports', 'Upload CI scans'])
+  await expect(rows.nth(0).getByTestId('api-token-scope')).toHaveText(['Read scans & reports scans:read', 'Upload CI scans scans:write'])
   await expect(rows.nth(1).getByTestId('api-token-last-used')).toHaveText('Never used')
   await expect(rows.nth(1).getByTestId('api-token-expires')).toHaveText('No expiry')
   await expect(rows.nth(2).getByTestId('api-token-status')).toHaveText('Expired')
@@ -129,3 +131,71 @@ test('regular members do not see the section or call the API', async ({ page }) 
   await expect(page.getByTestId('api-tokens-section')).toHaveCount(0)
   expect(calls).toEqual([])
 })
+
+const rulesShots = process.env.API_TOKEN_RULES_SCOPES_SHOTS
+for (const variant of [
+  { locale: 'en', theme: 'dark', file: 'api-token-rules-scopes-dark.png' },
+  { locale: 'en', theme: 'light', file: 'api-token-rules-scopes-light.png' },
+  { locale: 'ur', theme: 'dark', file: 'api-token-rules-scopes-urdu-rtl.png' },
+  { locale: 'hi', theme: 'light', file: 'api-token-rules-scopes-hindi.png' }
+] as const) {
+  test('admin creates a rules-scoped API token (' + variant.locale + ', ' + variant.theme + ')', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(theme => localStorage.setItem('atlasmith-theme', theme), variant.theme)
+    const { posts } = await mockApi(page, 'admin')
+    await page.goto('/' + variant.locale + '/w/workspace-1/settings')
+    const section = page.getByTestId('api-tokens-section')
+    await expect(section).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', variant.theme)
+    await expect(page.locator('html')).toHaveAttribute('dir', variant.locale === 'ur' ? 'rtl' : 'ltr')
+    const m = apiTokenMessages(variant.locale)
+    const box = (scope: string) => section.getByTestId('api-token-scope-' + scope.replace(':', '-'))
+    await expect(box('scans:read')).toBeChecked()
+    for (const scope of ['scans:write', 'rules:read', 'rules:write']) await expect(box(scope)).not.toBeChecked()
+
+    await section.getByTestId('api-token-label').fill('Architecture rules automation')
+    await box('scans:read').uncheck()
+    await expect(section.getByTestId('api-token-create')).toBeDisabled()
+    await box('rules:write').check()
+    await box('rules:read').check()
+    await section.getByTestId('api-token-create').click()
+    expect(posts).toEqual([{ label: 'Architecture rules automation', expiresInDays: 90, scopes: ['rules:read', 'rules:write'] }])
+
+    const created = section.getByTestId('api-token-row').first()
+    await expect(created).toContainText('Architecture rules automation')
+    await expect(created.getByTestId('api-token-scope')).toHaveText([
+      m.scopeRulesRead + ' rules:read',
+      m.scopeRulesWrite + ' rules:write'
+    ])
+    const codes = section.locator('[data-testid="api-token-form"] .tokens__code, [data-testid="api-token-scope"] bdi')
+    await expect(section.getByTestId('api-token-form').locator('.tokens__code')).toHaveText(['scans:read', 'scans:write', 'rules:read', 'rules:write'])
+    for (const code of await codes.all()) await expect(code).toHaveAttribute('dir', 'ltr')
+    await expect(section.getByTestId('api-token-raw')).toHaveText(RAW)
+    await expect(section.getByTestId('api-token-raw').locator('bdi')).toHaveAttribute('dir', 'ltr')
+    expect(await page.evaluate(raw => JSON.stringify([localStorage, sessionStorage]).includes(raw), RAW)).toBe(false)
+
+    if (variant.locale === 'ur' || variant.locale === 'hi') {
+      for (const el of await section.locator('.tokens__check, .tokens__scope-description, [data-testid="api-token-scope"]').all()) {
+        await expect(el).toHaveCSS('letter-spacing', /^(0px|normal)$/)
+        await expect(el).toHaveCSS('text-transform', 'none')
+      }
+    }
+
+    if (rulesShots && variant.locale !== 'hi') {
+      if (variant.locale !== 'ur') await section.getByTestId('api-token-dismiss').click()
+      await page.addStyleTag({ content: '.toast-stack { display: none !important; }' })
+      await page.mouse.move(0, 0)
+      await section.evaluate(el => {
+        el.scrollIntoView({ block: 'start', behavior: 'instant' })
+        const delta = el.getBoundingClientRect().top - 68
+        let parent = el.parentElement
+        while (parent && !(parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY))) parent = parent.parentElement
+        ;(parent ?? document.scrollingElement)?.scrollBy({ top: delta, behavior: 'instant' })
+      })
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+      mkdirSync(rulesShots, { recursive: true })
+      await page.screenshot({ path: resolve(rulesShots, variant.file), fullPage: false })
+    }
+  })
+}

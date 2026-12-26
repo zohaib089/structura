@@ -18,6 +18,10 @@ export interface ApiTokenMessages {
   scopesLabel: string
   scopeRead: string
   scopeWrite: string
+  scopeRulesRead: string
+  scopeRulesWrite: string
+  scopeRulesReadDescription: string
+  scopeRulesWriteDescription: string
   scopeRequired: string
   create: string
   creating: string
@@ -50,7 +54,7 @@ export interface ApiTokenMessages {
 const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   "en": {
     sectionTitle: "API tokens",
-    sectionIntro: "Create tokens for CI pipelines and scripts to read Atlasmith scans or upload new ones.",
+    sectionIntro: "Create tokens for CI pipelines and scripts to access Atlasmith scans and architecture rules.",
     loading: "Loading API tokens…",
     loadError: "Couldn't load API tokens.",
     createTitle: "New token",
@@ -65,6 +69,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Scopes",
     scopeRead: "Read scans & reports",
     scopeWrite: "Upload CI scans",
+    scopeRulesRead: "Read architecture rules",
+    scopeRulesWrite: "Change architecture rules",
+    scopeRulesReadDescription: "View workspace architecture rules and project overrides.",
+    scopeRulesWriteDescription: "Save or clear workspace architecture rules and project overrides. Does not include reading; select both to allow read and write access.",
     scopeRequired: "Select at least one scope.",
     create: "Create token",
     creating: "Creating…",
@@ -95,7 +103,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "pt": {
     sectionTitle: "Tokens de API",
-    sectionIntro: "Crie tokens para pipelines de CI e scripts lerem análises do Atlasmith ou enviarem novas.",
+    sectionIntro: "Crie tokens para pipelines de CI e scripts acederem às análises e às regras de arquitetura do Atlasmith.",
     loading: "A carregar tokens de API…",
     loadError: "Não foi possível carregar os tokens de API.",
     createTitle: "Novo token",
@@ -110,6 +118,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Permissões",
     scopeRead: "Ler análises e relatórios",
     scopeWrite: "Enviar análises de CI",
+    scopeRulesRead: "Ler regras de arquitetura",
+    scopeRulesWrite: "Alterar regras de arquitetura",
+    scopeRulesReadDescription: "Ver as regras de arquitetura do espaço de trabalho e as regras específicas de cada projeto.",
+    scopeRulesWriteDescription: "Guardar ou remover as regras de arquitetura do espaço de trabalho e as regras específicas de cada projeto. Não inclui a leitura; selecione ambas as permissões para ler e alterar.",
     scopeRequired: "Selecione pelo menos uma permissão.",
     create: "Criar token",
     creating: "A criar…",
@@ -140,7 +152,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "it": {
     sectionTitle: "Token API",
-    sectionIntro: "Crea token per pipeline CI e script per leggere le scansioni Atlasmith o caricarne di nuove.",
+    sectionIntro: "Crea token per consentire a pipeline CI e script di accedere alle scansioni e alle regole di architettura di Atlasmith.",
     loading: "Caricamento dei token API…",
     loadError: "Impossibile caricare i token API.",
     createTitle: "Nuovo token",
@@ -155,6 +167,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Ambiti",
     scopeRead: "Leggere scansioni e report",
     scopeWrite: "Caricare scansioni CI",
+    scopeRulesRead: "Leggere le regole di architettura",
+    scopeRulesWrite: "Modificare le regole di architettura",
+    scopeRulesReadDescription: "Visualizza le regole di architettura dello spazio di lavoro e le regole specifiche dei progetti.",
+    scopeRulesWriteDescription: "Salva o rimuovi le regole di architettura dello spazio di lavoro e le regole specifiche dei progetti. Non include la lettura; seleziona entrambe le autorizzazioni per leggere e modificare.",
     scopeRequired: "Seleziona almeno un ambito.",
     create: "Crea token",
     creating: "Creazione…",
@@ -185,7 +201,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "fr": {
     sectionTitle: "Jetons d'API",
-    sectionIntro: "Créez des jetons pour que vos pipelines CI et scripts lisent les analyses Atlasmith ou en envoient de nouvelles.",
+    sectionIntro: "Créez des jetons pour permettre à vos pipelines CI et scripts d’accéder aux analyses et aux règles d’architecture d’Atlasmith.",
     loading: "Chargement des jetons d'API…",
     loadError: "Impossible de charger les jetons d'API.",
     createTitle: "Nouveau jeton",
@@ -200,6 +216,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Portées",
     scopeRead: "Lire les analyses et rapports",
     scopeWrite: "Envoyer des analyses CI",
+    scopeRulesRead: "Lire les règles d’architecture",
+    scopeRulesWrite: "Modifier les règles d’architecture",
+    scopeRulesReadDescription: "Consulter les règles d’architecture de l’espace de travail et celles propres aux projets.",
+    scopeRulesWriteDescription: "Enregistrer ou supprimer les règles d’architecture de l’espace de travail et celles propres aux projets. N’inclut pas la lecture ; sélectionnez les deux autorisations pour lire et modifier.",
     scopeRequired: "Sélectionnez au moins une portée.",
     create: "Créer le jeton",
     creating: "Création…",
@@ -230,7 +250,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "nl": {
     sectionTitle: "API-tokens",
-    sectionIntro: "Maak tokens waarmee CI-pipelines en scripts Atlasmith-scans lezen of nieuwe uploaden.",
+    sectionIntro: "Maak tokens waarmee CI-pipelines en scripts toegang krijgen tot Atlasmith-scans en architectuurregels.",
     loading: "API-tokens laden…",
     loadError: "API-tokens konden niet worden geladen.",
     createTitle: "Nieuw token",
@@ -245,6 +265,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Scopes",
     scopeRead: "Scans en rapporten lezen",
     scopeWrite: "CI-scans uploaden",
+    scopeRulesRead: "Architectuurregels lezen",
+    scopeRulesWrite: "Architectuurregels wijzigen",
+    scopeRulesReadDescription: "Bekijk de architectuurregels van de werkruimte en projectspecifieke regels.",
+    scopeRulesWriteDescription: "Sla architectuurregels van de werkruimte en projectspecifieke regels op of verwijder ze. Omvat geen leestoegang; selecteer beide om te lezen en te wijzigen.",
     scopeRequired: "Selecteer minstens één scope.",
     create: "Token maken",
     creating: "Bezig met maken…",
@@ -275,7 +299,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "es": {
     sectionTitle: "Tokens de API",
-    sectionIntro: "Crea tokens para que tus pipelines de CI y scripts lean análisis de Atlasmith o suban otros nuevos.",
+    sectionIntro: "Crea tokens para que tus pipelines de CI y scripts accedan a los análisis y las reglas de arquitectura de Atlasmith.",
     loading: "Cargando tokens de API…",
     loadError: "No se pudieron cargar los tokens de API.",
     createTitle: "Nuevo token",
@@ -290,6 +314,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "Permisos",
     scopeRead: "Leer análisis e informes",
     scopeWrite: "Subir análisis de CI",
+    scopeRulesRead: "Leer reglas de arquitectura",
+    scopeRulesWrite: "Cambiar reglas de arquitectura",
+    scopeRulesReadDescription: "Ver las reglas de arquitectura del espacio de trabajo y las reglas específicas de cada proyecto.",
+    scopeRulesWriteDescription: "Guardar o eliminar las reglas de arquitectura del espacio de trabajo y las reglas específicas de cada proyecto. No incluye la lectura; selecciona ambos permisos para leer y cambiar.",
     scopeRequired: "Selecciona al menos un permiso.",
     create: "Crear token",
     creating: "Creando…",
@@ -320,7 +348,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "ja": {
     sectionTitle: "API トークン",
-    sectionIntro: "CI パイプラインやスクリプトが Atlasmith のスキャンを読み取ったり、新しいスキャンをアップロードしたりするためのトークンを作成します。",
+    sectionIntro: "CI パイプラインやスクリプトから Atlasmith のスキャンとアーキテクチャルールにアクセスするためのトークンを作成します。",
     loading: "API トークンを読み込み中…",
     loadError: "API トークンを読み込めませんでした。",
     createTitle: "新しいトークン",
@@ -335,6 +363,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "スコープ",
     scopeRead: "スキャンとレポートの読み取り",
     scopeWrite: "CI スキャンのアップロード",
+    scopeRulesRead: "アーキテクチャルールの読み取り",
+    scopeRulesWrite: "アーキテクチャルールの変更",
+    scopeRulesReadDescription: "ワークスペースのアーキテクチャルールとプロジェクト固有のルールを表示します。",
+    scopeRulesWriteDescription: "ワークスペースのアーキテクチャルールとプロジェクト固有のルールを保存または削除します。読み取りは含まれないため、読み取りと変更の両方が必要な場合は両方を選択してください。",
     scopeRequired: "スコープを 1 つ以上選択してください。",
     create: "トークンを作成",
     creating: "作成中…",
@@ -365,7 +397,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "zh-Hans": {
     sectionTitle: "API 令牌",
-    sectionIntro: "为 CI 流水线和脚本创建令牌，用于读取 Atlasmith 扫描或上传新的扫描。",
+    sectionIntro: "为 CI 流水线和脚本创建令牌，用于访问 Atlasmith 扫描和架构规则。",
     loading: "正在加载 API 令牌…",
     loadError: "无法加载 API 令牌。",
     createTitle: "新令牌",
@@ -380,6 +412,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "权限范围",
     scopeRead: "读取扫描和报告",
     scopeWrite: "上传 CI 扫描",
+    scopeRulesRead: "读取架构规则",
+    scopeRulesWrite: "更改架构规则",
+    scopeRulesReadDescription: "查看工作区架构规则和项目专属规则。",
+    scopeRulesWriteDescription: "保存或清除工作区架构规则和项目专属规则。不包含读取权限；如需读取和更改，请同时选择这两项。",
     scopeRequired: "请至少选择一个权限范围。",
     create: "创建令牌",
     creating: "正在创建…",
@@ -410,7 +446,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "hi": {
     sectionTitle: "API टोकन",
-    sectionIntro: "CI पाइपलाइन और स्क्रिप्ट के लिए टोकन बनाएँ ताकि वे Atlasmith स्कैन पढ़ सकें या नए अपलोड कर सकें।",
+    sectionIntro: "CI पाइपलाइन और स्क्रिप्ट के लिए टोकन बनाएँ ताकि वे Atlasmith स्कैन और आर्किटेक्चर नियमों तक पहुँच सकें।",
     loading: "API टोकन लोड हो रहे हैं…",
     loadError: "API टोकन लोड नहीं हो सके।",
     createTitle: "नया टोकन",
@@ -425,6 +461,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "स्कोप",
     scopeRead: "स्कैन और रिपोर्ट पढ़ें",
     scopeWrite: "CI स्कैन अपलोड करें",
+    scopeRulesRead: "आर्किटेक्चर नियम पढ़ें",
+    scopeRulesWrite: "आर्किटेक्चर नियम बदलें",
+    scopeRulesReadDescription: "वर्कस्पेस के आर्किटेक्चर नियम और प्रोजेक्ट के लिए निर्धारित अलग नियम देखें।",
+    scopeRulesWriteDescription: "वर्कस्पेस के आर्किटेक्चर नियम और प्रोजेक्ट के लिए निर्धारित अलग नियम सहेजें या हटाएँ। इसमें पढ़ने की अनुमति शामिल नहीं है; पढ़ने और बदलने के लिए दोनों चुनें।",
     scopeRequired: "कम से कम एक स्कोप चुनें।",
     create: "टोकन बनाएँ",
     creating: "बनाया जा रहा है…",
@@ -455,7 +495,7 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
   },
   "ur": {
     sectionTitle: "API ٹوکن",
-    sectionIntro: "CI پائپ لائنز اور اسکرپٹس کے لیے ٹوکن بنائیں تاکہ وہ Atlasmith اسکین پڑھ سکیں یا نئے اپ لوڈ کر سکیں۔",
+    sectionIntro: "CI پائپ لائنز اور اسکرپٹس کے لیے ٹوکن بنائیں تاکہ وہ Atlasmith اسکین اور آرکیٹیکچر کے قواعد تک رسائی حاصل کر سکیں۔",
     loading: "API ٹوکن لوڈ ہو رہے ہیں…",
     loadError: "API ٹوکن لوڈ نہیں ہو سکے۔",
     createTitle: "نیا ٹوکن",
@@ -470,6 +510,10 @@ const CATALOG: Record<WebLocale, ApiTokenMessages> = {
     scopesLabel: "اسکوپس",
     scopeRead: "اسکین اور رپورٹس پڑھیں",
     scopeWrite: "CI اسکین اپ لوڈ کریں",
+    scopeRulesRead: "آرکیٹیکچر کے قواعد پڑھیں",
+    scopeRulesWrite: "آرکیٹیکچر کے قواعد تبدیل کریں",
+    scopeRulesReadDescription: "ورک اسپیس کے آرکیٹیکچر کے قواعد اور پروجیکٹ کے مخصوص قواعد دیکھیں۔",
+    scopeRulesWriteDescription: "ورک اسپیس کے آرکیٹیکچر کے قواعد اور پروجیکٹ کے مخصوص قواعد محفوظ یا حذف کریں۔ اس میں پڑھنے کی اجازت شامل نہیں؛ پڑھنے اور تبدیل کرنے کے لیے دونوں منتخب کریں۔",
     scopeRequired: "کم از کم ایک اسکوپ منتخب کریں۔",
     create: "ٹوکن بنائیں",
     creating: "بنایا جا رہا ہے…",
