@@ -90,7 +90,8 @@ test('applies the versioned auth, workspace, invitation, and analysis metadata m
     '022_workspace_digest_last_sent_at',
     '023_scan_share_link_stats',
     '024_workspace_api_tokens',
-    '025_activity_audit_events'
+    '025_activity_audit_events',
+    '026_workspace_architecture_rules'
   ])
   assert.deepEqual(secondRun, [])
   assert.match(database.statements.join('\n'), /CREATE TABLE IF NOT EXISTS workspace_members/)
