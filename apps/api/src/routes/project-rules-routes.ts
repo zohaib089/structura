@@ -5,26 +5,40 @@ import { hasProjectAccess } from '../services/project-access.js'
 import { PROJECT_NOT_FOUND, PROJECT_UUID_RE } from '../services/project-ownership.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
 import { checkRulesYaml, toRulesResponse } from '../services/workspace-rules.js'
+import { bearerApiToken } from '../services/workspace-api-tokens.js'
+import { rulesTokenCaller, tokenAuditDetails, type RulesCaller } from './rules-token-auth.js'
 
 type Params = { workspaceId: string; projectId: string }
 const PATH = '/api/workspaces/:workspaceId/projects/:projectId/rules'
 
 /** 401 -> 400 UUID -> 404 workspace -> 404 project (missing, other workspace, restricted) -> (write) 403 member. */
-async function caller(database: WorkspaceDatabase, params: Params, authorization: string | undefined, reply: FastifyReply, write: boolean) {
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : ''
-  const session = token
-    ? await database.query('SELECT user_id FROM auth_sessions WHERE token_hash = $1 AND expires_at > NOW()', [createHash('sha256').update(token).digest('hex')])
-    : null
-  const userId = session?.rows[0]?.user_id
-  if (typeof userId !== 'string') {
-    await reply.code(401).send({ success: false, message: 'Authentication required.' })
-    return null
+async function caller(database: WorkspaceDatabase, params: Params, authorization: string | undefined, reply: FastifyReply, write: boolean): Promise<RulesCaller | null> {
+  const apiToken = bearerApiToken(authorization)
+  let actor: RulesCaller
+  if (apiToken) {
+    const verified = await rulesTokenCaller(database, apiToken, params.workspaceId, reply, write)
+    if (!verified) return null
+    actor = verified
+  } else {
+    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : ''
+    const session = token
+      ? await database.query('SELECT user_id FROM auth_sessions WHERE token_hash = $1 AND expires_at > NOW()', [createHash('sha256').update(token).digest('hex')])
+      : null
+    const userId = session?.rows[0]?.user_id
+    if (typeof userId !== 'string') {
+      await reply.code(401).send({ success: false, message: 'Authentication required.' })
+      return null
+    }
+    actor = { userId }
   }
   if (!PROJECT_UUID_RE.test(params.workspaceId) || !PROJECT_UUID_RE.test(params.projectId)) {
     await reply.code(400).send({ success: false, code: 'INVALID_ID', message: 'workspaceId and projectId must be UUIDs.' })
     return null
   }
-  const role = (await database.query('SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2', [params.workspaceId, userId])).rows[0]?.role
+  // Workspace API tokens have owner-equivalent visibility within their own workspace.
+  const role = actor.apiTokenId
+    ? 'owner'
+    : (await database.query('SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2', [params.workspaceId, actor.userId])).rows[0]?.role
   if (typeof role !== 'string') {
     await reply.code(404).send({ success: false, message: 'Workspace not found.' })
     return null
@@ -33,7 +47,7 @@ async function caller(database: WorkspaceDatabase, params: Params, authorization
     `SELECT p.access_restricted,
             EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
      FROM projects p WHERE p.id = $1 AND p.workspace_id = $2`,
-    [params.projectId, params.workspaceId, userId]
+    [params.projectId, params.workspaceId, actor.userId ?? '']
   )).rows[0]
   if (!project || !hasProjectAccess(role, project.access_restricted, project.is_listed)) {
     await reply.code(404).send(PROJECT_NOT_FOUND)
@@ -43,7 +57,7 @@ async function caller(database: WorkspaceDatabase, params: Params, authorization
     await reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Only workspace owners and admins can change project architecture rules.' })
     return null
   }
-  return userId
+  return actor
 }
 
 function resolved(source: 'project' | 'workspace', row: Record<string, unknown>) {
@@ -71,7 +85,7 @@ async function resolveRules(query: WorkspaceQuery, params: Params) {
  * { success: true, source: 'project' | 'workspace' | 'none', rulesYaml: string | null,
  *   updatedAt: string | null, hasProjectOverride: boolean }.
  * GET resolves project override, then workspace rules, then none.
- * PUT and DELETE require a workspace owner or admin. DELETE is idempotent and returns the fallback state.
+ * PUT and DELETE require a workspace owner or admin, or an API token with rules:write (GET requires rules:read). DELETE is idempotent and returns the fallback state.
  */
 export function registerProjectRulesRoutes(app: FastifyInstance, database: WorkspaceDatabase): void {
   app.get<{ Params: Params }>(PATH, async (request, reply) => {
@@ -80,8 +94,8 @@ export function registerProjectRulesRoutes(app: FastifyInstance, database: Works
   })
 
   app.put<{ Params: Params }>(PATH, async (request, reply) => {
-    const userId = await caller(database, request.params, request.headers.authorization, reply, true)
-    if (!userId) return reply
+    const actor = await caller(database, request.params, request.headers.authorization, reply, true)
+    if (!actor) return reply
     const check = checkRulesYaml(request.body)
     if (!check.ok) {
       return reply.code(check.code === 'RULES_YAML_TOO_LARGE' ? 413 : 400).send({ success: false, code: check.code, message: check.message })
@@ -96,11 +110,11 @@ export function registerProjectRulesRoutes(app: FastifyInstance, database: Works
          ON CONFLICT (project_id) DO UPDATE
          SET rules_yaml = EXCLUDED.rules_yaml, updated_by = EXCLUDED.updated_by, updated_at = NOW()
          RETURNING rules_yaml, updated_by, updated_at`,
-        [projectId, workspaceId, check.rulesYaml, userId]
+        [projectId, workspaceId, check.rulesYaml, actor.userId]
       )
       await recordAuditEvent(query, {
-        workspaceId, actorUserId: userId, action: 'project.rules.updated', targetType: 'project', targetId: projectId,
-        details: { projectId, byteLength: check.byteLength }
+        workspaceId, actorUserId: actor.userId, action: 'project.rules.updated', targetType: 'project', targetId: projectId,
+        details: { projectId, byteLength: check.byteLength, ...tokenAuditDetails(actor) }
       })
       return result.rows[0]
     })
@@ -109,8 +123,8 @@ export function registerProjectRulesRoutes(app: FastifyInstance, database: Works
   })
 
   app.delete<{ Params: Params }>(PATH, async (request, reply) => {
-    const userId = await caller(database, request.params, request.headers.authorization, reply, true)
-    if (!userId) return reply
+    const actor = await caller(database, request.params, request.headers.authorization, reply, true)
+    if (!actor) return reply
     const { workspaceId, projectId } = request.params
     return database.transaction(async query => {
       const deleted = await query(
@@ -119,8 +133,8 @@ export function registerProjectRulesRoutes(app: FastifyInstance, database: Works
       )
       if (deleted.rows.length > 0) {
         await recordAuditEvent(query, {
-          workspaceId, actorUserId: userId, action: 'project.rules.cleared', targetType: 'project', targetId: projectId,
-          details: { projectId }
+          workspaceId, actorUserId: actor.userId, action: 'project.rules.cleared', targetType: 'project', targetId: projectId,
+          details: { projectId, ...tokenAuditDetails(actor) }
         })
       }
       return resolveRules(query, request.params)
