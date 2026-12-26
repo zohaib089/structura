@@ -38,6 +38,7 @@ import {
   workspaceScansPath
 } from '../../services/dashboard-routes'
 import NucleusOrbitalArt from './NucleusOrbitalArt.vue'
+import WorkspaceHealthStrip from './WorkspaceHealthStrip.vue'
 import ErrorState from '../ui/ErrorState.vue'
 import InlineAlert from '../ui/InlineAlert.vue'
 
@@ -743,6 +744,8 @@ onBeforeUnmount(() => {
         {{ submitting ? messages.creating : messages.createProject }}
       </button>
     </form>
+
+    <WorkspaceHealthStrip v-if="!loading && !error" :locale="locale" :workspace-id="workspaceId" :projects="projects" />
 
     <!-- Loading Skeleton Grid -->
     <div v-if="loading" class="dash-grid" data-testid="projects-skeleton" aria-busy="true">

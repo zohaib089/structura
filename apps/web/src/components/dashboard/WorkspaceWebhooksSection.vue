@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Workspace Settings: owner/admin-only notification webhooks. Signing secrets live only in component memory. */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Clock, Copy, KeyRound, RefreshCw, Send, Trash2, Webhook } from '@lucide/vue'
+import { AlertCircle, Check, Clock, Copy, KeyRound, RefreshCw, Send, Trash2, Webhook } from '@lucide/vue'
 import {
   createWorkspaceWebhook,
   deleteWorkspaceWebhook,
@@ -54,6 +54,9 @@ const historyId = ref<string | null>(null)
 const history = ref<WebhookDelivery[]>([])
 const historyLoading = ref(false)
 const historyError = ref<WebhookMessageKey | null>(null)
+const redeliveryError = ref<WebhookMessageKey | null>(null)
+const redeliveringId = ref<string | null>(null)
+const latestRedeliveryId = ref<string | null>(null)
 let generation = 0
 let historyRequest = 0
 
@@ -63,6 +66,7 @@ function notify(kind: 'success' | 'error', key: WebhookMessageKey) {
 
 function errorKey(error: unknown): WebhookMessageKey {
   if (!(error instanceof WorkspaceWebhooksApiError)) return 'errGeneric'
+  if (error.status === 429) return 'errRate'
   switch (error.code) {
     case 'WEBHOOK_LIMIT_REACHED': return 'errLimit'
     case 'INVALID_WEBHOOK_URL': return 'errUrl'
@@ -122,9 +126,24 @@ function maskedUrl(value: string): string {
 
 function eventLabel(event: string): string {
   if (event === 'scan.completed') return copy.value.scanCompleted
-  if (event === 'rules.violation') return copy.value.violation
-  if (event === 'webhook.test') return copy.value.test
+  if (event === 'rules.violation' || event === 'rule.violation' || event === 'architecture.rule_violation') return copy.value.violation
+  if (event === 'webhook.test' || event === 'test') return copy.value.testPing
   return copy.value.otherEvent
+}
+
+function deliveryStatus(delivery: WebhookDelivery): number | null {
+  return delivery.statusCode !== null && delivery.statusCode > 0 ? delivery.statusCode : null
+}
+
+function deliveryError(delivery: WebhookDelivery): string {
+  const error = delivery.error
+  if (!error) return copy.value.deliveryFailed
+  if (/^Endpoint responded with HTTP \d+\.$/.test(error)) return copy.value.deliveryFailed
+  if (error === 'Delivery timed out.') return copy.value.errTimeout
+  if (error === 'Webhook host could not be resolved.') return copy.value.errHost
+  if (error === 'Webhook URL is not allowed.' || error === 'Webhook host is not allowed.') return copy.value.errNotAllowed
+  if (error === 'Delivery failed.') return copy.value.deliveryFailed
+  return error
 }
 
 function isSuccess(code: number | null): boolean {
@@ -158,6 +177,9 @@ async function load() {
   history.value = []
   historyLoading.value = false
   historyError.value = null
+  redeliveryError.value = null
+  redeliveringId.value = null
+  latestRedeliveryId.value = null
   name.value = ''
   url.value = ''
   events.value = ['scan.completed']
@@ -336,6 +358,8 @@ async function loadHistory(id: string) {
 
 async function toggleHistory(id: string) {
   if (!canManage.value) return
+  redeliveryError.value = null
+  latestRedeliveryId.value = null
   if (historyId.value === id) {
     historyRequest++
     historyId.value = null
@@ -351,23 +375,49 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
   if (!canManage.value || busy.value[hook.id]) return
   const current = generation
   actionError.value = null
+  redeliveryError.value = null
+  redeliveringId.value = delivery.id
   setBusy(hook.id, 'redeliver')
   try {
     const result = await redeliverWebhookDelivery(props.workspaceId, hook.id, delivery.id)
     if (current !== generation) return
     if (!result) {
+      if (historyId.value === hook.id) redeliveryError.value = 'redeliverUnavailable'
+      else actionError.value = 'redeliverUnavailable'
       notify('error', 'redeliverUnavailable')
       return
     }
-    patchLocal(hook.id, { lastStatusCode: result.statusCode, lastTriggeredAt: result.createdAt ?? new Date().toISOString() })
+    patchLocal(hook.id, { lastStatusCode: deliveryStatus(result), lastTriggeredAt: result.createdAt ?? new Date().toISOString() })
+    if (historyId.value === hook.id) {
+      if (historyLoading.value) {
+        // An in-flight history request may predate this redelivery; reload it and keep the new row first.
+        const pending = loadHistory(hook.id)
+        const request = historyRequest
+        await pending
+        if (current !== generation) return
+        if (historyId.value === hook.id && request === historyRequest) {
+          history.value = [result, ...history.value.filter(item => item.id !== result.id)].slice(0, 50)
+          historyError.value = null
+          latestRedeliveryId.value = result.id
+        }
+      } else {
+        history.value = [result, ...history.value.filter(item => item.id !== result.id)].slice(0, 50)
+        historyError.value = null
+        latestRedeliveryId.value = result.id
+      }
+    }
     notify(result.delivered ? 'success' : 'error', result.delivered ? 'redelivered' : 'deliveryFailed')
-    if (historyId.value === hook.id) await loadHistory(hook.id)
   } catch (error) {
     if (current !== generation) return
-    actionError.value = errorKey(error)
-    notify('error', actionError.value)
+    const key = error instanceof WorkspaceWebhooksApiError && error.status === 429 ? 'errRedeliverRate' : errorKey(error)
+    if (historyId.value === hook.id) redeliveryError.value = key
+    else actionError.value = key
+    notify('error', key)
   } finally {
-    if (current === generation) setBusy(hook.id, null)
+    if (current === generation) {
+      redeliveringId.value = null
+      setBusy(hook.id, null)
+    }
   }
 }
 </script>
@@ -458,7 +508,7 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
             <span v-if="!hook.lastTriggeredAt && hook.lastStatusCode === null" class="hooks__badge hooks__badge--none">{{ copy.never }}</span>
             <template v-else>
               <span class="hooks__badge" :class="isSuccess(hook.lastStatusCode) ? 'hooks__badge--ok' : 'hooks__badge--fail'" data-testid="webhook-status">
-                <bdi v-if="hook.lastStatusCode !== null" dir="ltr">{{ statusText(hook.lastStatusCode) }}</bdi>
+                <bdi v-if="hook.lastStatusCode !== null && hook.lastStatusCode > 0" dir="ltr">{{ statusText(hook.lastStatusCode) }}</bdi>
                 <template v-else>{{ copy.deliveryFailed }}</template>
               </span>
               <time v-if="hook.lastTriggeredAt" :datetime="hook.lastTriggeredAt"><bdi>{{ when(hook.lastTriggeredAt) }}</bdi></time>
@@ -471,7 +521,7 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
               {{ busy[hook.id] === 'test' ? copy.testing : copy.test }}
             </button>
             <button type="button" class="hooks__btn hooks__btn--ghost" data-testid="webhook-history"
-              :aria-expanded="historyId === hook.id" @click="toggleHistory(hook.id)">
+              :aria-expanded="historyId === hook.id" :aria-controls="historyId === hook.id ? 'webhook-history-' + hook.id : undefined" @click="toggleHistory(hook.id)">
               <Clock :size="14" aria-hidden="true" />{{ copy.history }}
             </button>
             <button type="button" class="hooks__btn hooks__btn--danger" data-testid="webhook-delete"
@@ -489,23 +539,43 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
           <button type="button" class="hooks__btn hooks__btn--ghost" data-testid="webhook-delete-cancel"
             :disabled="busy[hook.id] === 'delete'" @click="confirmingId = null">{{ copy.cancel }}</button>
         </div>
-        <div v-if="historyId === hook.id" class="hooks__history" data-testid="webhook-history-panel">
+        <div v-if="historyId === hook.id" :id="'webhook-history-' + hook.id" class="hooks__history" data-testid="webhook-history-panel">
+          <div class="hooks__history-head">
+            <h4><Clock :size="15" aria-hidden="true" />{{ copy.history }}</h4>
+            <bdi v-if="!historyLoading && !historyError" dir="ltr" class="hooks__history-count">{{ history.length }}</bdi>
+          </div>
+          <p v-if="redeliveryError" class="hooks__error" role="alert" data-testid="webhook-redeliver-error">{{ copy[redeliveryError] }}</p>
           <Skeleton v-if="historyLoading" :rows="2" :label="copy.loading" />
-          <p v-else-if="historyError" class="hooks__error" role="alert">{{ copy[historyError] }}</p>
-          <p v-else-if="history.length === 0" class="hooks__muted">{{ copy.noHistory }}</p>
-          <ul v-else>
-            <li v-for="delivery in history" :key="delivery.id">
-              <span>{{ eventLabel(delivery.event) }}</span>
-              <span class="hooks__badge" :class="delivery.delivered ? 'hooks__badge--ok' : 'hooks__badge--fail'">
-                <bdi v-if="delivery.statusCode !== null" dir="ltr">{{ statusText(delivery.statusCode) }}</bdi>
-                <template v-else>{{ copy.deliveryFailed }}</template>
-              </span>
-              <bdi class="hooks__muted">{{ when(delivery.createdAt) }}</bdi>
-              <button type="button" class="hooks__btn" :disabled="!!busy[hook.id]" @click="redeliver(hook, delivery)">
-                <RefreshCw :size="14" aria-hidden="true" />{{ copy.redeliver }}
-              </button>
+          <div v-else-if="historyError" class="hooks__error hooks__load-error" role="alert">
+            <p>{{ copy[historyError] }}</p>
+            <button type="button" class="hooks__btn" @click="loadHistory(hook.id)">{{ copy.retry }}</button>
+          </div>
+          <p v-else-if="history.length === 0" class="hooks__empty" data-testid="webhook-history-empty">{{ copy.noHistory }}</p>
+          <TransitionGroup v-else tag="ul" name="hooks-list">
+            <li v-for="delivery in history" :key="delivery.id" data-testid="webhook-delivery-row"
+              :data-delivery-id="delivery.id" :class="{ 'hooks__history-row--new': latestRedeliveryId === delivery.id }">
+              <div class="hooks__history-main">
+                <span class="hooks__pill hooks__event" data-testid="delivery-event">{{ eventLabel(delivery.event) }}</span>
+                <span class="hooks__badge" :class="delivery.delivered && isSuccess(deliveryStatus(delivery)) ? 'hooks__badge--ok' : 'hooks__badge--fail'" data-testid="delivery-status">
+                  <bdi v-if="deliveryStatus(delivery) !== null" dir="ltr">{{ statusText(deliveryStatus(delivery)!) }}</bdi>
+                  <template v-else>{{ copy.networkError }}</template>
+                </span>
+                <span v-if="delivery.durationMs !== null" class="hooks__latency" :title="copy.latency" data-testid="delivery-duration">
+                  <bdi dir="ltr">{{ delivery.durationMs }} ms</bdi>
+                </span>
+                <time v-if="delivery.createdAt" class="hooks__muted hooks__history-time" :datetime="delivery.createdAt"><bdi>{{ when(delivery.createdAt) }}</bdi></time>
+                <span v-else class="hooks__muted hooks__history-time">—</span>
+                <button type="button" class="hooks__btn hooks__redeliver" data-testid="webhook-redeliver"
+                  :disabled="!!busy[hook.id]" :aria-busy="redeliveringId === delivery.id" @click="redeliver(hook, delivery)">
+                  <InlineSpinner v-if="redeliveringId === delivery.id" /><RefreshCw v-else :size="14" aria-hidden="true" />
+                  {{ redeliveringId === delivery.id ? copy.redelivering : copy.redeliver }}
+                </button>
+              </div>
+              <p v-if="!delivery.delivered || delivery.error" class="hooks__delivery-error" data-testid="delivery-error">
+                <AlertCircle :size="14" aria-hidden="true" /><bdi>{{ deliveryError(delivery) }}</bdi>
+              </p>
             </li>
-          </ul>
+          </TransitionGroup>
         </div>
       </li>
     </TransitionGroup>
@@ -592,11 +662,30 @@ html[data-theme='light'] .hooks {
 .hooks__badge--fail { background: color-mix(in srgb, var(--hook-fail) 14%, transparent); color: var(--hook-fail); }
 .hooks__badge--none { border: 1px solid var(--color-border-strong); color: var(--color-text-secondary); }
 .hooks__confirm, .hooks__history { padding-block-start: var(--space-2); border-block-start: 1px solid var(--color-border); font-size: 0.8125rem; }
+.hooks__history { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-1); padding: var(--space-3); border: 1px solid color-mix(in srgb, #d4a853 28%, var(--color-border)); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--color-canvas) 65%, var(--color-surface)); }
+.hooks__history-head { display: flex; align-items: center; gap: var(--space-2); }
+.hooks__history-head h4 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 0.875rem; }
+.hooks__history-head svg { color: var(--hook-gold); flex: none; }
+.hooks__history-count { color: var(--color-text-secondary); font-size: 0.75rem; }
 .hooks__history ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.hooks__history li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.hooks__history li { display: flex; flex-direction: column; gap: var(--space-1); padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--r-sm); background: var(--color-surface); min-inline-size: 0; }
+.hooks__history li.hooks__history-row--new { border-color: color-mix(in srgb, #d4a853 70%, var(--color-border)); }
+.hooks__history-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
+.hooks__event { background: color-mix(in srgb, #d4a853 10%, transparent); border-color: color-mix(in srgb, #d4a853 40%, var(--color-border)); color: var(--color-text-primary); font-weight: 500; }
+.hooks__latency { color: var(--color-text-secondary); font-family: var(--font-mono, monospace); font-size: 0.75rem; white-space: nowrap; }
+.hooks__history-time { font-size: 0.75rem; }
+.hooks__redeliver { margin-inline-start: auto; border-color: color-mix(in srgb, #d4a853 55%, var(--color-border-strong)); color: var(--hook-gold); }
+.hooks__redeliver:not(:disabled):hover { background: color-mix(in srgb, #d4a853 12%, var(--color-canvas)); }
+.hooks__delivery-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--hook-fail); font-size: 0.75rem; overflow-wrap: anywhere; }
+.hooks__delivery-error svg { flex: none; margin-block-start: 0.2em; }
+.hooks bdi[dir='ltr'] { unicode-bidi: isolate; direction: ltr; }
 .hooks__muted { margin: 0; color: var(--color-text-secondary); }
 .hooks-list-enter-active, .hooks-list-leave-active, .hooks-list-move { transition: opacity 0.18s ease, transform 0.18s ease; }
 .hooks-list-enter-from, .hooks-list-leave-to { opacity: 0; transform: translateY(4px); }
+@media (min-width: 1100px) {
+  .hooks__history-main { display: grid; grid-template-columns: minmax(10rem, 1.3fr) minmax(6rem, auto) minmax(4rem, auto) minmax(9rem, 1fr) auto; justify-items: start; }
+  .hooks__redeliver { justify-self: end; }
+}
 @media (max-width: 640px) {
   .hooks { padding: 14px; }
   .hooks__controls { grid-template-columns: minmax(0, 1fr); }
@@ -607,4 +696,12 @@ html[data-theme='light'] .hooks {
 }
 :root[lang='ur'] .hooks__url,
 :root[lang='hi'] .hooks__url { line-height: 1.75; }
+:root[lang='ur'] .hooks,
+:root[lang='ur'] .hooks *,
+:root[lang='hi'] .hooks,
+:root[lang='hi'] .hooks * { letter-spacing: 0; text-transform: none; }
+:root[lang='ur'] .hooks__history :is(h4, span, p, time, button),
+:root[lang='ur'] .hooks__badge { line-height: 1.9; }
+:root[lang='hi'] .hooks__history :is(h4, span, p, time, button),
+:root[lang='hi'] .hooks__badge { line-height: 1.7; }
 </style>
