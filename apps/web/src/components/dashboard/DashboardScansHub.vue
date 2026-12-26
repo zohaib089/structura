@@ -334,6 +334,7 @@ watch(
         :graph-loading="graphLoading"
         :graph-error="graphError"
         :scan="selectedScan"
+        :scans="scans"
         @retry-graph="retryGraph"
       />
     </template>
