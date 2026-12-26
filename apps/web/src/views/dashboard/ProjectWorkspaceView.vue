@@ -11,6 +11,7 @@ import {
   ModuleNotFoundError,
   getScanGraph,
   getScanModuleSubgraph,
+  listProjectScans,
   listScans,
   type Scan
 } from '../../api/scans'
@@ -270,12 +271,22 @@ async function loadWorkspace() {
   graphDocument.value = null
 
   try {
-    const allScans = await listScans(props.workspaceId)
     const scopedProjectId = props.projectId?.trim() || null
     const hasExplicitProject = Boolean(scopedProjectId && scopedProjectId !== 'default')
-    scans.value = hasExplicitProject
-      ? allScans.filter(scan => scan.projectId === scopedProjectId)
-      : allScans
+    if (hasExplicitProject && scopedProjectId) {
+      // Server-scoped: the API returns only this project's scans (newest first).
+      try {
+        const projectScans = await listProjectScans(props.workspaceId, scopedProjectId, 100)
+        // Defensive: never show a scan the server tagged with a different project.
+        scans.value = projectScans.filter(scan => scan.projectId == null || scan.projectId === scopedProjectId)
+      } catch {
+        // Older deployments / mocks without the project-scoped route: strict client-side filter, no workspace-wide fallback.
+        const allScans = await listScans(props.workspaceId)
+        scans.value = allScans.filter(scan => scan.projectId === scopedProjectId)
+      }
+    } else {
+      scans.value = await listScans(props.workspaceId)
+    }
 
     const requestedScanId =
       typeof route.query.scan === 'string' && route.query.scan.trim()

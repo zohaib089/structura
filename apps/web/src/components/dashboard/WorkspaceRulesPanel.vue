@@ -617,8 +617,20 @@ function downloadYaml() {
   cursor: pointer;
 }
 
+/*
+ * RTL: the chevron sits on the physical left edge. The layer selects force dir="ltr"
+ * (Latin layer names), so logical padding-inline-end would land on the right; use physical
+ * padding-left so the chevron always keeps ~14px clearance from short names like "ui"/"api"
+ * and from Urdu option text.
+ */
 [dir='rtl'] .rb-select {
-  background-position: left 10px center;
+  background-position: left 12px center;
+  padding-left: 38px;
+  padding-right: 12px;
+}
+
+[dir='rtl'] .rb-select[dir='ltr'] {
+  text-align: right;
 }
 
 .rb-add__submit {

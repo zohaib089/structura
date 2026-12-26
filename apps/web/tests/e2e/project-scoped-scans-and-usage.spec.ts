@@ -16,6 +16,8 @@ async function maybeCapture(page: Page, filename: string) {
 async function setupMockApi(page: Page, options: { theme?: 'dark' | 'light' } = {}) {
   const createdScanBodies: Array<Record<string, unknown>> = []
   const graphRequests: string[] = []
+  const projectScanRequests: string[] = []
+  const workspaceScanRequests: string[] = []
   const now = '2026-12-25T18:00:00.000Z'
 
   await page.addInitScript((theme: 'dark' | 'light') => {
@@ -45,21 +47,30 @@ async function setupMockApi(page: Page, options: { theme?: 'dark' | 'light' } = 
       name: 'Payments Core',
       description: 'Ledger and settlement API',
       created_at: now,
-      updated_at: now
+      updated_at: now,
+      scanCount: 1,
+      latestScanId: 'scan-alpha-1',
+      latestScanAt: now
     },
     {
       id: 'proj-beta',
       name: 'Mobile Checkout',
       description: 'New iOS/Android checkout service',
       created_at: now,
-      updated_at: now
+      updated_at: now,
+      scanCount: 0,
+      latestScanId: null,
+      latestScanAt: null
     },
     {
       id: 'proj-gamma',
       name: 'Analytics Pipeline',
       description: 'Warehouse ingestion workers',
       created_at: now,
-      updated_at: now
+      updated_at: now,
+      scanCount: 1,
+      latestScanId: 'scan-gamma-1',
+      latestScanAt: now
     }
   ]
 
@@ -152,7 +163,15 @@ async function setupMockApi(page: Page, options: { theme?: 'dark' | 'light' } = 
       return json({ success: true, projects })
     }
 
+    const projectScansMatch = path.match(/^\/api\/workspaces\/ws-1\/projects\/([^/]+)\/scans$/)
+    if (projectScansMatch && req.method() === 'GET') {
+      const projectId = decodeURIComponent(projectScansMatch[1]!)
+      projectScanRequests.push(projectId + url.search)
+      return json({ success: true, projectId, scans: scans.filter(s => s.projectId === projectId) })
+    }
+
     if (path === '/api/workspaces/ws-1/scans' && req.method() === 'GET') {
+      workspaceScanRequests.push(path)
       return json({ success: true, scans })
     }
 
@@ -261,14 +280,14 @@ async function setupMockApi(page: Page, options: { theme?: 'dark' | 'light' } = 
     return json({ success: true })
   })
 
-  return { createdScanBodies, graphRequests }
+  return { createdScanBodies, graphRequests, projectScanRequests, workspaceScanRequests }
 }
 
 test.describe('Project-scoped scans and live workspace usage UI', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('Project A opens its own scan, Project B shows clean empty state, and rescan attaches project_id', async ({ page }) => {
-    const { createdScanBodies, graphRequests } = await setupMockApi(page, { theme: 'dark' })
+    const { createdScanBodies, graphRequests, projectScanRequests, workspaceScanRequests } = await setupMockApi(page, { theme: 'dark' })
 
     // 1. Open Project A -> loads scan-alpha-1 only
     await page.goto('/en/w/ws-1/projects/proj-alpha/graph')
@@ -276,6 +295,8 @@ test.describe('Project-scoped scans and live workspace usage UI', () => {
     await expect(page.getByTestId('workspace-empty')).toHaveCount(0)
     await expect.poll(() => graphRequests).toContain('scan-alpha-1')
     expect(graphRequests).not.toContain('scan-gamma-1')
+    expect(projectScanRequests.some(r => r.startsWith('proj-alpha'))).toBe(true)
+    expect(workspaceScanRequests).toHaveLength(0)
     await page.waitForTimeout(300)
     await maybeCapture(page, 'project-a-own-scan-dark.png')
 
@@ -284,6 +305,8 @@ test.describe('Project-scoped scans and live workspace usage UI', () => {
     await page.goto('/en/w/ws-1/projects/proj-beta/graph')
     await expect(page.getByTestId('workspace-empty')).toBeVisible()
     expect(graphRequests).toHaveLength(0)
+    expect(projectScanRequests.some(r => r.startsWith('proj-beta'))).toBe(true)
+    expect(workspaceScanRequests).toHaveLength(0)
     await page.waitForTimeout(200)
     await maybeCapture(page, 'project-b-empty-state-dark.png')
 
@@ -346,3 +369,32 @@ test.describe('Project-scoped scans and live workspace usage UI', () => {
     await maybeCapture(page, 'billing-usage-hindi.png')
   })
 })
+
+  test('Dashboard Home project cards use server-aggregated scanCount and latestScanId', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const { projectScanRequests } = await setupMockApi(page, { theme: 'dark' })
+    await page.goto('/en/w/ws-1')
+    const cards = page.getByTestId('project-card')
+    await expect(cards).toHaveCount(3)
+    const alpha = cards.filter({ hasText: 'Payments Core' })
+    const beta = cards.filter({ hasText: 'Mobile Checkout' })
+    const gamma = cards.filter({ hasText: 'Analytics Pipeline' })
+    await expect(alpha.getByTestId('project-scan-count')).toContainText('1 scan')
+    await expect(gamma.getByTestId('project-scan-count')).toContainText('1 scan')
+    await expect(beta.getByTestId('project-scan-count')).toHaveCount(0)
+    await expect(beta).toContainText('No scans yet')
+    await expect(alpha.getByTestId('project-open-map')).toHaveAttribute('href', /\/projects\/proj-alpha\/graph\?scan=scan-alpha-1/)
+    await expect(gamma.getByTestId('project-open-map')).toHaveAttribute('href', /\/projects\/proj-gamma\/graph\?scan=scan-gamma-1/)
+    await expect(beta.getByTestId('project-open-map')).not.toHaveAttribute('href', /scan=/)
+    await page.getByTestId('project-open-map').first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(300)
+    await maybeCapture(page, 'projects-home-dark.png')
+
+    await alpha.getByTestId('project-open-map').click()
+    await expect(page).toHaveURL(/\/projects\/proj-alpha\/graph\?scan=scan-alpha-1/)
+    await expect(page.getByTestId('project-workspace-view')).toBeVisible()
+    await expect.poll(() => projectScanRequests.some(r => r.startsWith('proj-alpha'))).toBe(true)
+    await expect(page.getByTestId('workspace-empty')).toHaveCount(0)
+    await page.waitForTimeout(400)
+    await maybeCapture(page, 'project-workspace-dark.png')
+  })
