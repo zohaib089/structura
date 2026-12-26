@@ -19,8 +19,10 @@ import {
   type Scan
 } from '../../api/scans'
 import { startScan } from '../../browser-scan/scan-client'
-import type { ScanPhase } from '../../browser-scan/protocol'
+import type { ScanPhase, ScanRequest, ScanRulesSource } from '../../browser-scan/protocol'
 import { saveBrowserScan } from '../../services/browser-scan-save'
+import { fetchWorkspaceRulesForBrowserScan } from '../../services/browser-scan-rules'
+import { rulesRawYamlMessages } from '../../services/rules-raw-yaml-messages'
 import { validateZipUpload } from '../../services/upload-archive'
 import { inputErrorText } from '../../browser-scan/error-text'
 import { dashboardMessages } from '../../services/dashboard-messages'
@@ -87,6 +89,8 @@ const dragActive = ref(false)
 const repoUrl = ref('')
 const scanBusy = ref(false)
 const scanBusyLabel = ref('')
+const lastLocalRulesSource = ref<ScanRulesSource>('none')
+const rulesSourceCopy = computed(() => rulesRawYamlMessages(props.locale))
 const dropError = ref('')
 const folderInput = ref<HTMLInputElement | null>(null)
 const zipInput = ref<HTMLInputElement | null>(null)
@@ -364,12 +368,14 @@ async function handleDeleteScan(scan: Scan) {
 // Local folder browser-scan flow
 async function runLocalFolderScan(files: File[] | FileSystemDirectoryHandle) {
   dropError.value = ''
+  lastLocalRulesSource.value = 'none'
   scanBusy.value = true
   scanBusyLabel.value = homeCopy.value.scanningLocalLabel
   try {
-    const request = Array.isArray(files)
-      ? ({ kind: 'files', files } as const)
-      : ({ kind: 'directory', handle: files } as const)
+    const workspaceRulesYaml = await fetchWorkspaceRulesForBrowserScan(props.workspaceId)
+    const request: ScanRequest = Array.isArray(files)
+      ? { kind: 'files', files, ...(workspaceRulesYaml ? { workspaceRulesYaml } : {}) }
+      : { kind: 'directory', handle: files, ...(workspaceRulesYaml ? { workspaceRulesYaml } : {}) }
 
     const handle = startScan(request, (progress) => {
       const phase: ScanPhase = progress.phase
@@ -398,6 +404,7 @@ async function runLocalFolderScan(files: File[] | FileSystemDirectoryHandle) {
       return
     }
 
+    lastLocalRulesSource.value = reply.stats.rulesSource ?? 'none'
     scanBusyLabel.value = localCopy.value.localScanSaving
     const saved = await saveBrowserScan(props.workspaceId, reply.graphBytes, {})
     if (!saved.ok) {
@@ -405,7 +412,12 @@ async function runLocalFolderScan(files: File[] | FileSystemDirectoryHandle) {
       toast.error(dropError.value)
       return
     }
-    toast.success(scanCopy.value.scanCompleteToast)
+    const rulesNote = lastLocalRulesSource.value === 'workspace'
+      ? rulesSourceCopy.value.appliedWorkspaceRules
+      : lastLocalRulesSource.value === 'repo'
+        ? rulesSourceCopy.value.appliedRepoRules
+        : ''
+    toast.success(rulesNote ? `${scanCopy.value.scanCompleteToast} · ${rulesNote}` : scanCopy.value.scanCompleteToast)
     if (saved.scanId) {
       await router.push(scanOpenPath(props.locale, props.workspaceId, 'default', saved.scan ?? { id: saved.scanId }))
     } else {

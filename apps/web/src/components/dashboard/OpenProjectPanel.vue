@@ -4,10 +4,12 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { Scan } from '../../api/scans'
 import { createGitScan, createUploadScan } from '../../api/scans'
 import { inputErrorText } from '../../browser-scan/error-text'
-import type { ScanPhase, ScanReply, ScanRequest } from '../../browser-scan/protocol'
+import type { ScanPhase, ScanReply, ScanRequest, ScanRulesSource } from '../../browser-scan/protocol'
 import { startScan } from '../../browser-scan/scan-client'
 import { FREE_LIMITS } from '../../config/pricing'
 import { saveBrowserScan, type SaveScanResult } from '../../services/browser-scan-save'
+import { fetchWorkspaceRulesForBrowserScan } from '../../services/browser-scan-rules'
+import { rulesRawYamlMessages } from '../../services/rules-raw-yaml-messages'
 import { useEntitlements } from '../../services/entitlements'
 import { zipBrowserFiles, zipDirectoryHandle } from '../../services/folder-zip'
 import { validateZipUpload } from '../../services/upload-archive'
@@ -49,6 +51,7 @@ const entitlements = useEntitlements()
 const messages = computed(() => scanMessages(props.locale))
 const localMessages = computed(() => localScanMessages(props.locale))
 const sharedMessages = computed(() => dashboardMessages(props.locale))
+const rulesSourceMessages = computed(() => rulesRawYamlMessages(props.locale))
 const tab = ref<SourceTab>('folder')
 const folderSource = ref<{ openBrowse: () => void } | null>(null)
 
@@ -59,6 +62,8 @@ const localProgress = ref<{ phase: ScanPhase; read: number; total: number }>({
   total: 0
 })
 let activeLocalScan: { cancel: () => void } | null = null
+let localScanSequence = 0
+const lastRulesSource = ref<ScanRulesSource>('none')
 
 const isPaidWorkspace = computed(
   () => entitlements.value.scope === 'hosted' && entitlements.value.plan !== 'free'
@@ -70,7 +75,10 @@ function finishAndNavigate(scan: Scan | null, scanId: string | null) {
   const destination = scanId
     ? scanOpenPath(props.locale, props.workspaceId, projectId, scan ?? { id: scanId })
     : workspaceScansPath(props.locale, props.workspaceId)
-  toast.success(messages.value.scanCompleteToast, {
+  const toastTitle = rulesSourceBadgeText.value
+    ? `${messages.value.scanCompleteToast} · ${rulesSourceBadgeText.value}`
+    : messages.value.scanCompleteToast
+  toast.success(toastTitle, {
     action: {
       label: messages.value.viewReportAction,
       onAction: () => {
@@ -220,18 +228,34 @@ function saveFailureNotice(result: Extract<SaveScanResult, { ok: false }>): {
 }
 
 function cancelLocalScan() {
+  localScanSequence += 1
   activeLocalScan?.cancel()
   activeLocalScan = null
   localStage.value = 'idle'
 }
 
+const rulesSourceBadgeText = computed(() => {
+  if (lastRulesSource.value === 'workspace') return rulesSourceMessages.value.appliedWorkspaceRules
+  if (lastRulesSource.value === 'repo') return rulesSourceMessages.value.appliedRepoRules
+  return ''
+})
+
 async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<void>) {
+  const sequence = ++localScanSequence
   error.value = ''
   closeProblem()
+  lastRulesSource.value = 'none'
   localStage.value = 'scanning'
   localProgress.value = { phase: 'listing', read: 0, total: 0 }
 
-  const handle = startScan(request, (progress) => {
+  const workspaceRulesYaml = await fetchWorkspaceRulesForBrowserScan(props.workspaceId)
+  if (sequence !== localScanSequence) return
+
+  const enrichedRequest: ScanRequest = workspaceRulesYaml
+    ? { ...request, workspaceRulesYaml }
+    : request
+
+  const handle = startScan(enrichedRequest, (progress) => {
     localProgress.value = { phase: progress.phase, read: progress.read, total: progress.total }
   })
   activeLocalScan = handle
@@ -274,6 +298,7 @@ async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<v
     return
   }
 
+  lastRulesSource.value = reply.stats.rulesSource ?? 'none'
   localStage.value = 'saving'
   const saved = await saveBrowserScan(props.workspaceId, reply.graphBytes, {
     projectId: props.projectId
@@ -474,6 +499,15 @@ onBeforeUnmount(() => {
     >
       <div class="open-project__local-progress-head">
         <span class="open-project__local-progress-text">{{ localProgressText }}</span>
+        <span
+          v-if="rulesSourceBadgeText"
+          class="open-project__rules-badge"
+          data-testid="open-project-rules-source"
+          :data-rules-source="lastRulesSource"
+        >
+          <bdi v-if="lastRulesSource === 'repo'" dir="ltr">{{ rulesSourceBadgeText }}</bdi>
+          <template v-else>{{ rulesSourceBadgeText }}</template>
+        </span>
         <button
           v-if="localStage === 'scanning'"
           type="button"
@@ -498,6 +532,20 @@ onBeforeUnmount(() => {
           :style="localProgressPercent !== null ? { width: `${localProgressPercent}%` } : undefined"
         />
       </div>
+    </div>
+
+    <div
+      v-if="localStage === 'idle' && rulesSourceBadgeText"
+      class="open-project__rules-strip"
+      role="status"
+      aria-live="polite"
+      data-testid="open-project-rules-source"
+      :data-rules-source="lastRulesSource"
+    >
+      <span class="open-project__rules-badge">
+        <bdi v-if="lastRulesSource === 'repo'" dir="ltr">{{ rulesSourceBadgeText }}</bdi>
+        <template v-else>{{ rulesSourceBadgeText }}</template>
+      </span>
     </div>
 
     <div v-if="showStepper" class="open-project__progress">
@@ -697,6 +745,26 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.open-project__rules-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.open-project__rules-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--text-12, 12px);
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: 1.5;
+  color: #34d399;
+  border: 1px solid color-mix(in srgb, #34d399 40%, transparent);
+  background: color-mix(in srgb, #34d399 12%, transparent);
 }
 
 .open-project__local-progress-text {
