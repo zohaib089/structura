@@ -28,11 +28,19 @@ export interface CreateApiTokenInput {
   scopes: ApiTokenScope[]
 }
 
+export interface RotatedApiToken {
+  token: ApiTokenSummary
+  plaintext: string
+  rotatedFromTokenId: string
+}
+
 export class ApiTokenError extends Error {
   readonly status: number
-  constructor(message: string, status: number) {
+  readonly code: string | null
+  constructor(message: string, status: number, code: string | null = null) {
     super(message)
     this.status = status
+    this.code = code
     this.name = 'ApiTokenError'
   }
 }
@@ -87,7 +95,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Record<str
   const response = await fetch(path, { ...init, headers })
   const body = await readBody(response)
   if (!response.ok || body.success !== true) {
-    throw new ApiTokenError(str(body.message) ?? `Request failed (${response.status}).`, response.status)
+    throw new ApiTokenError(str(body.message) ?? `Request failed (${response.status}).`, response.status, str(body.code))
   }
   return body
 }
@@ -124,4 +132,14 @@ export async function revokeApiToken(workspaceId: string, tokenId: string): Prom
   const parsed = parseApiToken(body.apiToken)
   if (!parsed) throw new ApiTokenError('Unexpected response from the server.', 500)
   return parsed
+}
+
+/** POST .../rotate: 200 { success, token, plaintext, rotatedFromTokenId }. The plaintext is returned only once. */
+export async function rotateWorkspaceApiToken(workspaceId: string, tokenId: string): Promise<RotatedApiToken> {
+  const body = await request(`${base(workspaceId)}/${encodeURIComponent(tokenId)}/rotate`, { method: 'POST', cache: 'no-store' })
+  const token = parseApiToken(body.token)
+  const plaintext = str(body.plaintext)
+  const rotatedFromTokenId = str(body.rotatedFromTokenId)
+  if (!token || !plaintext || !rotatedFromTokenId) throw new ApiTokenError('Unexpected response from the server.', 500)
+  return { token, plaintext, rotatedFromTokenId }
 }

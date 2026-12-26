@@ -19,6 +19,7 @@ import {
   FileX,
   Webhook,
   KeyRound,
+  RefreshCw,
   Settings2,
   Trash2
 } from '@lucide/vue'
@@ -114,7 +115,8 @@ const actionTones: Record<WorkspaceAuditAction, ActivityTone> = {
   'webhook.deleted': 'danger',
   'webhook.secret_rotated': 'warning',
   'project.rules.updated': 'brand',
-  'project.rules.cleared': 'warning'
+  'project.rules.cleared': 'warning',
+  'api_token.rotated': 'brand'
 }
 
 function auditScanId(event: WorkspaceAuditEvent): string | null {
@@ -164,7 +166,8 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'webhook.deleted': Trash2,
   'webhook.secret_rotated': KeyRound,
   'project.rules.updated': FolderCog,
-  'project.rules.cleared': FolderSync
+  'project.rules.cleared': FolderSync,
+  'api_token.rotated': RefreshCw
 }
 
 const rows = computed<ActivityRow[]>(() =>
