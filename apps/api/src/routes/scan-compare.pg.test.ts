@@ -108,7 +108,9 @@ suite('scan compare: happy paths, 400/404 scoping, and archDiff plan gate', asyn
     assert.equal(partial.json().compare.report.head, false)
     assert.equal(partial.json().compare.report.newFindings, null)
 
-    for (const qs of ['', `?base=${BASE}`, `?base=nope&head=${HEAD}`, `?base=${BASE}&head=${HEAD}x`]) {
+    const defaults = await h.get(W1, P1, '')
+    assert.equal(defaults.statusCode, 200, defaults.body)
+    for (const qs of [`?base=${BASE}`, `?head=${HEAD}`, `?base=nope&head=${HEAD}`, `?base=${BASE}&head=${HEAD}x`]) {
       assert.equal((await h.get(W1, P1, qs)).statusCode, 400, qs)
     }
     assert.equal((await h.get('not-a-uuid', P1, `?base=${BASE}&head=${HEAD}`)).statusCode, 400)

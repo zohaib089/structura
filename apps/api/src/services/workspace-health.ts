@@ -9,16 +9,7 @@ const numeric = (expr: string, max: number) =>
          THEN (CASE WHEN (${expr})::numeric BETWEEN 0 AND ${max} THEN (${expr})::numeric END)
     END)`
 
-/**
- * One row per accessible project. Completed scans are stored with status 'succeeded'.
- * scan_count counts all scans of the project, as GET /projects does.
- * Architecture violations, quality and graph hotspots are stored in graph_json for both server and browser scans;
- * cycles and git-history hotspots are stored in report_json. Only scalar summaries leave Postgres.
- */
-export const WORKSPACE_HEALTH_SQL = `
-  SELECT p.id AS project_id, p.name AS project_name,
-         s.id AS latest_scan_id, s.created_at AS latest_scan_at,
-         c.scan_count,
+const HEALTH_METRIC_COLUMNS = `
          COALESCE(
            floor(${numeric("s.graph_json #> '{architecture,summary,violations}'", 1000000000)}),
            CASE WHEN jsonb_typeof(s.graph_json #> '{architecture,findings}') = 'array'
@@ -39,19 +30,9 @@ export const WORKSPACE_HEALTH_SQL = `
            ${numeric("s.graph_json #> '{quality,project,score}'", 100)},
            ${numeric("s.report_json->'qualityScore'", 100)}
          ) AS quality_score
-  FROM projects p
-  LEFT JOIN LATERAL (
-    SELECT w.id, w.created_at, w.graph_json, w.report_json
-    FROM workspace_scans w
-    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id AND w.status = 'succeeded'
-    ORDER BY w.created_at DESC, w.id DESC
-    LIMIT 1
-  ) s ON TRUE
-  LEFT JOIN LATERAL (
-    SELECT COUNT(*)::int AS scan_count
-    FROM workspace_scans w
-    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id
-  ) c ON TRUE
+`.slice(1)
+
+const HEALTH_METRIC_LATERALS = `
   LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE COALESCE(x->>'rule', '') ~* '^(architecture|drift)([/:.-]|$)') AS rule_breaks,
            COUNT(*) FILTER (WHERE (COALESCE(x->>'rule', '') || ' ' || COALESCE(x->>'section', '')) ~* 'cycle') AS cycles,
@@ -64,7 +45,40 @@ export const WORKSPACE_HEALTH_SQL = `
     FROM jsonb_array_elements(${array("s.graph_json #> '{quality,project,breakdown}'")}) b
     WHERE b->>'category' = 'cycles'
   ) q ON TRUE
-  WHERE p.workspace_id = $1
+`.slice(1)
+
+/** Same metrics as the workspace health summary, for specific scans of one project. */
+export const SCAN_HEALTH_METRICS_SQL = `
+  SELECT s.id,
+${HEALTH_METRIC_COLUMNS}
+  FROM workspace_scans s
+${HEALTH_METRIC_LATERALS}
+  WHERE s.workspace_id = $1 AND s.project_id = $2 AND s.id = ANY($3::text[])`
+
+/**
+ * One row per accessible project. Completed scans are stored with status 'succeeded'.
+ * scan_count counts all scans of the project, as GET /projects does.
+ * Architecture violations, quality and graph hotspots are stored in graph_json for both server and browser scans;
+ * cycles and git-history hotspots are stored in report_json. Only scalar summaries leave Postgres.
+ */
+export const WORKSPACE_HEALTH_SQL = `
+  SELECT p.id AS project_id, p.name AS project_name,
+         s.id AS latest_scan_id, s.created_at AS latest_scan_at,
+         c.scan_count,
+${HEALTH_METRIC_COLUMNS}  FROM projects p
+  LEFT JOIN LATERAL (
+    SELECT w.id, w.created_at, w.graph_json, w.report_json
+    FROM workspace_scans w
+    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id AND w.status = 'succeeded'
+    ORDER BY w.created_at DESC, w.id DESC
+    LIMIT 1
+  ) s ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*)::int AS scan_count
+    FROM workspace_scans w
+    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id
+  ) c ON TRUE
+${HEALTH_METRIC_LATERALS}  WHERE p.workspace_id = $1
     AND (
       $3::text IN ('owner', 'admin')
       OR p.access_restricted IS NOT TRUE
