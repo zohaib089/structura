@@ -173,6 +173,7 @@ export function formatAuditSentence(
   }
   if (event.action === 'webhook.updated') return messages.activityWebhookUpdated(actor)
   if (event.action === 'webhook.deleted') return messages.activityWebhookDeleted(actor)
+  if (event.action === 'webhook.secret_rotated') return messages.activityWebhookSecretRotated(actor)
 
   if (event.action === 'scan.created' || event.action === 'scan.deleted') {
     const scanId = detailString(event.details, 'scan_id') ?? event.target_id ?? ''
@@ -258,5 +259,6 @@ export function auditActionFilterLabel(action: WorkspaceAuditEvent['action'], me
   if (action === 'webhook.created') return messages.activityActionWebhookCreated
   if (action === 'webhook.updated') return messages.activityActionWebhookUpdated
   if (action === 'webhook.deleted') return messages.activityActionWebhookDeleted
+  if (action === 'webhook.secret_rotated') return messages.activityActionWebhookSecretRotated
   return action
 }

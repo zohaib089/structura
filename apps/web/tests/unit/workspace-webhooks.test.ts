@@ -42,6 +42,7 @@ const hook = (extra: Partial<WorkspaceWebhook> = {}): WorkspaceWebhook => ({
   name: 'Team notifications',
   url: 'https://hooks.example.com/private-token',
   events: ['scan.completed', 'rules.violation'],
+  projectIds: [],
   secretPrefix: 'whsec_unit_t',
   enabled: true,
   lastTriggeredAt: null,

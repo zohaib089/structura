@@ -10,6 +10,8 @@ export interface WorkspaceWebhook {
   name: string
   url: string
   events: string[]
+  /** Empty means every project in the workspace. */
+  projectIds: string[]
   secretPrefix: string
   enabled: boolean
   lastTriggeredAt: string | null
@@ -23,11 +25,12 @@ export interface CreateWorkspaceWebhookInput {
   url: string
   events: WebhookSubscriptionEvent[]
   enabled?: boolean
+  projectIds?: string[]
 }
 
 export type UpdateWorkspaceWebhookInput = Partial<CreateWorkspaceWebhookInput>
 
-/** The signing secret is returned only by the create response. */
+/** The signing secret is returned only by the create or rotate-secret response. */
 export interface CreatedWorkspaceWebhook {
   webhook: WorkspaceWebhook
   secret: string
@@ -76,6 +79,7 @@ function errorCode(status: number, payload: unknown): string {
     if (message.startsWith('url ')) return 'INVALID_WEBHOOK_URL'
     if (message.startsWith('name ')) return 'INVALID_WEBHOOK_NAME'
     if (message.startsWith('events ')) return 'INVALID_WEBHOOK_EVENTS'
+    if (message.startsWith('projectIds ')) return 'INVALID_WEBHOOK_PROJECTS'
     return 'INVALID_REQUEST'
   }
   if (status === 401) return 'SIGNED_OUT'
@@ -132,6 +136,7 @@ function parseWebhook(value: unknown): WorkspaceWebhook {
     name: str(value.name) ?? '',
     url: str(value.url) ?? '',
     events: Array.isArray(value.events) ? value.events.filter((e): e is string => typeof e === 'string') : [],
+    projectIds: Array.isArray(value.projectIds) ? value.projectIds.filter((id): id is string => typeof id === 'string') : [],
     secretPrefix: str(value.secretPrefix) ?? '',
     enabled: value.enabled === true,
     lastTriggeredAt: str(value.lastTriggeredAt),
@@ -176,6 +181,14 @@ export async function updateWorkspaceWebhook(workspaceId: string, webhookId: str
   const payload = await request(workspaceId, 'PATCH', hookPath(webhookId), patch)
   if (!isRecord(payload)) return invalidResponse()
   return parseWebhook(payload.webhook)
+}
+
+export async function rotateWorkspaceWebhookSecret(workspaceId: string, webhookId: string): Promise<CreatedWorkspaceWebhook> {
+  const payload = await request(workspaceId, 'POST', hookPath(webhookId) + '/rotate-secret')
+  if (!isRecord(payload) || typeof payload.signingSecret !== 'string' || !payload.signingSecret) return invalidResponse()
+  const webhook = parseWebhook(payload.webhook)
+  if (webhook.id !== webhookId) return invalidResponse()
+  return { webhook, secret: payload.signingSecret }
 }
 
 export async function deleteWorkspaceWebhook(workspaceId: string, webhookId: string): Promise<void> {
