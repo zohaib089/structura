@@ -14,7 +14,10 @@ import {
   MailX,
   UserCheck,
   UserMinus,
-  FileX
+  FileX,
+  Webhook,
+  Settings2,
+  Trash2
 } from '@lucide/vue'
 import Skeleton from '../ui/Skeleton.vue'
 import { classifyActivityError } from '../../services/activity-errors'
@@ -102,7 +105,10 @@ const actionTones: Record<WorkspaceAuditAction, ActivityTone> = {
   'scan.created': 'success',
   'scan.deleted': 'danger',
   'rules.updated': 'brand',
-  'rules.cleared': 'warning'
+  'rules.cleared': 'warning',
+  'webhook.created': 'success',
+  'webhook.updated': 'brand',
+  'webhook.deleted': 'danger'
 }
 
 function auditScanId(event: WorkspaceAuditEvent): string | null {
@@ -146,7 +152,10 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'scan.created': FilePlus2,
   'scan.deleted': FileX2,
   'rules.updated': ScrollText,
-  'rules.cleared': FileX
+  'rules.cleared': FileX,
+  'webhook.created': Webhook,
+  'webhook.updated': Settings2,
+  'webhook.deleted': Trash2
 }
 
 const rows = computed<ActivityRow[]>(() =>

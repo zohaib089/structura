@@ -155,6 +155,13 @@ export function formatAuditSentence(
   if (event.action === 'rules.updated') return messages.activityRulesUpdated(actor)
   if (event.action === 'rules.cleared') return messages.activityRulesCleared(actor)
 
+  if (event.action === 'webhook.created') {
+    const webhook = detailString(event.details, 'name')
+    return webhook ? messages.activityWebhookCreated(actor, isolate(webhook)) : messages.activityWebhookCreated(actor)
+  }
+  if (event.action === 'webhook.updated') return messages.activityWebhookUpdated(actor)
+  if (event.action === 'webhook.deleted') return messages.activityWebhookDeleted(actor)
+
   if (event.action === 'scan.created' || event.action === 'scan.deleted') {
     const scanId = detailString(event.details, 'scan_id') ?? event.target_id ?? ''
     const scan = isolate(scanId.slice(0, 8) || '—')
@@ -234,5 +241,8 @@ export function auditActionFilterLabel(action: WorkspaceAuditEvent['action'], me
   if (action === 'scan.deleted') return messages.activityActionScanDeleted
   if (action === 'rules.updated') return messages.activityActionRulesUpdated
   if (action === 'rules.cleared') return messages.activityActionRulesCleared
+  if (action === 'webhook.created') return messages.activityActionWebhookCreated
+  if (action === 'webhook.updated') return messages.activityActionWebhookUpdated
+  if (action === 'webhook.deleted') return messages.activityActionWebhookDeleted
   return action
 }

@@ -17,6 +17,7 @@ import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
 import WorkspaceBillingView from './dashboard/WorkspaceBillingView.vue'
 import WeeklyDigestSection from '../components/dashboard/WeeklyDigestSection.vue'
 import ApiTokensSection from '../components/dashboard/ApiTokensSection.vue'
+import WorkspaceWebhooksSection from '../components/dashboard/WorkspaceWebhooksSection.vue'
 import WorkspaceDangerZone from '../components/dashboard/WorkspaceDangerZone.vue'
 import { useEntitlements } from '../services/entitlements'
 import { pricingMessages } from '../services/pricing-messages'
@@ -441,6 +442,13 @@ onMounted(loadDashboard)
                 </RouterLink>
               </section>
               <ApiTokensSection
+                v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
+                class="settings-grid__full"
+                :locale="locale"
+                :workspace-id="selectedWorkspaceId"
+                :role="selectedWorkspace.role"
+              />
+              <WorkspaceWebhooksSection
                 v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
                 class="settings-grid__full"
                 :locale="locale"
