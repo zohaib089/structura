@@ -2,6 +2,7 @@
 @import './styles/motion.css';
 @import './styles/dashboard-forms.css';
 @import './styles/redesign-v2.css';
+@import './styles/redesign-v2-landing-auth.css';
 @import './styles/i18n-typography.css';
 
 * {

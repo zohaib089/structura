@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowRight, Check, Copy, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Check, Copy, ShieldCheck, TriangleAlert } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useLandingLinks } from '../../composables/useLandingLinks'
 import { useToast } from '../../composables/useToast'
 import { landingRedesignMessages } from '../../services/landing-redesign-messages'
 import BrandMark from '../brand/BrandMark.vue'
+import NucleusOrbits from '../brand/NucleusOrbits.vue'
 
 const links = useLandingLinks()
 const toast = useToast()
@@ -45,42 +46,42 @@ const CY = 198
 
 const nodes: ShowcaseNode[] = [
   { id: 'router', label: 'router.ts', x: 310, y: 120, r: 5.5, fill: '#ff9a5c', labelDx: 0, labelDy: -12, anchor: 'middle' },
-  { id: 'theme', label: 'theme', x: 348, y: 132, r: 5, fill: '#6cb6ff', labelDx: 10, labelDy: -3, anchor: 'start' },
-  { id: 'app', label: 'App.vue', x: 372, y: 158, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 3, anchor: 'start' },
-  { id: 'stores', label: 'stores', x: 382, y: 214, r: 6, fill: '#ff6b6b', labelDx: 10, labelDy: 14, anchor: 'start' },
-  { id: 'cart-api', label: 'cart-api', x: 438, y: 186, r: 7, fill: '#ff9a5c', selected: true, labelDx: 14, labelDy: 4, anchor: 'start' },
-  { id: 'api', label: 'api', x: 342, y: 266, r: 5.5, fill: '#6cb6ff', labelDx: 10, labelDy: 5, anchor: 'start' },
-  { id: 'auth', label: 'auth', x: 274, y: 266, r: 5.5, fill: '#e9e45c', labelDx: -10, labelDy: 5, anchor: 'end' },
-  { id: 'config', label: 'config', x: 238, y: 214, r: 5, fill: '#a1a8b3', labelDx: -10, labelDy: 4, anchor: 'end' },
-  { id: 'i18n', label: 'i18n', x: 260, y: 148, r: 4.5, fill: '#a1a8b3', labelDx: -10, labelDy: 2, anchor: 'end' },
-  { id: 'dashboard', label: 'DashboardView', x: 260, y: 90, r: 5.5, fill: '#ff9a5c', labelDx: -10, labelDy: 4, anchor: 'end' },
-  { id: 'graph', label: 'GraphCanvas', x: 350, y: 80, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 4, anchor: 'start' },
-  { id: 'guards', label: 'route-guards', x: 408, y: 112, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 3, anchor: 'start' },
-  { id: 'parse', label: 'parse', x: 332, y: 38, r: 4.5, fill: '#ff9a5c', labelDx: 10, labelDy: 3, anchor: 'start' },
-  { id: 'checkout', label: 'checkout', x: 416, y: 276, r: 5, fill: '#6cb6ff', labelDx: 10, labelDy: 4, anchor: 'start' },
-  { id: 'session', label: 'session', x: 256, y: 322, r: 5, fill: '#e9e45c', labelDx: -10, labelDy: 4, anchor: 'end' },
-  { id: 'severity', label: 'severity', x: 184, y: 234, r: 4.5, fill: '#a1a8b3', labelDx: -10, labelDy: 4, anchor: 'end' },
-  { id: 'plugin', label: 'plugin-loader', x: 168, y: 314, r: 4, fill: '#7d838c', labelDx: -10, labelDy: 4, anchor: 'end' }
+  { id: 'theme', label: 'theme', x: 360, y: 132, r: 5, fill: '#6cb6ff', labelDx: 10, labelDy: -3, anchor: 'start' },
+  { id: 'app', label: 'App.vue', x: 392, y: 158, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 3, anchor: 'start' },
+  { id: 'stores', label: 'stores', x: 405, y: 214, r: 6, fill: '#ff6b6b', labelDx: 10, labelDy: 14, anchor: 'start' },
+  { id: 'cart-api', label: 'cart-api', x: 479, y: 186, r: 7, fill: '#ff9a5c', selected: true, labelDx: 14, labelDy: 4, anchor: 'start' },
+  { id: 'api', label: 'api', x: 352, y: 266, r: 5.5, fill: '#6cb6ff', labelDx: 10, labelDy: 5, anchor: 'start' },
+  { id: 'auth', label: 'auth', x: 262, y: 266, r: 5.5, fill: '#e9e45c', labelDx: -10, labelDy: 5, anchor: 'end' },
+  { id: 'config', label: 'config', x: 215, y: 214, r: 5, fill: '#a1a8b3', labelDx: -10, labelDy: 4, anchor: 'end' },
+  { id: 'i18n', label: 'i18n', x: 244, y: 148, r: 4.5, fill: '#a1a8b3', labelDx: -10, labelDy: 2, anchor: 'end' },
+  { id: 'dashboard', label: 'DashboardView', x: 244, y: 90, r: 5.5, fill: '#ff9a5c', labelDx: -10, labelDy: 4, anchor: 'end' },
+  { id: 'graph', label: 'GraphCanvas', x: 363, y: 80, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 4, anchor: 'start' },
+  { id: 'guards', label: 'route-guards', x: 439, y: 112, r: 5, fill: '#e9e45c', labelDx: 10, labelDy: 3, anchor: 'start' },
+  { id: 'parse', label: 'parse', x: 339, y: 38, r: 4.5, fill: '#ff9a5c', labelDx: 10, labelDy: 3, anchor: 'start' },
+  { id: 'checkout', label: 'checkout', x: 450, y: 276, r: 5, fill: '#6cb6ff', labelDx: 10, labelDy: 4, anchor: 'start' },
+  { id: 'session', label: 'session', x: 239, y: 322, r: 5, fill: '#e9e45c', labelDx: -10, labelDy: 4, anchor: 'end' },
+  { id: 'severity', label: 'severity', x: 144, y: 234, r: 4.5, fill: '#a1a8b3', labelDx: -10, labelDy: 4, anchor: 'end' },
+  { id: 'plugin', label: 'plugin-loader', x: 123, y: 314, r: 4, fill: '#7d838c', labelDx: -10, labelDy: 4, anchor: 'end' }
 ]
 
 const edges: ShowcaseEdge[] = [
   { x1: CX, y1: CY, x2: 310, y2: 120, kind: 'found' },
-  { x1: CX, y1: CY, x2: 348, y2: 132, kind: 'found' },
-  { x1: CX, y1: CY, x2: 372, y2: 158, kind: 'found' },
-  { x1: CX, y1: CY, x2: 382, y2: 214, kind: 'found' },
-  { x1: CX, y1: CY, x2: 342, y2: 266, kind: 'found' },
-  { x1: CX, y1: CY, x2: 274, y2: 266, kind: 'found' },
-  { x1: CX, y1: CY, x2: 238, y2: 214, kind: 'found' },
-  { x1: CX, y1: CY, x2: 260, y2: 148, kind: 'found' },
-  { x1: 310, y1: 120, x2: 260, y2: 90, kind: 'found' },
-  { x1: 310, y1: 120, x2: 350, y2: 80, kind: 'found' },
-  { x1: 350, y1: 80, x2: 332, y2: 38, kind: 'likely' },
-  { x1: 372, y1: 158, x2: 408, y2: 112, kind: 'found' },
-  { x1: 342, y1: 266, x2: 416, y2: 276, kind: 'found' },
-  { x1: 274, y1: 266, x2: 256, y2: 322, kind: 'found' },
-  { x1: 238, y1: 214, x2: 184, y2: 234, kind: 'likely' },
-  { x1: 256, y1: 322, x2: 168, y2: 314, kind: 'unconfirmed' },
-  { x1: 382, y1: 214, x2: 438, y2: 186, kind: 'cycle' }
+  { x1: CX, y1: CY, x2: 360, y2: 132, kind: 'found' },
+  { x1: CX, y1: CY, x2: 392, y2: 158, kind: 'found' },
+  { x1: CX, y1: CY, x2: 405, y2: 214, kind: 'found' },
+  { x1: CX, y1: CY, x2: 352, y2: 266, kind: 'found' },
+  { x1: CX, y1: CY, x2: 262, y2: 266, kind: 'found' },
+  { x1: CX, y1: CY, x2: 215, y2: 214, kind: 'found' },
+  { x1: CX, y1: CY, x2: 244, y2: 148, kind: 'found' },
+  { x1: 310, y1: 120, x2: 244, y2: 90, kind: 'found' },
+  { x1: 310, y1: 120, x2: 363, y2: 80, kind: 'found' },
+  { x1: 363, y1: 80, x2: 339, y2: 38, kind: 'likely' },
+  { x1: 392, y1: 158, x2: 439, y2: 112, kind: 'found' },
+  { x1: 352, y1: 266, x2: 450, y2: 276, kind: 'found' },
+  { x1: 262, y1: 266, x2: 239, y2: 322, kind: 'found' },
+  { x1: 215, y1: 214, x2: 144, y2: 234, kind: 'likely' },
+  { x1: 239, y1: 322, x2: 123, y2: 314, kind: 'unconfirmed' },
+  { x1: 405, y1: 214, x2: 479, y2: 186, kind: 'cycle' }
 ]
 
 async function handleCopyFix() {
@@ -159,7 +160,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="bh-map__canvas">
-            <svg class="bh-map__svg" viewBox="0 0 620 380" role="img" :aria-label="copy.mapTitle">
+            <svg class="bh-map__svg" viewBox="-140 0 900 380" role="img" :aria-label="copy.mapTitle">
               <defs>
                 <radialGradient id="bhNucleusGlow" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stop-color="#1b3a6b" stop-opacity="0.55" />
@@ -168,12 +169,11 @@ onBeforeUnmount(() => {
                 </radialGradient>
               </defs>
 
-              <circle :cx="CX" :cy="CY" r="185" fill="url(#bhNucleusGlow)" />
-              <circle :cx="CX" :cy="CY" r="78" fill="none" stroke="#2a4a80" stroke-opacity="0.45" stroke-dasharray="3 4" />
-              <circle :cx="CX" :cy="CY" r="138" fill="none" stroke="#2a4a80" stroke-opacity="0.32" stroke-dasharray="2 5" />
-              <circle :cx="CX" :cy="CY" r="192" fill="none" stroke="#2a4a80" stroke-opacity="0.18" />
+              <g transform="translate(310 0) scale(1.32 1) translate(-310 0)">
+              <NucleusOrbits :cx="CX" :cy="CY" />
+            </g>
 
-              <!-- Edges -->
+          <!-- Edges -->
               <template v-for="(edge, idx) in edges" :key="idx">
                 <line
                   v-if="edge.kind !== 'cycle'"
@@ -196,17 +196,18 @@ onBeforeUnmount(() => {
                     stroke-width="3"
                     stroke-linecap="round"
                   />
-                  <circle cx="410" cy="200" r="8" fill="#2a1215" stroke="#ff6b6b" stroke-width="1.5" />
-                  <path d="M407 197 L413 203 M413 197 L407 203" stroke="#ff6b6b" stroke-width="1.5" stroke-linecap="round" />
+                  <circle cx="442" cy="200" r="8" fill="#2a1215" stroke="#ff6b6b" stroke-width="1.5" />
+                  <path d="M439 197 L445 203 M445 197 L439 203" stroke="#ff6b6b" stroke-width="1.5" stroke-linecap="round" />
                 </g>
               </template>
 
               <!-- Center nucleus node: main.ts -->
               <g class="bh-core-node">
-                <circle :cx="CX" :cy="CY" r="24" fill="#12264a" stroke="#4a6fa8" stroke-width="1.8" />
-                <circle :cx="CX" :cy="CY" r="14" fill="#0e1d38" stroke="#4a6fa8" stroke-opacity="0.65" stroke-width="1.2" />
-                <circle :cx="CX" :cy="CY" r="6" fill="#e0a040" />
-                <text :x="CX" :y="CY + 40" text-anchor="middle" class="bh-node-label bh-node-label--core">main.ts</text>
+                <circle :cx="CX" :cy="CY" r="29" class="v2-core-plate" stroke="#4a6fa8" stroke-width="1.8" />
+            <circle :cx="CX" :cy="CY" r="21" fill="none" stroke="#4a6fa8" stroke-opacity="0.65" stroke-width="1.2" />
+            <circle :cx="CX" :cy="CY" r="12" fill="#e0a040" class="v2-core" />
+            <circle :cx="CX - 3" :cy="CY - 4" r="3.5" fill="#fff8ec" />
+                <text :x="CX" :y="CY + 43" text-anchor="middle" class="bh-node-label bh-node-label--core">main.ts</text>
               </g>
 
               <!-- Orbiting nodes -->
@@ -317,6 +318,7 @@ onBeforeUnmount(() => {
       <!-- Bottom 2-column band: Local-first privacy + Quiet pricing strip -->
       <section class="bh-bottom" aria-label="Privacy and pricing">
         <div class="bh-panel bh-privacy am-fade-up am-spotlight">
+          <span class="bh-privacy__icon" aria-hidden="true"><ShieldCheck :size="28" :stroke-width="1.6" /></span>
           <h3 class="bh-privacy__title">{{ copy.privacyTitle }}</h3>
           <p class="bh-privacy__body">{{ copy.privacyBody }}</p>
           <div class="bh-privacy__pills">

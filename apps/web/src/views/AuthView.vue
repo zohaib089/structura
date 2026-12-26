@@ -379,7 +379,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </template>
 
-    <form v-if="activeView === 'login'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-if="activeView === 'login'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -430,7 +430,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </p>
     </form>
 
-    <form v-else-if="activeView === 'signup'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else-if="activeView === 'signup'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -481,7 +481,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </button>
     </form>
 
-    <form v-else-if="activeView === 'forgot-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else-if="activeView === 'forgot-password'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -514,7 +514,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </button>
     </form>
 
-    <form v-else-if="activeView === 'reset-password'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else-if="activeView === 'reset-password'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -545,7 +545,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </button>
     </form>
 
-    <form v-else-if="activeView === 'verify-email'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else-if="activeView === 'verify-email'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -566,7 +566,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </form>
 
-    <form v-else-if="activeView === 'otp'" class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else-if="activeView === 'otp'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
@@ -590,7 +590,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </form>
 
-    <form v-else class="auth-form" novalidate @submit.prevent="handleSubmit">
+    <form v-else class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
 
