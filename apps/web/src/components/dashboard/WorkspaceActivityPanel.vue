@@ -9,10 +9,12 @@ import {
   FolderPlus,
 
   Lock,
+  ScrollText,
   MailPlus,
   MailX,
   UserCheck,
-  UserMinus
+  UserMinus,
+  FileX
 } from '@lucide/vue'
 import Skeleton from '../ui/Skeleton.vue'
 import { classifyActivityError } from '../../services/activity-errors'
@@ -98,7 +100,9 @@ const actionTones: Record<WorkspaceAuditAction, ActivityTone> = {
   'project.created': 'success',
   'project.deleted': 'danger',
   'scan.created': 'success',
-  'scan.deleted': 'danger'
+  'scan.deleted': 'danger',
+  'rules.updated': 'brand',
+  'rules.cleared': 'warning'
 }
 
 function auditScanId(event: WorkspaceAuditEvent): string | null {
@@ -140,7 +144,9 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'project.created': FolderPlus,
   'project.deleted': FolderMinus,
   'scan.created': FilePlus2,
-  'scan.deleted': FileX2
+  'scan.deleted': FileX2,
+  'rules.updated': ScrollText,
+  'rules.cleared': FileX
 }
 
 const rows = computed<ActivityRow[]>(() =>

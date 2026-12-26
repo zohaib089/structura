@@ -152,6 +152,9 @@ export function formatAuditSentence(
       : messages.activityProjectDeleted(actor, isolate(project))
   }
 
+  if (event.action === 'rules.updated') return messages.activityRulesUpdated(actor)
+  if (event.action === 'rules.cleared') return messages.activityRulesCleared(actor)
+
   if (event.action === 'scan.created' || event.action === 'scan.deleted') {
     const scanId = detailString(event.details, 'scan_id') ?? event.target_id ?? ''
     const scan = isolate(scanId.slice(0, 8) || '—')
@@ -229,5 +232,7 @@ export function auditActionFilterLabel(action: WorkspaceAuditEvent['action'], me
   if (action === 'project.deleted') return messages.activityActionProjectDeleted
   if (action === 'scan.created') return messages.activityActionScanCreated
   if (action === 'scan.deleted') return messages.activityActionScanDeleted
+  if (action === 'rules.updated') return messages.activityActionRulesUpdated
+  if (action === 'rules.cleared') return messages.activityActionRulesCleared
   return action
 }
