@@ -19,6 +19,7 @@ import type { ScanStatus, ScanStep, WorkspaceScanRecord } from './scan-contracts
 import { replaceScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceQuery } from '../db/types.js'
 import { prepareWorkspaceRulesConfig, type WorkspaceRulesScanConfig } from '../services/workspace-rules-scan.js'
+import { driftCountOf, notifyScanCompleted } from '../services/workspace-webhooks.js'
 import {
   claimScanJob,
   closeClaimedScanJob,
@@ -267,6 +268,14 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
             },
             { onlyIfRunning: true }
           )
+          notifyScanCompleted(dependencies.query, {
+            workspaceId: String(scan.workspace_id),
+            scanId,
+            projectId: typeof scan.project_id === 'string' ? scan.project_id : null,
+            source: typeof scan.source === 'string' ? scan.source : null,
+            driftCount: driftCountOf(graph),
+            completedAt: new Date().toISOString()
+          })
           resolve()
         } catch (error) {
           reject(error)

@@ -560,6 +560,41 @@ const migrations: Migration[] = [
         'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan', 'rules'
       ));
     `
+  },
+  {
+    version: '027_workspace_webhooks',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_webhooks (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        events TEXT[] NOT NULL,
+        secret_hash TEXT NOT NULL,
+        secret_prefix TEXT NOT NULL,
+        secret_ciphertext TEXT NOT NULL,
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        last_triggered_at TIMESTAMPTZ,
+        last_status_code INTEGER,
+        created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS workspace_webhooks_workspace_created_idx
+        ON workspace_webhooks (workspace_id, created_at DESC);
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent', 'api_token.created', 'api_token.revoked',
+        'project.created', 'project.deleted', 'scan.created', 'scan.deleted',
+        'rules.updated', 'rules.cleared', 'webhook.created', 'webhook.updated', 'webhook.deleted'
+      ));
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_target_type_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check CHECK (target_type IN (
+        'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan', 'rules', 'webhook'
+      ));
+    `
   }
 ]
 
