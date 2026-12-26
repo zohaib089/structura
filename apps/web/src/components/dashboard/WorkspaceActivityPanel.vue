@@ -6,6 +6,8 @@ import {
   FilePlus2,
   FileX2,
   FolderMinus,
+  FolderCog,
+  FolderSync,
   FolderPlus,
 
   Lock,
@@ -108,7 +110,9 @@ const actionTones: Record<WorkspaceAuditAction, ActivityTone> = {
   'rules.cleared': 'warning',
   'webhook.created': 'success',
   'webhook.updated': 'brand',
-  'webhook.deleted': 'danger'
+  'webhook.deleted': 'danger',
+  'project.rules.updated': 'brand',
+  'project.rules.cleared': 'warning'
 }
 
 function auditScanId(event: WorkspaceAuditEvent): string | null {
@@ -155,7 +159,9 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'rules.cleared': FileX,
   'webhook.created': Webhook,
   'webhook.updated': Settings2,
-  'webhook.deleted': Trash2
+  'webhook.deleted': Trash2,
+  'project.rules.updated': FolderCog,
+  'project.rules.cleared': FolderSync
 }
 
 const rows = computed<ActivityRow[]>(() =>

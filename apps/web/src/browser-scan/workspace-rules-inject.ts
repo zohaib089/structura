@@ -10,7 +10,8 @@ const REPO_CONFIG_FILES = new Set(['atlasmith.yml', '.atlasmith.yml'])
  */
 export function resolveBrowserScanFilesWithRules(
   files: readonly ScanInputFile[],
-  workspaceRulesYaml?: string | null
+  workspaceRulesYaml?: string | null,
+  savedRulesSource: 'project' | 'workspace' = 'workspace'
 ): { files: ScanInputFile[]; rulesSource: ScanRulesSource } {
   const hasRepoRules = files.some(file => REPO_CONFIG_FILES.has(file.path))
   if (hasRepoRules) {
@@ -28,6 +29,6 @@ export function resolveBrowserScanFilesWithRules(
   }
   return {
     files: [...files, synthetic],
-    rulesSource: 'workspace'
+    rulesSource: savedRulesSource
   }
 }

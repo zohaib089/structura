@@ -8,8 +8,9 @@ import type { ScanPhase, ScanReply, ScanRequest, ScanRulesSource } from '../../b
 import { startScan } from '../../browser-scan/scan-client'
 import { FREE_LIMITS } from '../../config/pricing'
 import { saveBrowserScan, type SaveScanResult } from '../../services/browser-scan-save'
-import { fetchWorkspaceRulesForBrowserScan } from '../../services/browser-scan-rules'
+import { fetchRulesForBrowserScan, fetchWorkspaceRulesForBrowserScan, type BrowserScanRules } from '../../services/browser-scan-rules'
 import { rulesRawYamlMessages } from '../../services/rules-raw-yaml-messages'
+import { projectRulesMessages } from '../../services/project-rules-messages'
 import { useEntitlements } from '../../services/entitlements'
 import { zipBrowserFiles, zipDirectoryHandle } from '../../services/folder-zip'
 import { validateZipUpload } from '../../services/upload-archive'
@@ -235,6 +236,7 @@ function cancelLocalScan() {
 }
 
 const rulesSourceBadgeText = computed(() => {
+  if (lastRulesSource.value === 'project') return projectRulesMessages(props.locale).applied
   if (lastRulesSource.value === 'workspace') return rulesSourceMessages.value.appliedWorkspaceRules
   if (lastRulesSource.value === 'repo') return rulesSourceMessages.value.appliedRepoRules
   return ''
@@ -248,11 +250,23 @@ async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<v
   localStage.value = 'scanning'
   localProgress.value = { phase: 'listing', read: 0, total: 0 }
 
-  const workspaceRulesYaml = await fetchWorkspaceRulesForBrowserScan(props.workspaceId)
+  const projectId = props.projectId
+  const workspaceId = props.workspaceId
+  let resolvedRules: BrowserScanRules
+  if (projectId?.trim() && projectId.trim() !== 'default') {
+    resolvedRules = await fetchRulesForBrowserScan(workspaceId, projectId)
+  } else {
+    const workspaceRulesYaml = await fetchWorkspaceRulesForBrowserScan(workspaceId)
+    resolvedRules = { rulesYaml: workspaceRulesYaml, source: workspaceRulesYaml ? 'workspace' : 'none' }
+  }
   if (sequence !== localScanSequence) return
 
-  const enrichedRequest: ScanRequest = workspaceRulesYaml
-    ? { ...request, workspaceRulesYaml }
+  const enrichedRequest: ScanRequest = resolvedRules.rulesYaml
+    ? {
+        ...request,
+        workspaceRulesYaml: resolvedRules.rulesYaml,
+        ...(resolvedRules.source === 'project' ? { savedRulesSource: 'project' as const } : {})
+      }
     : request
 
   const handle = startScan(enrichedRequest, (progress) => {
@@ -300,8 +314,8 @@ async function runLocalScan(request: ScanRequest, paidFallback?: () => Promise<v
 
   lastRulesSource.value = reply.stats.rulesSource ?? 'none'
   localStage.value = 'saving'
-  const saved = await saveBrowserScan(props.workspaceId, reply.graphBytes, {
-    projectId: props.projectId
+  const saved = await saveBrowserScan(workspaceId, reply.graphBytes, {
+    projectId
   })
   localStage.value = 'idle'
 

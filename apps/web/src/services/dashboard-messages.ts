@@ -1,4 +1,5 @@
 import { webhookMessages } from './webhook-messages'
+import { projectRulesMessages } from './project-rules-messages'
 import type { WebLocale } from './locale'
 import { shortScanId } from './scan-report-format'
 
@@ -233,6 +234,10 @@ export interface DashboardMessages {
   activityActionRulesCleared: string
   activityRulesUpdated: (actor: string) => string
   activityRulesCleared: (actor: string) => string
+  activityActionProjectRulesUpdated: string
+  activityActionProjectRulesCleared: string
+  activityProjectRulesUpdated: (actor: string, project: string) => string
+  activityProjectRulesCleared: (actor: string, project: string) => string
   activityActionWebhookCreated: string
   activityActionWebhookUpdated: string
   activityActionWebhookDeleted: string
@@ -499,6 +504,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Rules cleared',
     activityRulesUpdated: (actor: string) => `${actor} updated the workspace architecture rules`,
     activityRulesCleared: (actor: string) => `${actor} cleared the saved workspace architecture rules`,
+    activityActionProjectRulesUpdated: projectRulesMessages('en').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('en').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('en').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('en').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('en').actCreated,
     activityActionWebhookUpdated: webhookMessages('en').actUpdated,
     activityActionWebhookDeleted: webhookMessages('en').actDeleted,
@@ -763,6 +772,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Regras limpas',
     activityRulesUpdated: (actor: string) => `${actor} atualizou as regras de arquitetura do espaço de trabalho`,
     activityRulesCleared: (actor: string) => `${actor} limpou as regras de arquitetura guardadas do espaço de trabalho`,
+    activityActionProjectRulesUpdated: projectRulesMessages('pt').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('pt').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('pt').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('pt').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('pt').actCreated,
     activityActionWebhookUpdated: webhookMessages('pt').actUpdated,
     activityActionWebhookDeleted: webhookMessages('pt').actDeleted,
@@ -1027,6 +1040,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Regole cancellate',
     activityRulesUpdated: (actor: string) => `${actor} ha aggiornato le regole di architettura dell’area di lavoro`,
     activityRulesCleared: (actor: string) => `${actor} ha cancellato le regole di architettura salvate dell’area di lavoro`,
+    activityActionProjectRulesUpdated: projectRulesMessages('it').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('it').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('it').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('it').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('it').actCreated,
     activityActionWebhookUpdated: webhookMessages('it').actUpdated,
     activityActionWebhookDeleted: webhookMessages('it').actDeleted,
@@ -1291,6 +1308,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Règles effacées',
     activityRulesUpdated: (actor: string) => `${actor} a mis à jour les règles d’architecture de l’espace de travail`,
     activityRulesCleared: (actor: string) => `${actor} a effacé les règles d’architecture enregistrées de l’espace de travail`,
+    activityActionProjectRulesUpdated: projectRulesMessages('fr').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('fr').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('fr').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('fr').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('fr').actCreated,
     activityActionWebhookUpdated: webhookMessages('fr').actUpdated,
     activityActionWebhookDeleted: webhookMessages('fr').actDeleted,
@@ -1555,6 +1576,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Regels gewist',
     activityRulesUpdated: (actor: string) => `${actor} heeft de architectuurregels van de werkruimte bijgewerkt`,
     activityRulesCleared: (actor: string) => `${actor} heeft de opgeslagen architectuurregels van de werkruimte gewist`,
+    activityActionProjectRulesUpdated: projectRulesMessages('nl').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('nl').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('nl').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('nl').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('nl').actCreated,
     activityActionWebhookUpdated: webhookMessages('nl').actUpdated,
     activityActionWebhookDeleted: webhookMessages('nl').actDeleted,
@@ -1819,6 +1844,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'Reglas borradas',
     activityRulesUpdated: (actor: string) => `${actor} actualizó las reglas de arquitectura del espacio de trabajo`,
     activityRulesCleared: (actor: string) => `${actor} borró las reglas de arquitectura guardadas del espacio de trabajo`,
+    activityActionProjectRulesUpdated: projectRulesMessages('es').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('es').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('es').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('es').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('es').actCreated,
     activityActionWebhookUpdated: webhookMessages('es').actUpdated,
     activityActionWebhookDeleted: webhookMessages('es').actDeleted,
@@ -2083,6 +2112,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'ルールを消去',
     activityRulesUpdated: (actor: string) => `${actor}がワークスペースのアーキテクチャルールを更新しました`,
     activityRulesCleared: (actor: string) => `${actor}が保存済みのワークスペースのアーキテクチャルールを消去しました`,
+    activityActionProjectRulesUpdated: projectRulesMessages('ja').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('ja').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('ja').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('ja').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('ja').actCreated,
     activityActionWebhookUpdated: webhookMessages('ja').actUpdated,
     activityActionWebhookDeleted: webhookMessages('ja').actDeleted,
@@ -2347,6 +2380,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: '规则已清除',
     activityRulesUpdated: (actor: string) => `${actor} 更新了工作区架构规则`,
     activityRulesCleared: (actor: string) => `${actor} 清除了已保存的工作区架构规则`,
+    activityActionProjectRulesUpdated: projectRulesMessages('zh-Hans').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('zh-Hans').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('zh-Hans').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('zh-Hans').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('zh-Hans').actCreated,
     activityActionWebhookUpdated: webhookMessages('zh-Hans').actUpdated,
     activityActionWebhookDeleted: webhookMessages('zh-Hans').actDeleted,
@@ -2611,6 +2648,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'नियम हटाए गए',
     activityRulesUpdated: (actor: string) => `${actor} ने वर्कस्पेस के आर्किटेक्चर नियम अपडेट किए`,
     activityRulesCleared: (actor: string) => `${actor} ने वर्कस्पेस के सहेजे गए आर्किटेक्चर नियम हटाए`,
+    activityActionProjectRulesUpdated: projectRulesMessages('hi').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('hi').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('hi').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('hi').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('hi').actCreated,
     activityActionWebhookUpdated: webhookMessages('hi').actUpdated,
     activityActionWebhookDeleted: webhookMessages('hi').actDeleted,
@@ -2875,6 +2916,10 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityActionRulesCleared: 'قواعد صاف کیے گئے',
     activityRulesUpdated: (actor: string) => `${actor} نے ورک اسپیس کے آرکیٹیکچر قواعد اپ ڈیٹ کیے`,
     activityRulesCleared: (actor: string) => `${actor} نے ورک اسپیس کے محفوظ شدہ آرکیٹیکچر قواعد صاف کیے`,
+    activityActionProjectRulesUpdated: projectRulesMessages('ur').actUpdated,
+    activityActionProjectRulesCleared: projectRulesMessages('ur').actCleared,
+    activityProjectRulesUpdated: (actor: string, project: string) => projectRulesMessages('ur').sentUpdated.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
+    activityProjectRulesCleared: (actor: string, project: string) => projectRulesMessages('ur').sentCleared.replace(/\{(actor|project)\}/g, (_, key: string) => key === 'actor' ? actor : project),
     activityActionWebhookCreated: webhookMessages('ur').actCreated,
     activityActionWebhookUpdated: webhookMessages('ur').actUpdated,
     activityActionWebhookDeleted: webhookMessages('ur').actDeleted,
