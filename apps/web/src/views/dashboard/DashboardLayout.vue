@@ -190,16 +190,22 @@ const fillContent = computed(
   () => route.name === 'project-graph' || (route.name === 'scan-report' && scanTab.value === 'graph')
 )
 
-// On Project Workspace, auto-collapse to the sleek 64px icon rail so the Nucleus map stays wide;
+// On Project Workspace and scan reports, auto-collapse to the 68px icon rail so the Nucleus map stays wide;
 // user can still toggle it open/closed at any time.
+const usesWorkspaceRail = computed(
+  () =>
+    isProjectWorkspace.value ||
+    route.name === 'scan-report' ||
+    route.name === 'scan-compare'
+)
 const effectiveSidebarCollapsed = computed(() =>
-  isProjectWorkspace.value
+  usesWorkspaceRail.value
     ? (workspaceRailOverride.value ?? true)
     : sidebarCollapsedPref.value
 )
 
 function toggleSidebarCollapse() {
-  if (isProjectWorkspace.value) {
+  if (usesWorkspaceRail.value) {
     workspaceRailOverride.value = !effectiveSidebarCollapsed.value
     return
   }
@@ -211,7 +217,7 @@ function toggleSidebarCollapse() {
   }
 }
 
-watch(isProjectWorkspace, inWorkspace => {
+watch(usesWorkspaceRail, inWorkspace => {
   if (!inWorkspace) workspaceRailOverride.value = null
 })
 
