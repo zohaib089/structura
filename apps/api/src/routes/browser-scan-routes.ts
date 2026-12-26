@@ -13,7 +13,7 @@ import {
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { recordScanCreated } from '../services/workspace-audit.js'
 import { PROJECT_NOT_FOUND, projectBelongsToWorkspace } from '../services/project-ownership.js'
-import { driftCountOf, notifyScanCompleted } from '../services/workspace-webhooks.js'
+import { driftCountOf, notifyScanCompleted, type DeliveryDeps } from '../services/workspace-webhooks.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
@@ -191,6 +191,8 @@ export interface BrowserScanRouteOptions {
   generateReport?: typeof generateBrowserScanReport
   /** Warning sink for report generation fallbacks (fixed messages only). */
   log?: (message: string) => void
+  /** Overridable webhook delivery transport (tests). */
+  webhookDelivery?: DeliveryDeps
 }
 
 const PREFIXED_SCAN_COLUMNS = `s.id, s.workspace_id, s.requested_by, s.source, s.source_url, s.source_branch, s.status, s.step,
@@ -398,7 +400,7 @@ export function registerBrowserScanRoutes(
           source: 'browser',
           driftCount: driftCountOf(parsed.stored),
           completedAt: finishedAt.toISOString()
-        })
+        }, options.webhookDelivery)
       }
       if (idempotencyKey) idempotencyCache.set(idempotencyKey, scan)
       return reply.code(201).send({ success: true, scan })

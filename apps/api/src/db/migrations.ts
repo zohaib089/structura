@@ -595,6 +595,25 @@ const migrations: Migration[] = [
         'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan', 'rules', 'webhook'
       ));
     `
+  },
+  {
+    version: '028_workspace_webhook_deliveries',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_webhook_deliveries (
+        id TEXT PRIMARY KEY,
+        webhook_id TEXT NOT NULL REFERENCES workspace_webhooks(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        event TEXT NOT NULL,
+        payload_json JSONB NOT NULL,
+        status_code INTEGER,
+        delivered BOOLEAN NOT NULL,
+        duration_ms INTEGER NOT NULL,
+        error TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS workspace_webhook_deliveries_webhook_created_idx
+        ON workspace_webhook_deliveries (webhook_id, created_at DESC);
+    `
   }
 ]
 

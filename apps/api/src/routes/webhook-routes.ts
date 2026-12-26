@@ -4,8 +4,11 @@ import type { WorkspaceDatabase } from '../db/types.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
 import { UserRateLimiter } from './browser-scan-routes.js'
 import {
+  DELIVERY_COLUMNS,
   deliverWebhookEvent,
   generateWebhookSecret,
+  toDeliverySummary,
+  type WebhookEvent,
   parseWebhookInput,
   toWebhookSummary,
   WEBHOOK_LIMIT_PER_WORKSPACE,
@@ -153,6 +156,71 @@ export function registerWebhookRoutes(app: FastifyInstance, database: WorkspaceD
     const result = await deliverWebhookEvent(database.query, { id: String(row.id), url: String(row.url), secret_ciphertext: String(row.secret_ciphertext) }, 'webhook.test', {
       event: 'webhook.test', workspaceId: request.params.workspaceId, webhookId: request.params.webhookId, sentAt: new Date().toISOString()
     }, options)
-    return { success: true, ...result }
+    const { delivered, statusCode, error } = result
+    return { success: true, delivered, statusCode, error }
   })
+
+  app.get<{ Params: { workspaceId: string; webhookId: string }; Querystring: { limit?: string } }>(
+    '/api/workspaces/:workspaceId/webhooks/:webhookId/deliveries',
+    async (request, reply) => {
+      const userId = await manager(database, request.params.workspaceId, request.headers.authorization, reply)
+      if (!userId) return reply
+      const { workspaceId, webhookId } = request.params
+      if (!UUID_RE.test(webhookId)) return reply.code(400).send({ success: false, message: 'webhookId must be a UUID.' })
+      let limit = 20
+      const raw = request.query.limit
+      if (raw !== undefined) {
+        if (typeof raw !== 'string' || !/^[0-9]+$/.test(raw) || Number(raw) < 1 || Number(raw) > 50) {
+          return reply.code(400).send({ success: false, message: 'limit must be an integer from 1 to 50.' })
+        }
+        limit = Number(raw)
+      }
+      const hook = await database.query('SELECT id FROM workspace_webhooks WHERE id = $1 AND workspace_id = $2', [webhookId, workspaceId])
+      if (!hook.rows[0]) return reply.code(404).send({ success: false, message: 'Webhook not found.' })
+      const rows = (await database.query(
+        `SELECT ${DELIVERY_COLUMNS} FROM workspace_webhook_deliveries
+         WHERE webhook_id = $1 AND workspace_id = $2
+         ORDER BY created_at DESC, id DESC LIMIT $3`,
+        [webhookId, workspaceId, limit]
+      )).rows
+      return { success: true, deliveries: rows.map(toDeliverySummary) }
+    }
+  )
+
+  app.post<{ Params: { workspaceId: string; webhookId: string; deliveryId: string } }>(
+    '/api/workspaces/:workspaceId/webhooks/:webhookId/deliveries/:deliveryId/redeliver',
+    async (request, reply) => {
+      const userId = await manager(database, request.params.workspaceId, request.headers.authorization, reply)
+      if (!userId) return reply
+      const { workspaceId, webhookId, deliveryId } = request.params
+      if (!UUID_RE.test(webhookId) || !UUID_RE.test(deliveryId)) {
+        return reply.code(400).send({ success: false, message: 'webhookId and deliveryId must be UUIDs.' })
+      }
+      const decision = testLimiter.consume(`${workspaceId}:${userId}`)
+      if (!decision.allowed) {
+        void reply.header('retry-after', String(decision.retryAfterSeconds))
+        return reply.code(429).send({ success: false, message: 'Too many webhook tests. Try again later.' })
+      }
+      const row = (await database.query(
+        `SELECT w.id, w.url, w.secret_ciphertext, d.event, d.payload_json
+         FROM workspace_webhook_deliveries d
+         JOIN workspace_webhooks w ON w.id = d.webhook_id AND w.workspace_id = d.workspace_id
+         WHERE d.id = $1 AND w.id = $2 AND w.workspace_id = $3`,
+        [deliveryId, webhookId, workspaceId]
+      )).rows[0]
+      if (!row) return reply.code(404).send({ success: false, message: 'Webhook delivery not found.' })
+      const payload = typeof row.payload_json === 'string' ? JSON.parse(row.payload_json) as unknown : row.payload_json
+      const result = await deliverWebhookEvent(
+        database.query,
+        { id: String(row.id), url: String(row.url), secret_ciphertext: String(row.secret_ciphertext) },
+        row.event as WebhookEvent,
+        payload,
+        options
+      )
+      if (!result.delivery) {
+        return reply.code(500).send({ success: false, message: 'Webhook redelivery could not be recorded.' })
+      }
+      return { success: true, delivery: result.delivery }
+    }
+  )
 }

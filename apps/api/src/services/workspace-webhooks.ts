@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { lookup as dnsLookupDefault } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import type { WorkspaceQuery } from '../db/types.js'
@@ -184,7 +184,30 @@ export interface DeliveryDeps {
   timeoutMs?: number
 }
 
-export interface DeliveryResult { delivered: boolean; statusCode: number | null; error: string | null }
+export const WEBHOOK_DELIVERY_RETENTION = 50
+export const DELIVERY_COLUMNS = 'id, webhook_id, event, payload_json, status_code, delivered, duration_ms, error, created_at'
+
+/** Public delivery record: payload only, never secrets or signatures. */
+export function toDeliverySummary(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    webhookId: String(row.webhook_id),
+    event: String(row.event),
+    payload: typeof row.payload_json === 'string' ? JSON.parse(row.payload_json) as unknown : row.payload_json,
+    statusCode: row.status_code == null ? null : Number(row.status_code),
+    delivered: row.delivered === true,
+    durationMs: Number(row.duration_ms ?? 0),
+    error: typeof row.error === 'string' ? row.error : null,
+    createdAt: iso(row.created_at)
+  }
+}
+
+export interface DeliveryResult {
+  delivered: boolean
+  statusCode: number | null
+  error: string | null
+  delivery?: ReturnType<typeof toDeliverySummary>
+}
 
 export async function deliverWebhookEvent(
   query: WorkspaceQuery,
@@ -194,6 +217,7 @@ export async function deliverWebhookEvent(
   deps: DeliveryDeps = {}
 ): Promise<DeliveryResult> {
   let result: DeliveryResult
+  const started = Date.now()
   try {
     const check = checkWebhookUrl(webhook.url)
     if (!check.ok) throw new Error('Webhook URL is not allowed.')
@@ -231,10 +255,35 @@ export async function deliverWebhookEvent(
         : 'Delivery failed.'
     result = { delivered: false, statusCode: null, error: message }
   }
+  const durationMs = Math.max(0, Math.round(Date.now() - started))
   await query(
     'UPDATE workspace_webhooks SET last_triggered_at = NOW(), last_status_code = $2 WHERE id = $1',
     [webhook.id, result.statusCode]
   ).catch(() => undefined)
+  try {
+    // Record the attempt and keep only the latest deliveries per webhook, in one statement.
+    const recorded = await query(
+      `WITH inserted AS (
+         INSERT INTO workspace_webhook_deliveries
+           (id, webhook_id, workspace_id, event, payload_json, status_code, delivered, duration_ms, error, created_at)
+         SELECT $1, w.id, w.workspace_id, $3, $4::jsonb, $5, $6, $7, $8, clock_timestamp()
+         FROM workspace_webhooks w WHERE w.id = $2
+         RETURNING ${DELIVERY_COLUMNS}
+       ), pruned AS (
+         DELETE FROM workspace_webhook_deliveries d
+         WHERE d.webhook_id = $2 AND d.id NOT IN (
+           SELECT id FROM workspace_webhook_deliveries WHERE webhook_id = $2
+           ORDER BY created_at DESC, id DESC LIMIT ${WEBHOOK_DELIVERY_RETENTION - 1}
+         )
+         RETURNING d.id
+       )
+       SELECT ${DELIVERY_COLUMNS} FROM inserted`,
+      [randomUUID(), webhook.id, event, JSON.stringify(payload ?? null), result.statusCode, result.delivered, durationMs, result.error]
+    )
+    if (recorded.rows[0]) result.delivery = toDeliverySummary(recorded.rows[0])
+  } catch {
+    // Recording history must never fail a delivery.
+  }
   return result
 }
 
