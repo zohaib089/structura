@@ -21,6 +21,7 @@ import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
 import { recordAuditEvent, recordScanCreated, repoLabel } from '../services/workspace-audit.js'
+import { PROJECT_NOT_FOUND, PROJECT_UUID_RE, projectBelongsToWorkspace } from '../services/project-ownership.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 import { findingsToCsv, findingsToSarif } from '../services/report-export.js'
 import { parseTrendLimit, toLatestScan, toTrendPoints, TREND_SQL } from '../services/scan-trend.js'
@@ -117,7 +118,7 @@ async function insertScanWithOptionalProject(
   projectId: string | null,
   options: { gate?: boolean },
   insert: (query: WorkspaceQuery, resolvedProjectId: string | null) => ReturnType<WorkspaceQuery>
-): Promise<{ denied: true } | { denied: false; row: Record<string, unknown> } | { planError: PlanError }> {
+): Promise<{ denied: true; notFound?: true } | { denied: false; row: Record<string, unknown> } | { planError: PlanError }> {
   return database.transaction(async query => {
     if (options.gate !== false) {
       // Plan gate and monthly quota, counted atomically with the scan insert.
@@ -126,6 +127,10 @@ async function insertScanWithOptionalProject(
     }
     let resolved = projectId
     if (resolved) {
+      // Strict ownership: the project must exist in this workspace before any scan row or job is created.
+      if (!(await projectBelongsToWorkspace(query, workspaceId, resolved))) {
+        return { denied: true as const, notFound: true as const }
+      }
       const project = await resolveAccessibleProject(query, workspaceId, resolved, userId, role)
       if (!project) return { denied: true as const }
       resolved = project.id
@@ -272,7 +277,7 @@ export function registerWorkspaceScanRoutes(
       )
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       if (inserted.denied) {
-        return reply.code(404).send({ success: false, message: 'Project not found.' })
+        return reply.code(404).send(inserted.notFound ? PROJECT_NOT_FOUND : { success: false, message: 'Project not found.' })
       }
       enqueueWorkspaceScan(id, worker)
       return reply.code(202).send({ success: true, scan: serializeScan(inserted.row as never) })
@@ -601,6 +606,40 @@ export function registerWorkspaceScanRoutes(
         head: { scanId: String(head.id), createdAt: head.created_at ?? null },
         diff
       }
+    }
+  )
+
+  app.get<{
+    Params: { workspaceId: string; projectId: string }
+    Querystring: { limit?: string }
+  }>(
+    '/api/workspaces/:workspaceId/projects/:projectId/scans',
+    async (request, reply) => {
+      const userId = await authenticatedUserId(request.headers.authorization, database)
+      if (!userId) return unauthenticated(reply)
+      const { workspaceId, projectId } = request.params
+      if (!UUID_RE.test(workspaceId) || !UUID_RE.test(projectId)) {
+        return reply.code(400).send({ success: false, message: 'workspaceId and projectId must be UUIDs.' })
+      }
+      let limit = 25
+      if (request.query.limit !== undefined && request.query.limit !== '') {
+        if (!/^[0-9]+$/.test(request.query.limit) || Number(request.query.limit) < 1 || Number(request.query.limit) > 100) {
+          return reply.code(400).send({ success: false, message: 'limit must be an integer from 1 to 100.' })
+        }
+        limit = Number(request.query.limit)
+      }
+      const denied = await checkProjectReadAccess(workspaceId, projectId, { kind: 'session', userId })
+      if (denied) return reply.code(404).send(denied)
+      const result = await database.query(
+        `SELECT s.id, s.workspace_id, s.requested_by, s.source, s.source_url, s.source_branch, s.status, s.step,
+                s.error_message, s.created_at, s.updated_at, s.started_at, s.finished_at, s.project_id
+         FROM workspace_scans s
+         WHERE s.workspace_id = $1 AND s.project_id = $2
+         ORDER BY s.created_at DESC, s.id DESC
+         LIMIT $3`,
+        [workspaceId, projectId, limit]
+      )
+      return { success: true, projectId, scans: result.rows.map(row => serializeScan(row as never)) }
     }
   )
 
@@ -1035,7 +1074,7 @@ async function createUploadScan(
   )
   if ('planError' in inserted) return reply.code(403).send(inserted.planError)
   if (inserted.denied) {
-    return reply.code(404).send({ success: false, message: 'Project not found.' })
+    return reply.code(404).send(inserted.notFound ? PROJECT_NOT_FOUND : { success: false, message: 'Project not found.' })
   }
   enqueueWorkspaceScan(id, worker)
   return reply.code(202).send({ success: true, scan: serializeScan(inserted.row as never) })

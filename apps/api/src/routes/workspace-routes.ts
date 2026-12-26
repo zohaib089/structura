@@ -301,8 +301,16 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
       }
 
       const result = await database.query(
-        `SELECT p.id, p.name, p.description, p.created_at, p.updated_at
+        `SELECT p.id, p.name, p.description, p.created_at, p.updated_at,
+                COALESCE(st.scan_count, 0)::int AS scan_count, st.latest_scan_id, st.latest_scan_at
          FROM projects p
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*)::int AS scan_count,
+                  (ARRAY_AGG(s.id ORDER BY s.created_at DESC, s.id DESC))[1] AS latest_scan_id,
+                  MAX(s.created_at) AS latest_scan_at
+           FROM workspace_scans s
+           WHERE s.workspace_id = p.workspace_id AND s.project_id = p.id
+         ) st ON TRUE
          JOIN workspace_members wm
            ON wm.workspace_id = p.workspace_id AND wm.user_id = $2
          WHERE p.workspace_id = $1
@@ -318,7 +326,17 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
          ORDER BY p.updated_at DESC, p.id`,
         [request.params.workspaceId, userId]
       )
-      return { success: true, projects: result.rows }
+      return {
+        success: true,
+        projects: result.rows.map(({ scan_count, latest_scan_id, latest_scan_at, ...project }) => ({
+          ...project,
+          scanCount: Number(scan_count ?? 0),
+          latestScanId: typeof latest_scan_id === 'string' ? latest_scan_id : null,
+          latestScanAt: latest_scan_at instanceof Date
+            ? latest_scan_at.toISOString()
+            : typeof latest_scan_at === 'string' ? latest_scan_at : null
+        }))
+      }
     }
   )
 
