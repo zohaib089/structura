@@ -125,7 +125,7 @@ export async function recordAuditEvent(
   query: WorkspaceQuery,
   event: {
     workspaceId: string
-    actorUserId: string
+    actorUserId: string | null
     action: AuditAction
     targetType: AuditTargetType
     targetId: string

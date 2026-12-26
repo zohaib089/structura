@@ -3,6 +3,8 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { WorkspaceDatabase } from '../db/types.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
 import { checkRulesYaml, toRulesResponse } from '../services/workspace-rules.js'
+import { bearerApiToken } from '../services/workspace-api-tokens.js'
+import { rulesTokenCaller, tokenAuditDetails, type RulesCaller } from './rules-token-auth.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -18,7 +20,17 @@ async function authenticatedUserId(authorization: string | undefined, database: 
 }
 
 /** 401 -> 400 UUID -> 404 non-member/unknown -> (write) 403 member. */
-async function caller(database: WorkspaceDatabase, workspaceId: string, authorization: string | undefined, reply: FastifyReply, write: boolean) {
+async function caller(database: WorkspaceDatabase, workspaceId: string, authorization: string | undefined, reply: FastifyReply, write: boolean): Promise<RulesCaller | null> {
+  const apiToken = bearerApiToken(authorization)
+  if (apiToken) {
+    const actor = await rulesTokenCaller(database, apiToken, workspaceId, reply, write)
+    if (!actor) return null
+    if (!UUID_RE.test(workspaceId)) {
+      await reply.code(400).send({ success: false, message: 'workspaceId must be a UUID.' })
+      return null
+    }
+    return actor
+  }
   const userId = await authenticatedUserId(authorization, database)
   if (!userId) {
     await reply.code(401).send({ success: false, message: 'Authentication required.' })
@@ -38,7 +50,7 @@ async function caller(database: WorkspaceDatabase, workspaceId: string, authoriz
     await reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Only workspace owners and admins can change architecture rules.' })
     return null
   }
-  return userId
+  return { userId }
 }
 
 export function registerWorkspaceRulesRoutes(app: FastifyInstance, database: WorkspaceDatabase): void {
@@ -52,8 +64,8 @@ export function registerWorkspaceRulesRoutes(app: FastifyInstance, database: Wor
   })
 
   app.put<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId/rules', async (request, reply) => {
-    const userId = await caller(database, request.params.workspaceId, request.headers.authorization, reply, true)
-    if (!userId) return reply
+    const actor = await caller(database, request.params.workspaceId, request.headers.authorization, reply, true)
+    if (!actor) return reply
     const check = checkRulesYaml(request.body)
     if (!check.ok) return reply.code(400).send({ success: false, code: check.code, message: check.message })
     const row = await database.transaction(async query => {
@@ -63,15 +75,15 @@ export function registerWorkspaceRulesRoutes(app: FastifyInstance, database: Wor
          ON CONFLICT (workspace_id) DO UPDATE
          SET rules_yaml = EXCLUDED.rules_yaml, updated_by = EXCLUDED.updated_by, updated_at = NOW()
          RETURNING rules_yaml, updated_by, updated_at`,
-        [request.params.workspaceId, check.rulesYaml, userId]
+        [request.params.workspaceId, check.rulesYaml, actor.userId]
       )
       await recordAuditEvent(query, {
         workspaceId: request.params.workspaceId,
-        actorUserId: userId,
+        actorUserId: actor.userId,
         action: 'rules.updated',
         targetType: 'rules',
         targetId: request.params.workspaceId,
-        details: { byteLength: check.byteLength }
+        details: { byteLength: check.byteLength, ...tokenAuditDetails(actor) }
       })
       return result.rows[0]
     })
@@ -79,17 +91,18 @@ export function registerWorkspaceRulesRoutes(app: FastifyInstance, database: Wor
   })
 
   app.delete<{ Params: { workspaceId: string } }>('/api/workspaces/:workspaceId/rules', async (request, reply) => {
-    const userId = await caller(database, request.params.workspaceId, request.headers.authorization, reply, true)
-    if (!userId) return reply
+    const actor = await caller(database, request.params.workspaceId, request.headers.authorization, reply, true)
+    if (!actor) return reply
     await database.transaction(async query => {
       const deleted = await query('DELETE FROM workspace_architecture_rules WHERE workspace_id = $1 RETURNING workspace_id', [request.params.workspaceId])
       if (deleted.rows.length > 0) {
         await recordAuditEvent(query, {
           workspaceId: request.params.workspaceId,
-          actorUserId: userId,
+          actorUserId: actor.userId,
           action: 'rules.cleared',
           targetType: 'rules',
-          targetId: request.params.workspaceId
+          targetId: request.params.workspaceId,
+          ...(actor.apiTokenId ? { details: tokenAuditDetails(actor) } : {})
         })
       }
     })

@@ -6,6 +6,8 @@ import pg from 'pg'
 import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { registerProjectRulesRoutes } from './project-rules-routes.js'
+import { registerWorkspaceRulesRoutes } from './workspace-rules-routes.js'
+import { registerApiTokenRoutes } from './api-token-routes.js'
 
 /** Atlasmith project-level architecture rules overrides, on real PostgreSQL. */
 const url = process.env.PG_SCAN_QUEUE_TEST_URL
@@ -54,9 +56,12 @@ async function seeded() {
   await pool.query(`INSERT INTO projects (id, workspace_id, name, created_by, access_restricted) VALUES ($1, $2, 'Hidden', 'u1', true)`, [PR, W1])
   const app = Fastify({ logger: false })
   registerProjectRulesRoutes(app, db)
+  registerWorkspaceRulesRoutes(app, db)
+  registerApiTokenRoutes(app, db)
   const auth = (value: string | null) => (value ? { authorization: `Bearer ${value}` } : {})
   return {
     pool,
+    app,
     call: (user: string | null, method: 'GET' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
       app.inject({ method, url, headers: auth(user && `s-${user}`), ...(payload !== undefined ? { payload: payload as object } : {}) }),
     close: async () => {
@@ -142,6 +147,146 @@ suite('project rules: resolution, CRUD, RBAC, validation, audit and cascade', as
     assert.equal((await h.call('u1', 'PUT', path(), { rulesYaml: PROJECT_RULES })).statusCode, 200)
     await h.pool.query('DELETE FROM projects WHERE id = $1', [P1])
     assert.equal((await h.pool.query('SELECT 1 FROM project_architecture_rules WHERE project_id = $1', [P1])).rowCount, 0)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('workspace and project rules accept scoped API tokens', async () => {
+  const h = await seeded()
+  try {
+    const wsRules = `/api/workspaces/${W1}/rules`
+    const projectRules = (project = P1) => `/api/workspaces/${W1}/projects/${project}/rules`
+    const tokensUrl = (ws = W1) => `/api/workspaces/${ws}/api-tokens`
+    const bearer = (token: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, payload?: unknown) =>
+      h.app.inject({ method, url: path, headers: { authorization: `Bearer ${token}` }, ...(payload !== undefined ? { payload: payload as object } : {}) })
+    const create = async (scopes?: string[], ws = W1) => {
+      const res = await bearer(ws === W1 ? 's-u2' : 's-u4', 'POST', tokensUrl(ws), { label: 'CI', ...(scopes ? { scopes } : {}) })
+      assert.equal(res.statusCode, 201, res.body)
+      return res.json().apiToken as { id: string; token: string; scopes: string[] }
+    }
+
+    const reader = await create(['rules:read'])
+    const writer = await create(['rules:write'])
+    const scans = await create(['scans:read', 'scans:write'])
+    const defaults = await create()
+    const foreign = await create(['rules:read', 'rules:write'], W2)
+    assert.deepEqual(reader.scopes, ['rules:read'])
+    assert.deepEqual(writer.scopes, ['rules:write'])
+    assert.deepEqual(defaults.scopes, ['scans:read'])
+    assert.match(reader.token, /^atm_/)
+    for (const scopes of [['rules:admin'], ['rules:read', 'unknown'], [], 'rules:read']) {
+      const res = await bearer('s-u1', 'POST', tokensUrl(), { label: 'Bad', scopes })
+      assert.equal(res.statusCode, 400, res.body)
+    }
+
+    // Write scope does not imply read scope, matching scans scopes.
+    for (const path of [wsRules, projectRules()]) {
+      for (const t of [writer, scans, defaults]) {
+        const res = await bearer(t.token, 'GET', path)
+        assert.equal(res.statusCode, 403, res.body)
+        assert.deepEqual(res.json(), { success: false, message: 'API token is missing the rules:read scope.' })
+      }
+      for (const t of [reader, scans]) {
+        for (const method of ['PUT', 'DELETE'] as const) {
+          const res = await bearer(t.token, method, path, method === 'PUT' ? { rulesYaml: WS_RULES } : undefined)
+          assert.equal(res.statusCode, 403, res.body)
+          assert.deepEqual(res.json(), { success: false, message: 'API token is missing the rules:write scope.' })
+        }
+      }
+      for (const method of ['GET', 'PUT', 'DELETE'] as const) {
+        const res = await bearer(foreign.token, method, path, method === 'PUT' ? { rulesYaml: WS_RULES } : undefined)
+        assert.equal(res.statusCode, 403, res.body)
+        assert.deepEqual(res.json(), { success: false, message: 'API token does not belong to this workspace.' })
+      }
+      const invalid = await bearer(`atm_${'a'.repeat(43)}`, 'GET', path)
+      assert.equal(invalid.statusCode, 401)
+      assert.deepEqual(invalid.json(), { success: false, message: 'API token is invalid, revoked or expired.' })
+    }
+
+    for (const project of [P2, randomUUID()]) {
+      for (const method of ['GET', 'PUT', 'DELETE'] as const) {
+        const res = await bearer(method === 'GET' ? reader.token : writer.token, method, projectRules(project),
+          method === 'PUT' ? { rulesYaml: PROJECT_RULES } : undefined)
+        assert.equal(res.statusCode, 404, res.body)
+        assert.equal(res.json().code, 'PROJECT_NOT_FOUND')
+      }
+    }
+
+    for (const path of [wsRules, projectRules()]) {
+      for (const rulesYaml of ['', 'architecture: [', 'foo: bar\n']) {
+        const res = await bearer(writer.token, 'PUT', path, { rulesYaml })
+        assert.equal(res.statusCode, 400, res.body)
+        assert.equal(res.json().code, 'INVALID_RULES_YAML')
+      }
+      const big = await bearer(writer.token, 'PUT', path, { rulesYaml: `${WS_RULES}# ${'x'.repeat(70 * 1024)}\n` })
+      assert.equal(big.statusCode, path === wsRules ? 400 : 413, big.body)
+      assert.equal(big.json().code, 'RULES_YAML_TOO_LARGE')
+    }
+
+    const savedWs = await bearer(writer.token, 'PUT', wsRules, { rulesYaml: WS_RULES })
+    assert.equal(savedWs.statusCode, 200, savedWs.body)
+    assert.equal(savedWs.json().updatedBy, 'u2')
+    const readWs = await bearer(reader.token, 'GET', wsRules)
+    assert.equal(readWs.statusCode, 200, readWs.body)
+    assert.deepEqual(readWs.json(), savedWs.json())
+
+    const inherited = await bearer(reader.token, 'GET', projectRules())
+    assert.deepEqual([inherited.json().source, inherited.json().rulesYaml], ['workspace', WS_RULES])
+    const savedProject = await bearer(writer.token, 'PUT', projectRules(), { rulesYaml: PROJECT_RULES })
+    assert.equal(savedProject.statusCode, 200, savedProject.body)
+    const readProject = await bearer(reader.token, 'GET', projectRules())
+    assert.equal(readProject.statusCode, 200, readProject.body)
+    assert.deepEqual(readProject.json(), savedProject.json())
+    assert.equal(readProject.json().source, 'project')
+    assert.equal((await h.pool.query('SELECT updated_by FROM project_architecture_rules WHERE project_id = $1', [P1])).rows[0].updated_by, 'u2')
+
+    // Workspace tokens can access restricted projects in their own workspace.
+    assert.equal((await bearer(reader.token, 'GET', projectRules(PR))).statusCode, 200)
+
+    const clearedProject = await bearer(writer.token, 'DELETE', projectRules())
+    assert.equal(clearedProject.statusCode, 200, clearedProject.body)
+    assert.deepEqual([clearedProject.json().source, clearedProject.json().hasProjectOverride], ['workspace', false])
+    const clearedWs = await bearer(writer.token, 'DELETE', wsRules)
+    assert.equal(clearedWs.statusCode, 200, clearedWs.body)
+    assert.deepEqual(clearedWs.json(), { success: true })
+    assert.equal((await bearer(reader.token, 'GET', projectRules())).json().source, 'none')
+
+    const audit = async () => (await h.pool.query(
+      `SELECT action, actor_user_id, details FROM audit_events
+       WHERE workspace_id = $1 AND action IN ('rules.updated', 'rules.cleared', 'project.rules.updated', 'project.rules.cleared')
+       ORDER BY created_at, id`, [W1]
+    )).rows
+    const events = await audit()
+    assert.deepEqual(events, [
+      { action: 'rules.updated', actor_user_id: 'u2', details: { byteLength: Buffer.byteLength(WS_RULES), apiTokenId: writer.id } },
+      { action: 'project.rules.updated', actor_user_id: 'u2', details: { projectId: P1, byteLength: Buffer.byteLength(PROJECT_RULES), apiTokenId: writer.id } },
+      { action: 'project.rules.cleared', actor_user_id: 'u2', details: { projectId: P1, apiTokenId: writer.id } },
+      { action: 'rules.cleared', actor_user_id: 'u2', details: { apiTokenId: writer.id } }
+    ])
+    const allAudit = JSON.stringify((await h.pool.query('SELECT * FROM audit_events')).rows)
+    for (const t of [reader, writer, scans, defaults, foreign]) assert.ok(!allAudit.includes(t.token))
+
+    // A deleted creator leaves the token usable, with a null actor.
+    await h.pool.query('DELETE FROM users WHERE id = $1', ['u2'])
+    for (const path of [wsRules, projectRules()]) {
+      const res = await bearer(writer.token, 'PUT', path, { rulesYaml: PROJECT_RULES })
+      assert.equal(res.statusCode, 200, res.body)
+    }
+    assert.equal((await h.pool.query('SELECT updated_by FROM workspace_architecture_rules WHERE workspace_id = $1', [W1])).rows[0].updated_by, null)
+    assert.equal((await h.pool.query('SELECT updated_by FROM project_architecture_rules WHERE project_id = $1', [P1])).rows[0].updated_by, null)
+    assert.equal((await audit()).filter(e => e.actor_user_id === null).length, 6)
+
+    for (const t of [reader, writer]) {
+      assert.equal((await bearer('s-u1', 'DELETE', `${tokensUrl()}/${t.id}`)).statusCode, 200)
+      for (const path of [wsRules, projectRules()]) {
+        for (const method of ['GET', 'PUT', 'DELETE'] as const) {
+          const res = await bearer(t.token, method, path, method === 'PUT' ? { rulesYaml: WS_RULES } : undefined)
+          assert.equal(res.statusCode, 401, res.body)
+          assert.deepEqual(res.json(), { success: false, message: 'API token is invalid, revoked or expired.' })
+        }
+      }
+    }
   } finally {
     await h.close()
   }
