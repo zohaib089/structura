@@ -7,7 +7,16 @@ const CATALOG = {
     "projectsWithScans": "Projects with scans",
     "totalScans": "Total scans",
     "latestScan": "Latest scan",
-    "noScans": "No scans yet"
+    "noScans": "No scans yet",
+    "ruleBreaks": "Rule breaks",
+    "circularLinks": "Circular links",
+    "hotspots": "Hotspots",
+    "averageQuality": "Average quality score",
+    "qualityScore": "Quality score",
+    "healthy": "Healthy",
+    "attention": "Needs attention",
+    "critical": "Critical",
+    "unscanned": "Unscanned"
   },
   "pt": {
     "title": "Visão geral do espaço de trabalho",
@@ -15,7 +24,16 @@ const CATALOG = {
     "projectsWithScans": "Projetos com análises",
     "totalScans": "Total de análises",
     "latestScan": "Última análise",
-    "noScans": "Ainda não há análises"
+    "noScans": "Ainda não há análises",
+    "ruleBreaks": "Quebras de regras",
+    "circularLinks": "Ciclos",
+    "hotspots": "Pontos críticos",
+    "averageQuality": "Pontuação média de qualidade",
+    "qualityScore": "Pontuação de qualidade",
+    "healthy": "Saudável",
+    "attention": "Requer atenção",
+    "critical": "Crítico",
+    "unscanned": "Não analisado"
   },
   "it": {
     "title": "Panoramica dello spazio di lavoro",
@@ -23,7 +41,16 @@ const CATALOG = {
     "projectsWithScans": "Progetti con analisi",
     "totalScans": "Analisi totali",
     "latestScan": "Ultima analisi",
-    "noScans": "Nessuna analisi"
+    "noScans": "Nessuna analisi",
+    "ruleBreaks": "Violazioni delle regole",
+    "circularLinks": "Cicli",
+    "hotspots": "Punti critici",
+    "averageQuality": "Punteggio medio di qualità",
+    "qualityScore": "Punteggio di qualità",
+    "healthy": "Integro",
+    "attention": "Richiede attenzione",
+    "critical": "Critico",
+    "unscanned": "Non analizzato"
   },
   "fr": {
     "title": "Vue d’ensemble de l’espace de travail",
@@ -31,7 +58,16 @@ const CATALOG = {
     "projectsWithScans": "Projets avec analyses",
     "totalScans": "Total des analyses",
     "latestScan": "Dernière analyse",
-    "noScans": "Aucune analyse"
+    "noScans": "Aucune analyse",
+    "ruleBreaks": "Écarts de règles",
+    "circularLinks": "Liens circulaires",
+    "hotspots": "Points chauds",
+    "averageQuality": "Score de qualité moyen",
+    "qualityScore": "Score de qualité",
+    "healthy": "Sain",
+    "attention": "Attention requise",
+    "critical": "Critique",
+    "unscanned": "Non analysé"
   },
   "nl": {
     "title": "Overzicht van de werkruimte",
@@ -39,7 +75,16 @@ const CATALOG = {
     "projectsWithScans": "Projecten met scans",
     "totalScans": "Totaal aantal scans",
     "latestScan": "Laatste scan",
-    "noScans": "Nog geen scans"
+    "noScans": "Nog geen scans",
+    "ruleBreaks": "Regelbreuken",
+    "circularLinks": "Circulaire koppelingen",
+    "hotspots": "Risicopunten",
+    "averageQuality": "Gemiddelde kwaliteitsscore",
+    "qualityScore": "Kwaliteitsscore",
+    "healthy": "Gezond",
+    "attention": "Aandacht nodig",
+    "critical": "Kritiek",
+    "unscanned": "Niet gescand"
   },
   "es": {
     "title": "Resumen del espacio de trabajo",
@@ -47,7 +92,16 @@ const CATALOG = {
     "projectsWithScans": "Proyectos con análisis",
     "totalScans": "Total de análisis",
     "latestScan": "Último análisis",
-    "noScans": "Aún no hay análisis"
+    "noScans": "Aún no hay análisis",
+    "ruleBreaks": "Incumplimientos de reglas",
+    "circularLinks": "Enlaces circulares",
+    "hotspots": "Puntos críticos",
+    "averageQuality": "Puntuación media de calidad",
+    "qualityScore": "Puntuación de calidad",
+    "healthy": "Saludable",
+    "attention": "Requiere atención",
+    "critical": "Crítico",
+    "unscanned": "Sin analizar"
   },
   "ja": {
     "title": "ワークスペースの概要",
@@ -55,7 +109,16 @@ const CATALOG = {
     "projectsWithScans": "スキャン済みプロジェクト",
     "totalScans": "スキャン総数",
     "latestScan": "最新のスキャン",
-    "noScans": "スキャンはまだありません"
+    "noScans": "スキャンはまだありません",
+    "ruleBreaks": "ルール違反",
+    "circularLinks": "循環依存",
+    "hotspots": "ホットスポット",
+    "averageQuality": "平均品質スコア",
+    "qualityScore": "品質スコア",
+    "healthy": "正常",
+    "attention": "要確認",
+    "critical": "重大",
+    "unscanned": "未スキャン"
   },
   "zh-Hans": {
     "title": "工作区概览",
@@ -63,7 +126,16 @@ const CATALOG = {
     "projectsWithScans": "已扫描项目",
     "totalScans": "扫描总数",
     "latestScan": "最近一次扫描",
-    "noScans": "暂无扫描"
+    "noScans": "暂无扫描",
+    "ruleBreaks": "规则违背",
+    "circularLinks": "循环依赖",
+    "hotspots": "热点文件",
+    "averageQuality": "平均质量评分",
+    "qualityScore": "质量评分",
+    "healthy": "健康",
+    "attention": "需要关注",
+    "critical": "严重",
+    "unscanned": "未扫描"
   },
   "hi": {
     "title": "वर्कस्पेस का अवलोकन",
@@ -71,7 +143,16 @@ const CATALOG = {
     "projectsWithScans": "स्कैन वाले प्रोजेक्ट",
     "totalScans": "कुल स्कैन",
     "latestScan": "नवीनतम स्कैन",
-    "noScans": "अभी तक कोई स्कैन नहीं"
+    "noScans": "अभी तक कोई स्कैन नहीं",
+    "ruleBreaks": "नियम उल्लंघन",
+    "circularLinks": "सर्कुलर लिंक",
+    "hotspots": "हॉटस्पॉट",
+    "averageQuality": "औसत गुणवत्ता स्कोर",
+    "qualityScore": "गुणवत्ता स्कोर",
+    "healthy": "स्वस्थ",
+    "attention": "ध्यान आवश्यक",
+    "critical": "गंभीर",
+    "unscanned": "स्कैन नहीं किया गया"
   },
   "ur": {
     "title": "ورک اسپیس کا جائزہ",
@@ -79,7 +160,16 @@ const CATALOG = {
     "projectsWithScans": "اسکین والے پروجیکٹس",
     "totalScans": "کل اسکین",
     "latestScan": "تازہ ترین اسکین",
-    "noScans": "ابھی تک کوئی اسکین نہیں"
+    "noScans": "ابھی تک کوئی اسکین نہیں",
+    "ruleBreaks": "اصول کی خلاف ورزیاں",
+    "circularLinks": "گردشی روابط",
+    "hotspots": "اہم مقامات",
+    "averageQuality": "اوسط معیار کا اسکور",
+    "qualityScore": "معیار کا اسکور",
+    "healthy": "صحت مند",
+    "attention": "توجہ درکار ہے",
+    "critical": "سنگین",
+    "unscanned": "اسکین نہیں ہوا"
   }
 } as const satisfies Record<WebLocale, Record<string, string>>
 
