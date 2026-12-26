@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
+import { computed, useId, nextTick, onBeforeUnmount, onMounted, onUpdated, ref } from 'vue'
 import { RADIAL_RING_GAP } from '../overview'
 import type { HalfRingCaption } from '../file-neighborhood'
 
@@ -10,6 +10,8 @@ const props = defineProps<{
   halfCaptions?: HalfRingCaption[]
   /** Narrow panes: title over count ("USES" / "36") so the plate keeps clear of the centre disc. */
   stackedCaptions?: boolean
+  /** Decorative living orbits, enabled by the embedding workspace. */
+  living?: boolean
 }>()
 
 const rings = computed(() => {
@@ -36,6 +38,11 @@ const captionMarks = computed(() => {
     count: String(caption.count)
   }))
 })
+
+const haloId = `graph-core-${useId()}`
+const outerOrbit = computed(() => Math.max(rings.value[rings.value.length - 1] ?? 0, 120))
+const innerOrbit = computed(() => Math.max(rings.value[0] ?? 0, 120) * 0.72)
+const coreRadius = computed(() => Math.max(rings.value[0] ?? 0, 160) * 0.85)
 
 // A plate behind each caption so spokes that cross the label never run through the text.
 const textEls = ref<SVGTextElement[]>([])
@@ -70,6 +77,32 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <svg class="ring-guides" aria-hidden="true" :data-radii="rings.join(',')">
     <circle v-for="radius in rings" :key="radius" :r="radius" cx="0" cy="0" class="ring" />
+    <g v-if="living" class="living-nucleus" aria-hidden="true" data-testid="workspace-living-nucleus">
+      <defs>
+        <radialGradient :id="haloId">
+          <stop offset="0%" class="living-nucleus__amber" />
+          <stop offset="30%" class="living-nucleus__sapphire" />
+          <stop offset="100%" class="living-nucleus__fade" />
+        </radialGradient>
+      </defs>
+      <ellipse class="living-nucleus__halo" :rx="coreRadius" :ry="coreRadius" :fill="`url(#${haloId})`" />
+      <g class="living-nucleus__orbit">
+        <ellipse class="living-nucleus__guide" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="0.4 1.6" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--amber" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="13 87" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="11 89" stroke-dashoffset="-50" />
+        <g class="living-nucleus__drift">
+          <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="outerOrbit" cy="0" />
+          <ellipse class="living-nucleus__dot living-nucleus__dot--sapphire" :cx="-outerOrbit" cy="0" />
+          <ellipse class="living-nucleus__dot living-nucleus__dot--mint" cx="0" :cy="-outerOrbit * 0.78" />
+        </g>
+      </g>
+      <g class="living-nucleus__orbit living-nucleus__orbit--reverse">
+        <ellipse class="living-nucleus__guide" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="0.6 1.8" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="18 82" stroke-dashoffset="-70" />
+        <ellipse class="living-nucleus__dot living-nucleus__dot--mint" :cx="-innerOrbit" cy="0" />
+        <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="innerOrbit" cy="0" />
+      </g>
+    </g>
     <template v-for="mark in captionMarks" :key="mark.side">
     <rect
       v-if="plates[mark.side]"
@@ -137,5 +170,80 @@ onBeforeUnmount(() => observer?.disconnect())
   stroke: var(--color-surface, #07111f);
   stroke-width: calc(4px * var(--graph-mark-scale, 1));
   stroke-linejoin: round;
+}
+
+.living-nucleus,
+.living-nucleus * {
+  pointer-events: none;
+}
+.living-nucleus {
+  --living-amber: #e0a040;
+  --living-sapphire: #6cb6ff;
+  --living-mint: #55dfb0;
+  --living-guide: #4a6fa8;
+}
+.living-nucleus__amber { stop-color: #e0a040; stop-opacity: 0.42; }
+.living-nucleus__sapphire { stop-color: #3b6db5; stop-opacity: 0.38; }
+.living-nucleus__fade { stop-color: #12264a; stop-opacity: 0; }
+.living-nucleus__halo { opacity: 0.82; }
+.living-nucleus__guide {
+  fill: none;
+  stroke: var(--living-guide);
+  stroke-opacity: 0.55;
+  stroke-width: calc(1.25px * var(--graph-disc-scale, 1));
+}
+.living-nucleus__arc {
+  fill: none;
+  stroke-width: calc(2.5px * var(--graph-disc-scale, 1));
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.living-nucleus__arc--amber { stroke: var(--living-amber); }
+.living-nucleus__arc--sapphire { stroke: var(--living-sapphire); }
+.living-nucleus__dot {
+  rx: calc(4px * var(--graph-disc-scale, 1));
+  ry: calc(4px * var(--graph-disc-scale, 1));
+  opacity: 0.9;
+}
+.living-nucleus__dot--amber { fill: var(--living-amber); }
+.living-nucleus__dot--sapphire { fill: var(--living-sapphire); }
+.living-nucleus__dot--mint { fill: var(--living-mint); }
+
+@keyframes living-nucleus-orbit { to { transform: rotate(360deg); } }
+@keyframes living-nucleus-core {
+  0%, 100% { opacity: 0.65; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes living-nucleus-drift {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .living-nucleus__orbit,
+  .living-nucleus__halo {
+    transform-box: view-box;
+    transform-origin: 0 0;
+  }
+  .living-nucleus__orbit {
+    animation: living-nucleus-orbit 70s linear infinite;
+    will-change: transform;
+  }
+  .living-nucleus__orbit--reverse {
+    animation-direction: reverse;
+    animation-duration: 95s;
+  }
+  .living-nucleus__halo {
+    animation: living-nucleus-core 3.8s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+  .living-nucleus__drift { animation: living-nucleus-drift 5.6s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .living-nucleus,
+  .living-nucleus * {
+    animation: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
 }
 </style>
