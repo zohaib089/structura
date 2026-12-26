@@ -537,6 +537,29 @@ const migrations: Migration[] = [
         'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan'
       ));
     `
+  },
+  {
+    version: '026_workspace_architecture_rules',
+    sql: `
+      CREATE TABLE IF NOT EXISTS workspace_architecture_rules (
+        workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+        rules_yaml TEXT NOT NULL,
+        updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent', 'api_token.created', 'api_token.revoked',
+        'project.created', 'project.deleted', 'scan.created', 'scan.deleted',
+        'rules.updated', 'rules.cleared'
+      ));
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_target_type_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_target_type_check CHECK (target_type IN (
+        'invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan', 'rules'
+      ));
+    `
   }
 ]
 

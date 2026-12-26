@@ -19,12 +19,14 @@ export const AUDIT_ACTIONS = [
   'project.created',
   'project.deleted',
   'scan.created',
-  'scan.deleted'
+  'scan.deleted',
+  'rules.updated',
+  'rules.cleared'
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
-export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan'] as const
+export const AUDIT_TARGET_TYPES = ['invitation', 'member', 'project', 'share_link', 'digest_settings', 'api_token', 'scan', 'rules'] as const
 
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number]
 
