@@ -23,7 +23,8 @@ export interface RulesPreset {
 }
 
 export interface RulesBuilderState {
-  presetId: PresetId
+  /** Null when the state was hydrated from saved YAML that matches no starter preset. */
+  presetId: PresetId | null
   layers: BuilderLayer[]
   rules: BuilderRule[]
 }
@@ -198,4 +199,147 @@ export function splitSummaryTemplate(template: string, from: string, to: string)
   }
   if (last < template.length) parts.push({ kind: 'text', value: template.slice(last) })
   return parts
+}
+
+function matchingPreset(state: Omit<RulesBuilderState, 'presetId'>): PresetId | null {
+  const yaml = generateAtlasmithYaml({ ...state, presetId: null })
+  for (const preset of RULES_PRESETS) {
+    if (generateAtlasmithYaml(stateFromPreset(preset.id)) === yaml) return preset.id
+  }
+  return null
+}
+
+interface ParsedLayer {
+  name: string
+  paths: string[]
+  allow: string[]
+  deny: string[]
+}
+
+function unquote(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed.length >= 2 && ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
+    const inner = trimmed.slice(1, -1)
+    if (trimmed.startsWith('"')) {
+      try {
+        return JSON.parse(trimmed) as string
+      } catch {
+        return inner
+      }
+    }
+    return inner.replace(/''/g, "'")
+  }
+  return trimmed
+}
+
+function inlineList(value: string): string[] | null {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null
+  const inner = trimmed.slice(1, -1).trim()
+  return inner ? inner.split(',').map(unquote).filter(Boolean) : []
+}
+
+/**
+ * Small YAML reader for the `architecture.layers` shape used by atlasmith.yml (block and inline lists).
+ * Kept dependency-free so the dashboard bundle never pulls in the engine's Node-only adapters.
+ */
+export function parseArchitectureLayers(yaml: string): ParsedLayer[] | null {
+  const layers: ParsedLayer[] = []
+  let inArchitecture = false
+  let inLayers = false
+  let current: ParsedLayer | null = null
+  let listKey: 'paths' | 'allow' | 'deny' | null = null
+  for (const rawLine of yaml.split(/\r?\n/)) {
+    const line = rawLine.replace(/\s+#.*$/, '').trimEnd()
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    const indent = line.length - line.trimStart().length
+    const text = line.trim()
+    if (indent === 0) {
+      inArchitecture = /^architecture\s*:/.test(text)
+      inLayers = false
+      current = null
+      listKey = null
+      continue
+    }
+    if (!inArchitecture) continue
+    if (/^layers\s*:/.test(text)) {
+      inLayers = true
+      current = null
+      listKey = null
+      continue
+    }
+    if (!inLayers) continue
+    if (text.startsWith('- ') || text === '-') {
+      const item = text.slice(1).trim()
+      const nameMatch = /^name\s*:\s*(.+)$/.exec(item)
+      if (nameMatch) {
+        current = { name: unquote(nameMatch[1] ?? ''), paths: [], allow: [], deny: [] }
+        layers.push(current)
+        listKey = null
+        continue
+      }
+      if (current && listKey && item) {
+        current[listKey].push(unquote(item))
+        continue
+      }
+      return null
+    }
+    const kv = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(text)
+    if (!kv || !current) {
+      if (indent <= 2) {
+        inLayers = false
+        continue
+      }
+      return null
+    }
+    const key = kv[1] ?? ''
+    const value = kv[2] ?? ''
+    if (key === 'name') {
+      current.name = unquote(value)
+      listKey = null
+    } else if (key === 'paths' || key === 'allow' || key === 'deny') {
+      const inline = inlineList(value)
+      if (inline) {
+        current[key] = inline
+        listKey = null
+      } else if (!value) {
+        listKey = key
+      } else {
+        return null
+      }
+    } else {
+      listKey = null
+    }
+  }
+  if (layers.length === 0 || layers.some(layer => !layer.name)) return null
+  return layers
+}
+
+/**
+ * Rebuilds builder state from saved atlasmith.yml so the layer cards reflect the workspace rules.
+ * Returns null when the YAML cannot be parsed into layers (the raw YAML is still shown in the preview).
+ */
+export function stateFromYaml(yaml: string): RulesBuilderState | null {
+  const modules = parseArchitectureLayers(yaml)
+  if (!modules || modules.length === 0) return null
+  const layers: BuilderLayer[] = modules.map(mod => ({ name: mod.name, paths: [...mod.paths] }))
+  const names = new Set(layers.map(layer => layer.name))
+  const rules: BuilderRule[] = []
+  const seen = new Set<string>()
+  for (const mod of modules) {
+    const allow = new Set(mod.allow)
+    for (const to of mod.allow) {
+      const id = ruleId(mod.name, to)
+      if (!names.has(to) || to === mod.name || seen.has(id)) continue
+      seen.add(id)
+      rules.push({ id, from: mod.name, to, action: 'allow' })
+    }
+    for (const to of mod.deny) {
+      const id = ruleId(mod.name, to)
+      if (!names.has(to) || to === mod.name || allow.has(to) || seen.has(id)) continue
+      seen.add(id)
+      rules.push({ id, from: mod.name, to, action: 'block' })
+    }
+  }
+  return { presetId: matchingPreset({ layers, rules }), layers, rules }
 }

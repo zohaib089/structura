@@ -490,6 +490,7 @@ onMounted(loadDashboard)
             v-else-if="activeSection === 'rules' && selectedWorkspaceId"
             :locale="locale"
             :workspace-id="selectedWorkspaceId"
+            :current-role="selectedWorkspace?.role ?? 'member'"
           />
 
           <WorkspaceActivityPanel

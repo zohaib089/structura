@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   ArrowRight,
@@ -10,12 +10,23 @@ import {
   GitBranch,
   Layers,
   Plus,
+  LoaderCircle,
+  Save,
   ShieldCheck,
   Trash2
 } from '@lucide/vue'
 import type { WebLocale } from '../../services/locale'
 import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { rulesBuilderMessages } from '../../services/rules-builder-messages'
+import { rulesPersistenceMessages } from '../../services/rules-persistence-messages'
+import {
+  WorkspaceRulesApiError,
+  clearWorkspaceRules,
+  getWorkspaceRules,
+  saveWorkspaceRules,
+  type WorkspaceRulesRecord
+} from '../../api/workspace-rules'
+import type { Workspace } from '../../services/workspaces'
 import {
   DEFAULT_PRESET,
   RULES_CONFIG_FILE,
@@ -25,6 +36,7 @@ import {
   removeRule,
   splitSummaryTemplate,
   stateFromPreset,
+  stateFromYaml,
   toggleRule,
   type PresetId,
   type RuleAction
@@ -35,6 +47,7 @@ import { useToast } from '../../composables/useToast'
 const props = defineProps<{
   locale: WebLocale
   workspaceId: string
+  currentRole?: Workspace['role']
 }>()
 
 const copy = computed(() => dashboardHomeMessages(props.locale))
@@ -48,11 +61,144 @@ const draftTo = ref(state.value.layers[1]?.name ?? '')
 const draftAction = ref<RuleAction>('allow')
 const formError = ref('')
 
-const yaml = computed(() => generateAtlasmithYaml(state.value))
+const p = computed(() => rulesPersistenceMessages(props.locale))
+const canWrite = computed(() => props.currentRole === 'owner' || props.currentRole === 'admin')
+
+const saved = ref<WorkspaceRulesRecord | null>(null)
+/** Raw saved YAML shown verbatim when it cannot be mapped onto the builder's layers. */
+const savedRawYaml = ref<string | null>(null)
+const showingSaved = ref(false)
+const loadFailed = ref(false)
+const saving = ref(false)
+const clearing = ref(false)
+const confirmClear = ref(false)
+const saveError = ref('')
+let loadSequence = 0
+
+const generatedYaml = computed(() => generateAtlasmithYaml(state.value))
+const yaml = computed(() =>
+  showingSaved.value && saved.value?.rulesYaml ? (savedRawYaml.value ?? saved.value.rulesYaml) : generatedYaml.value
+)
+const hasSaved = computed(() => Boolean(saved.value?.rulesYaml))
+const dirty = computed(() => hasSaved.value && yaml.value !== saved.value?.rulesYaml)
+const savedUpdatedLabel = computed(() => {
+  const value = saved.value?.updatedAt
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const time = new Intl.DateTimeFormat(props.locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date)
+  return p.value.lastUpdated.replace('{time}', time)
+})
+
+function markEdited() {
+  showingSaved.value = false
+  savedRawYaml.value = null
+  saveError.value = ''
+}
+
+async function loadSavedRules() {
+  const sequence = ++loadSequence
+  const workspaceId = props.workspaceId
+  loadFailed.value = false
+  confirmClear.value = false
+  saveError.value = ''
+  try {
+    const record = await getWorkspaceRules(workspaceId)
+    if (sequence !== loadSequence) return
+    saved.value = record.rulesYaml ? record : null
+    if (record.rulesYaml) {
+      const hydrated = stateFromYaml(record.rulesYaml)
+      if (hydrated) {
+        state.value = hydrated
+        draftFrom.value = hydrated.layers[0]?.name ?? ''
+        draftTo.value = hydrated.layers[1]?.name ?? ''
+        savedRawYaml.value = null
+      } else {
+        savedRawYaml.value = record.rulesYaml
+      }
+      showingSaved.value = true
+    } else {
+      showingSaved.value = false
+      savedRawYaml.value = null
+    }
+  } catch (error) {
+    if (sequence !== loadSequence) return
+    saved.value = null
+    showingSaved.value = false
+    savedRawYaml.value = null
+    loadFailed.value = !(error instanceof WorkspaceRulesApiError && error.code === 'SIGNED_OUT')
+  }
+}
+
+function describeSaveError(error: unknown): string {
+  if (error instanceof WorkspaceRulesApiError) {
+    if (error.code === 'INVALID_RULES_YAML') return p.value.invalidYamlBody
+    if (error.code === 'RULES_YAML_TOO_LARGE') return p.value.tooLargeBody
+    if (error.code === 'FORBIDDEN') return p.value.forbiddenBody
+  }
+  return p.value.saveFailedBody
+}
+
+async function saveToWorkspace() {
+  if (!canWrite.value || saving.value) return
+  saving.value = true
+  saveError.value = ''
+  const payload = yaml.value
+  try {
+    const record = await saveWorkspaceRules(props.workspaceId, payload)
+    saved.value = { ...record, rulesYaml: record.rulesYaml ?? payload }
+    showingSaved.value = true
+    savedRawYaml.value = stateFromYaml(payload) ? null : payload
+    toast.success(p.value.savedToast)
+  } catch (error) {
+    saveError.value = describeSaveError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function clearSaved() {
+  if (!canWrite.value || clearing.value) return
+  clearing.value = true
+  saveError.value = ''
+  try {
+    await clearWorkspaceRules(props.workspaceId)
+    saved.value = null
+    showingSaved.value = false
+    savedRawYaml.value = null
+    confirmClear.value = false
+    toast.success(p.value.clearedToast)
+  } catch (error) {
+    confirmClear.value = false
+    saveError.value =
+      error instanceof WorkspaceRulesApiError && error.code === 'FORBIDDEN' ? p.value.forbiddenBody : p.value.clearFailedBody
+  } finally {
+    clearing.value = false
+  }
+}
+
+onMounted(loadSavedRules)
+watch(
+  () => props.workspaceId,
+  () => {
+    state.value = stateFromPreset(DEFAULT_PRESET)
+    draftFrom.value = state.value.layers[0]?.name ?? ''
+    draftTo.value = state.value.layers[1]?.name ?? ''
+    void loadSavedRules()
+  }
+)
+
 const layerNames = computed(() => state.value.layers.map(layer => layer.name))
 const ruleCountLabel = computed(() => t.value.ruleCount.replace('{count}', String(state.value.rules.length)))
 
 function selectPreset(id: PresetId) {
+  markEdited()
   state.value = stateFromPreset(id)
   draftFrom.value = state.value.layers[0]?.name ?? ''
   draftTo.value = state.value.layers[1]?.name ?? ''
@@ -69,15 +215,18 @@ function onAddRule() {
     formError.value = t.value.sameLayerError
     return
   }
+  markEdited()
   state.value = next
   formError.value = result === 'updated' ? t.value.duplicateUpdated : ''
 }
 
 function onToggle(id: string) {
+  markEdited()
   state.value = toggleRule(state.value, id)
 }
 
 function onRemove(id: string) {
+  markEdited()
   state.value = removeRule(state.value, id)
 }
 
@@ -141,6 +290,78 @@ function downloadYaml() {
         <p>{{ copy.rulesBenefitCiBody }}</p>
       </article>
     </div>
+
+
+    <section class="rp-status" data-testid="rules-persistence" aria-live="polite">
+      <div class="rp-status__info">
+        <span
+          v-if="hasSaved && !dirty"
+          class="rp-badge rp-badge--saved"
+          data-testid="rules-saved-badge"
+        >
+          <ShieldCheck :size="14" aria-hidden="true" />
+          <span>{{ p.savedBadge }}</span>
+        </span>
+        <span v-else-if="dirty" class="rp-badge rp-badge--dirty" data-testid="rules-unsaved-badge">{{ p.unsavedChanges }}</span>
+        <span v-else class="rp-badge rp-badge--none" data-testid="rules-not-saved-badge">{{ p.notSaved }}</span>
+        <span v-if="hasSaved && savedUpdatedLabel" class="rp-status__time" data-testid="rules-saved-updated">
+          <bdi>{{ savedUpdatedLabel }}</bdi>
+        </span>
+        <span v-if="!canWrite" class="rp-status__readonly" data-testid="rules-readonly-notice">{{ p.readOnlyNotice }}</span>
+      </div>
+      <div v-if="canWrite" class="rp-status__actions">
+        <button
+          v-if="hasSaved && !confirmClear"
+          type="button"
+          class="rules-btn rules-btn--ghost rp-clear"
+          data-testid="rules-clear-saved"
+          :disabled="clearing || saving"
+          @click="confirmClear = true"
+        >
+          <Trash2 :size="14" aria-hidden="true" />
+          <span>{{ p.clearSavedRules }}</span>
+        </button>
+        <button
+          type="button"
+          class="rules-btn rules-btn--primary am-cta-sheen"
+          data-testid="rules-save-workspace"
+          :disabled="saving || clearing"
+          :aria-busy="saving"
+          @click="saveToWorkspace"
+        >
+          <LoaderCircle v-if="saving" :size="14" class="rp-spin" aria-hidden="true" />
+          <Save v-else :size="14" aria-hidden="true" />
+          <span>{{ saving ? p.saving : p.saveToWorkspace }}</span>
+        </button>
+      </div>
+      <div
+        v-if="canWrite && confirmClear && hasSaved"
+        class="rp-confirm"
+        role="group"
+        :aria-label="p.confirmClearTitle"
+        data-testid="rules-clear-confirm"
+      >
+        <div class="rp-confirm__text">
+          <strong>{{ p.confirmClearTitle }}</strong>
+          <span>{{ p.confirmClearBody }}</span>
+        </div>
+        <div class="rp-confirm__actions">
+          <button type="button" class="rules-btn rules-btn--ghost" data-testid="rules-clear-cancel" :disabled="clearing" @click="confirmClear = false">
+            {{ p.cancel }}
+          </button>
+          <button type="button" class="rules-btn rp-danger" data-testid="rules-clear-confirm-button" :disabled="clearing" :aria-busy="clearing" @click="clearSaved">
+            <LoaderCircle v-if="clearing" :size="14" class="rp-spin" aria-hidden="true" />
+            <Trash2 v-else :size="14" aria-hidden="true" />
+            <span>{{ clearing ? p.clearing : p.confirmClear }}</span>
+          </button>
+        </div>
+      </div>
+      <p v-if="saveError" class="rp-alert rp-alert--error" role="alert" data-testid="rules-save-error">
+        <strong>{{ p.invalidYamlTitle }}</strong>
+        <span>{{ saveError }}</span>
+      </p>
+      <p v-else-if="loadFailed" class="rp-alert" role="status" data-testid="rules-load-error">{{ p.loadFailedBody }}</p>
+    </section>
 
     <section class="rb-presets" aria-labelledby="rb-presets-heading" data-testid="rules-presets">
       <div class="rb-section-head">
@@ -286,6 +507,9 @@ function downloadYaml() {
           </div>
         </div>
         <pre class="rb-yaml__code" dir="ltr" data-testid="rules-yaml"><code>{{ yaml }}</code></pre>
+        <p v-if="showingSaved && hasSaved" class="rb-yaml__note" data-testid="rules-saved-preview-note">
+          {{ savedRawYaml ? p.customPreviewNote : p.savedPreviewNote }}
+        </p>
         <p class="rb-yaml__note">{{ t.validNote }}</p>
       </section>
     </div>
@@ -293,6 +517,160 @@ function downloadYaml() {
 </template>
 
 <style scoped>
+
+.rp-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+}
+
+.rp-status__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.rp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid var(--color-border);
+}
+
+.rp-badge--saved {
+  color: #34d399;
+  border-color: color-mix(in srgb, #34d399 40%, transparent);
+  background: color-mix(in srgb, #34d399 12%, transparent);
+}
+
+.rp-badge--dirty {
+  color: #d4a853;
+  border-color: color-mix(in srgb, #d4a853 45%, transparent);
+  background: color-mix(in srgb, #d4a853 12%, transparent);
+}
+
+.rp-badge--none {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+}
+
+.rp-status__time,
+.rp-status__readonly {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.rp-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.rp-confirm {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-danger, #f87171) 40%, transparent);
+  background: color-mix(in srgb, var(--color-danger, #f87171) 8%, transparent);
+}
+
+.rp-confirm__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  min-width: 0;
+}
+
+.rp-confirm__text strong {
+  color: var(--color-text-primary);
+}
+
+.rp-confirm__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rp-danger {
+  border: 1px solid color-mix(in srgb, var(--color-danger, #f87171) 55%, transparent);
+  background: color-mix(in srgb, var(--color-danger, #f87171) 16%, transparent);
+  color: var(--color-text-primary);
+}
+
+.rp-alert {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.rp-alert--error {
+  border-color: color-mix(in srgb, var(--color-danger, #f87171) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger, #f87171) 10%, transparent);
+  color: var(--color-text-primary);
+}
+
+.rp-spin {
+  animation: rp-spin 800ms linear infinite;
+}
+
+@keyframes rp-spin {
+  to { transform: rotate(360deg); }
+}
+
+:global(html[data-theme='light']) .rp-badge--saved {
+  color: #047857;
+}
+
+:global(html[data-theme='light']) .rp-badge--dirty {
+  color: #8a6420;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .rp-status {
+    grid-template-columns: 1fr;
+  }
+
+  .rp-status__actions {
+    justify-content: flex-start;
+  }
+}
 .rules-page {
   display: flex;
   flex-direction: column;
