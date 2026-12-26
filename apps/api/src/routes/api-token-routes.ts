@@ -20,14 +20,14 @@ async function authenticatedUserId(authorization: string | undefined, database: 
 }
 
 /** 401 session -> 400 UUID -> 404 non-member -> 403 member. Returns the caller id or null after replying. */
-async function manager(database: WorkspaceDatabase, workspaceId: string, authorization: string | undefined, reply: FastifyReply) {
+async function manager(database: WorkspaceDatabase, workspaceId: string, authorization: string | undefined, reply: FastifyReply, withCodes = false) {
   const userId = await authenticatedUserId(authorization, database)
   if (!userId) {
     await reply.code(401).send({ success: false, message: 'An active session is required.' })
     return null
   }
   if (!UUID_RE.test(workspaceId)) {
-    await reply.code(400).send({ success: false, message: 'workspaceId must be a UUID.' })
+    await reply.code(400).send({ success: false, ...(withCodes ? { code: 'INVALID_ID' } : {}), message: 'workspaceId must be a UUID.' })
     return null
   }
   const membership = await database.query('SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2', [workspaceId, userId])
@@ -37,7 +37,7 @@ async function manager(database: WorkspaceDatabase, workspaceId: string, authori
     return null
   }
   if (role !== 'owner' && role !== 'admin') {
-    await reply.code(403).send({ success: false, message: 'Only workspace owners and admins can manage API tokens.' })
+    await reply.code(403).send({ success: false, ...(withCodes ? { code: 'FORBIDDEN' } : {}), message: 'Only workspace owners and admins can manage API tokens.' })
     return null
   }
   return userId
@@ -81,6 +81,61 @@ export function registerApiTokenRoutes(app: FastifyInstance, database: Workspace
     const now = new Date()
     return { success: true, apiTokens: result.rows.map(row => toApiTokenSummary(row, now)) }
   })
+
+  /**
+   * Atomically replaces an active token. The replacement keeps the label, scopes and original lifetime.
+   * 200 { success: true, token: <public token summary>, plaintext: 'atm_...', rotatedFromTokenId }.
+   * The plaintext is returned only once.
+   */
+  app.post<{ Params: { workspaceId: string; tokenId: string } }>(
+    '/api/workspaces/:workspaceId/api-tokens/:tokenId/rotate',
+    async (request, reply) => {
+      const { workspaceId, tokenId } = request.params
+      const userId = await manager(database, workspaceId, request.headers.authorization, reply, true)
+      if (!userId) return reply
+      if (!UUID_RE.test(tokenId)) {
+        return reply.code(400).send({ success: false, code: 'INVALID_ID', message: 'tokenId must be a UUID.' })
+      }
+      const generated = generateApiToken()
+      const newId = randomUUID()
+      const result = await database.transaction(async query => {
+        const old = (await query(
+          `SELECT id, label, scopes, revoked_at, (expires_at IS NOT NULL AND expires_at <= NOW()) AS expired
+           FROM workspace_api_tokens WHERE id = $1 AND workspace_id = $2 FOR UPDATE`,
+          [tokenId, workspaceId]
+        )).rows[0]
+        if (!old) return { status: 404 as const, body: { success: false, message: 'API token not found.' } }
+        if (old.revoked_at != null) {
+          return { status: 409 as const, body: { success: false, code: 'TOKEN_REVOKED', message: 'Revoked API tokens cannot be rotated.' } }
+        }
+        if (old.expired === true) {
+          return { status: 409 as const, body: { success: false, code: 'TOKEN_EXPIRED', message: 'Expired API tokens cannot be rotated.' } }
+        }
+        await query('UPDATE workspace_api_tokens SET revoked_at = NOW() WHERE id = $1 AND workspace_id = $2', [tokenId, workspaceId])
+        const created = (await query(
+          `INSERT INTO workspace_api_tokens (id, workspace_id, created_by, label, token_prefix, token_hash, scopes, expires_at, created_at)
+           SELECT $3, workspace_id, $4, label, $5, $6, scopes,
+                  CASE WHEN expires_at IS NULL THEN NULL
+                       ELSE NOW() + GREATEST(expires_at - created_at, INTERVAL '0 seconds') END,
+                  NOW()
+           FROM workspace_api_tokens WHERE id = $1 AND workspace_id = $2
+           RETURNING ${COLUMNS}`,
+          [tokenId, workspaceId, newId, userId, generated.tokenPrefix, generated.tokenHash]
+        )).rows[0]
+        if (!created) throw new Error('API token rotation failed.')
+        await recordAuditEvent(query, {
+          workspaceId, actorUserId: userId, action: 'api_token.rotated', targetType: 'api_token', targetId: newId,
+          details: {
+            previousTokenId: tokenId, newTokenId: newId, name: String(old.label),
+            scopes: Array.isArray(old.scopes) ? old.scopes.map(String) : [], tokenPrefix: generated.tokenPrefix
+          }
+        })
+        return { status: 200 as const, body: { success: true, token: toApiTokenSummary(created), plaintext: generated.token, rotatedFromTokenId: tokenId } }
+      })
+      void reply.header('cache-control', 'no-store')
+      return reply.code(result.status).send(result.body)
+    }
+  )
 
   app.delete<{ Params: { workspaceId: string; tokenId: string } }>(
     '/api/workspaces/:workspaceId/api-tokens/:tokenId',
