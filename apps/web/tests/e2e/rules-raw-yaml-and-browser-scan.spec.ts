@@ -301,7 +301,7 @@ test.describe('Rules Raw YAML editor mode and browser scan workspace rules auto-
     await zipInput.setInputFiles(makeFixtureZipWithoutConfig())
 
     // Wait for completion toast carrying "Applied workspace rules" and navigation to saved scan
-    await expect(page.getByText(/Applied workspace rules/i)).toBeVisible({ timeout: 60000 })
+    await expect(page.locator('[data-toast-region]').getByText(/Applied workspace rules/i)).toBeVisible({ timeout: 60000 })
     await page.waitForURL(/\/scans\/scan-browser-rules-1/, { timeout: 60000 })
 
     expect(state.getRulesGetCount()).toBeGreaterThanOrEqual(1)

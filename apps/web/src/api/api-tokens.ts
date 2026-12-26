@@ -1,7 +1,7 @@
 import { getCurrentSession } from '../services/auth'
 
-/** Atlasmith workspace CI/API tokens (API contract from PR #223). The raw token is only ever returned once, on create. */
-export const API_TOKEN_SCOPES = ['scans:read', 'scans:write'] as const
+/** Atlasmith workspace CI/API tokens (API contract from PRs #223 and #263). The raw token is only ever returned once, on create. */
+export const API_TOKEN_SCOPES = ['scans:read', 'scans:write', 'rules:read', 'rules:write'] as const
 export type ApiTokenScope = typeof API_TOKEN_SCOPES[number]
 export const API_TOKEN_EXPIRY_PRESETS = [30, 90, 365, null] as const
 export type ApiTokenExpiry = typeof API_TOKEN_EXPIRY_PRESETS[number]

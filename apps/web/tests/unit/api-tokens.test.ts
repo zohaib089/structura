@@ -133,7 +133,7 @@ describe('ApiTokensSection', () => {
     expect(rows[0].get('[data-testid="api-token-last-used"]').text()).toBe(en.neverUsed)
     expect(rows[1].get('[data-testid="api-token-last-used"]').text()).not.toBe(en.neverUsed)
     expect(rows[1].get('[data-testid="api-token-expires"]').text()).toBe(en.noExpiry)
-    expect(rows[0].findAll('[data-testid="api-token-scope"]').map(p => p.text())).toEqual([en.scopeRead, en.scopeWrite])
+    expect(rows[0].findAll('[data-testid="api-token-scope"]').map(p => p.text())).toEqual([en.scopeRead + ' scans:read', en.scopeWrite + ' scans:write'])
     expect(rows[1].find('[data-testid="api-token-revoke"]').exists()).toBe(false)
     expect(rows[2].find('[data-testid="api-token-revoke"]').exists()).toBe(false)
     await rows[0].get('[data-testid="api-token-revoke"]').trigger('click')

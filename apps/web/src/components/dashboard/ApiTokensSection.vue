@@ -50,8 +50,10 @@ const revokeError = ref('')
 
 const EXPIRY_KEY: Record<string, keyof ApiTokenMessages> = { '30': 'expiry30', '90': 'expiry90', '365': 'expiry365', null: 'expiryNever' }
 const expiryOptions = computed(() => API_TOKEN_EXPIRY_PRESETS.map(v => ({ value: v, label: copy.value[EXPIRY_KEY[String(v)]] })))
-const SCOPE_KEY: Record<ApiTokenScope, 'scopeRead' | 'scopeWrite'> = { 'scans:read': 'scopeRead', 'scans:write': 'scopeWrite' }
+const SCOPE_KEY: Record<ApiTokenScope, 'scopeRead' | 'scopeWrite' | 'scopeRulesRead' | 'scopeRulesWrite'> = { 'scans:read': 'scopeRead', 'scans:write': 'scopeWrite', 'rules:read': 'scopeRulesRead', 'rules:write': 'scopeRulesWrite' }
 const scopeLabel = (scope: ApiTokenScope) => copy.value[SCOPE_KEY[scope]]
+const scopeDescription = (scope: ApiTokenScope) =>
+  scope === 'rules:read' ? copy.value.scopeRulesReadDescription : scope === 'rules:write' ? copy.value.scopeRulesWriteDescription : ''
 const STATUS_KEY: Record<ApiTokenStatus, 'statusActive' | 'statusRevoked' | 'statusExpired'> = {
   active: 'statusActive', revoked: 'statusRevoked', expired: 'statusExpired'
 }
@@ -173,7 +175,10 @@ async function revoke(id: string) {
         <legend>{{ copy.scopesLabel }}</legend>
         <label v-for="scope in API_TOKEN_SCOPES" :key="scope" class="tokens__check">
           <input v-model="scopes" type="checkbox" class="dash-check" :value="scope" :data-testid="'api-token-scope-' + scope.replace(':', '-')" />
-          <span>{{ scopeLabel(scope) }} <bdi dir="ltr" class="tokens__code">{{ scope }}</bdi></span>
+          <span class="tokens__check-body">
+            <span class="tokens__check-title"><span>{{ scopeLabel(scope) }}</span> <bdi dir="ltr" class="tokens__code">{{ scope }}</bdi></span>
+            <span v-if="scopeDescription(scope)" class="tokens__scope-description">{{ scopeDescription(scope) }}</span>
+          </span>
         </label>
       </fieldset>
       <p v-if="touched && labelInvalid" class="tokens__error" role="alert" data-testid="api-token-label-error">{{ copy.labelRequired }}</p>
@@ -211,7 +216,7 @@ async function revoke(id: string) {
           <span class="tokens__badge" :class="'tokens__badge--' + statusOf(t)" data-testid="api-token-status">{{ copy[STATUS_KEY[statusOf(t)]] }}</span>
         </div>
         <div class="tokens__pills">
-          <span v-for="s in t.scopes" :key="s" class="tokens__pill" data-testid="api-token-scope">{{ scopeLabel(s) }}</span>
+          <span v-for="s in t.scopes" :key="s" class="tokens__pill" data-testid="api-token-scope"><span>{{ scopeLabel(s) }}</span> <bdi dir="ltr" class="tokens__code">{{ s }}</bdi></span>
         </div>
         <dl class="tokens__meta">
           <div><dt>{{ copy.created }}</dt><dd><bdi>{{ when(t.createdAt) }}</bdi></dd></div>
@@ -258,7 +263,8 @@ async function revoke(id: string) {
 .tokens__field input, .tokens__field select { box-sizing: border-box; block-size: 2.5rem; inline-size: 100%; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-canvas); color: var(--color-text-primary); font: inherit; }
 .tokens__field input[aria-invalid='true'] { border-color: #f97066; }
 .tokens__field input:focus-visible, .tokens__field select:focus-visible { outline: none; border-color: var(--button-primary-bg); box-shadow: var(--focus-ring); }
-.tokens__scopes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+.tokens__scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); min-inline-size: 0; margin: 0; padding: 0; border: 0; font-size: 0.875rem; }
+@media (max-width: 720px) { .tokens__scopes { grid-template-columns: minmax(0, 1fr); } }
 .tokens__scopes .tokens__check { min-block-size: 2.25rem; padding-inline: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--r-sm); background: var(--color-surface); }
 .tokens__scopes .tokens__check:has(input:checked) { border-color: var(--color-brand-amber-ui); background: var(--surface-brand-soft); }
 .tokens__submit { display: flex; justify-content: flex-end; padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border); }
@@ -267,7 +273,11 @@ async function revoke(id: string) {
 .tokens__check { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .tokens__check input { accent-color: var(--color-brand-amber-ui); }
 .tokens__scopes .tokens__check:has(input:focus-visible) { box-shadow: var(--focus-ring); }
-.tokens__code { color: var(--color-text-secondary); font-family: var(--font-mono, monospace); font-size: 0.75rem; }
+.tokens__code { display: inline-block; max-inline-size: 100%; padding: 0 0.375rem; border: 1px solid var(--color-border); border-radius: var(--r-sm); background: var(--color-canvas); color: var(--color-text-secondary); font-family: var(--font-mono, monospace); font-size: 0.75rem; direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.tokens__check-body { display: flex; flex-direction: column; gap: 0.125rem; min-inline-size: 0; text-align: start; }
+.tokens__check-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--space-2); }
+.tokens__scope-description { color: var(--color-text-secondary); font-size: 0.75rem; line-height: 1.45; }
+.tokens__check input { flex-shrink: 0; }
 .tokens__primary, .tokens__secondary, .tokens__ghost, .tokens__danger { min-block-size: 2rem; padding: 0 var(--space-3); border-radius: var(--r-sm); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
 .tokens__primary { border: 1px solid transparent; background: var(--button-primary-bg); color: var(--button-primary-text, #fff); }
 .tokens__secondary { border: 1px solid var(--color-border-strong); background: var(--color-canvas); color: var(--color-text-primary); }
@@ -289,10 +299,17 @@ async function revoke(id: string) {
 .tokens__badge--revoked { background: color-mix(in srgb, #f97066 18%, transparent); color: #f97066; }
 .tokens__badge--expired { background: color-mix(in srgb, #fdb022 18%, transparent); color: #fdb022; }
 .tokens__pills { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.tokens__pill { padding: 0.125rem var(--space-2); border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 0.75rem; color: var(--color-text-secondary); }
+.tokens__pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--space-1); max-inline-size: 100%; box-sizing: border-box; padding: 0.125rem var(--space-2); border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 0.75rem; color: var(--color-text-secondary); }
 .tokens__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; font-size: 0.8125rem; }
 .tokens__meta div { display: flex; gap: var(--space-1); }
 .tokens__meta dt { color: var(--color-text-secondary); }
 .tokens__meta dd { margin: 0; }
 .tokens__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+:root:is([lang='hi'], [lang='ur']) .tokens :is(.tokens__scopes, .tokens__check, .tokens__check *, .tokens__pill, .tokens__pill *) {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.85;
+}
+:root:is([lang='hi'], [lang='ur']) .tokens .tokens__scopes .tokens__check { padding-block: 0.375rem; }
+:root:is([lang='hi'], [lang='ur']) .tokens .tokens__pill { border-radius: var(--r-md, 12px); padding-block: 0.25rem; }
 </style>
