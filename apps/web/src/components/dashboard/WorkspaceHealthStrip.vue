@@ -16,6 +16,16 @@ const rulesLabel = computed(() => dashboardHomeMessages(props.locale).rulesNav)
 const scansLabel = computed(() => dashboardMessages(props.locale).scansNav)
 
 const summary = computed(() => {
+  const live = props.health?.totals
+  if (live) {
+    const time = live.latestScanAt ? Date.parse(live.latestScanAt) : NaN
+    return {
+      total: live.totalProjects,
+      withScans: live.projectsWithScans,
+      totalScans: live.totalScans,
+      latest: Number.isFinite(time) ? time : null
+    }
+  }
   let withScans = 0
   let totalScans = 0
   let countsKnown = true
@@ -59,7 +69,7 @@ const latestLabel = computed(() => summary.value.latest === null ? '' :
 </script>
 
 <template>
-  <section class="ws-health" data-testid="workspace-health" :aria-label="copy.title">
+  <section class="ws-health" data-testid="workspace-health" :data-health-source="health ? 'live' : 'fallback'" :aria-label="copy.title">
     <dl class="ws-health__stats">
       <div class="ws-health__stat">
         <dt><Activity :size="13" aria-hidden="true" />{{ copy.totalProjects }}</dt>

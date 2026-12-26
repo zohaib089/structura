@@ -1,0 +1,468 @@
+/* Redesign v2: Dashboard Home. */
+html .dash-shell .dash-home {
+  --home-light-x: 85%;
+  --home-mirror-x: 0%;
+  --home-direction: 90deg;
+  --home-sapphire-light: rgb(32 73 139 / 0.82);
+  --home-sapphire-mid: rgb(18 38 74 / 0.32);
+  --home-amber-light: rgb(224 160 64 / 0.13);
+  --home-inner: linear-gradient(145deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.018));
+  --home-inner-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --home-specular-line: rgb(190 214 255 / 0.48);
+  --home-blue: #9cc7ff;
+  --home-quality: #6cb6ff;
+  color: var(--v2-text);
+}
+html[dir='rtl'] .dash-shell .dash-home {
+  --home-light-x: 15%;
+  --home-mirror-x: 100%;
+  --home-direction: 270deg;
+}
+html[data-theme='light'] .dash-shell .dash-home {
+  --home-sapphire-light: rgb(91 145 224 / 0.27);
+  --home-sapphire-mid: rgb(117 158 218 / 0.1);
+  --home-amber-light: rgb(224 160 64 / 0.18);
+  --home-inner: linear-gradient(145deg, rgb(255 255 255 / 0.9), rgb(240 244 250 / 0.65));
+  --home-inner-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --home-specular-line: rgb(255 255 255 / 1);
+  --home-blue: #1d4f91;
+  --home-quality: #1d4f91;
+}
+
+html .dash-shell .dash-home .dash-greet { margin-bottom: 14px; }
+html .dash-shell .dash-home .dash-greet__title {
+  font-size: 30px;
+  color: var(--v2-text);
+}
+html .dash-shell .dash-home :is(.dash-greet__sub, .dash-drop__sub) { color: var(--v2-text-secondary); }
+
+/* Shared layered glass and specular edges. */
+html .dash-shell .dash-home :is(.dash-drop, .ws-health, .dash-card, .dash-recent, .dash-create-bar) {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--v2-edge);
+  border-radius: 18px;
+  background: var(--v2-glass);
+  box-shadow: var(--v2-specular);
+  -webkit-backdrop-filter: var(--v2-blur);
+  backdrop-filter: var(--v2-blur);
+}
+html .dash-shell .dash-home :is(.dash-drop, .ws-health, .dash-card, .dash-recent)::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 18px;
+  height: 1px;
+  background: linear-gradient(var(--home-direction), transparent, var(--home-specular-line) 35%, rgb(224 160 64 / 0.38) 72%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Scan a codebase. */
+html .dash-shell .dash-home .dash-drop {
+  min-height: 228px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  border-color: var(--v2-edge-strong);
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 48% 115% at var(--home-light-x) 48%, var(--home-sapphire-light), var(--home-sapphire-mid) 55%, transparent 85%),
+    radial-gradient(ellipse 40% 85% at var(--home-mirror-x) 100%, var(--home-amber-light), transparent 80%),
+    var(--v2-glass);
+  transition: border-color var(--v2-duration-fast) var(--v2-ease), box-shadow var(--v2-duration) var(--v2-ease), transform var(--v2-duration) var(--v2-ease);
+}
+html .dash-shell .dash-home .dash-drop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(var(--v2-edge-strong) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+  opacity: 0.45;
+  mask-image: radial-gradient(ellipse 45% 100% at var(--home-light-x) 50%, #000, transparent);
+  -webkit-mask-image: radial-gradient(ellipse 45% 100% at var(--home-light-x) 50%, #000, transparent);
+}
+html .dash-shell .dash-home .dash-drop__frame {
+  inset: 8px;
+  border: 1px dashed var(--v2-edge-strong);
+  border-radius: 15px;
+  transition: border-color var(--v2-duration-fast) var(--v2-ease), background-color var(--v2-duration) var(--v2-ease);
+}
+html .dash-shell .dash-home .dash-drop__content { padding-block: 20px; padding-inline: 36px 20px; }
+html .dash-shell .dash-home .dash-eyebrow { color: var(--v2-amber-text); }
+html .dash-shell .dash-home .dash-drop__title {
+  margin-block: 6px;
+  font-size: clamp(28px, 2.8vw, 40px);
+  color: var(--v2-text);
+}
+html .dash-shell .dash-home .dash-drop__sub { margin-bottom: 16px; font-size: 14px; }
+html .dash-shell .dash-home .dash-drop__foot { margin-top: 14px; }
+html .dash-shell .dash-home .dash-drop__langs { color: var(--v2-text-muted); }
+html .dash-shell .dash-home .dash-pill--green {
+  background: var(--v2-privacy-bg);
+  border-color: var(--v2-privacy-border);
+  color: var(--v2-privacy-text);
+}
+html .dash-shell .dash-home .dash-drop .dash-btn--amber {
+  background: linear-gradient(180deg, #edb45b, #e0a040);
+  border-color: #f0c47e;
+  color: #1a1203;
+  box-shadow: inset 0 1px 0 rgb(255 248 236 / 0.65), 0 6px 20px rgb(224 160 64 / 0.18);
+}
+html .dash-shell .dash-home :is(.dash-btn--dark, .dash-btn--ghost-sm, .dash-sort__select, .dash-repo-form) {
+  background: var(--v2-control);
+  border-color: var(--v2-edge-strong);
+  color: var(--v2-text);
+  box-shadow: var(--home-inner-shadow);
+}
+html .dash-shell .dash-home .dash-repo-form__input { color: var(--v2-text); }
+html .dash-shell .dash-home .dash-repo-form__input::placeholder,
+html .dash-shell .dash-home .dash-drop__or { color: var(--v2-text-muted); }
+html .dash-shell .dash-home .dash-repo-form__btn {
+  background: var(--v2-hover);
+  border-inline-start-color: var(--v2-edge);
+  color: var(--v2-text);
+}
+html .dash-shell .dash-home .dash-sort__select option {
+  background: var(--v2-glass-solid);
+  color: var(--v2-text);
+}
+html .dash-shell .dash-home .dash-drop__art { align-self: stretch; min-height: 210px; opacity: 1; }
+html .dash-shell .dash-home .dash-drop__art .nucleus-art {
+  width: 226px;
+  height: 226px;
+  transition: transform var(--v2-duration) var(--v2-ease), filter var(--v2-duration) var(--v2-ease);
+  filter: drop-shadow(0 8px 20px rgb(40 90 170 / 0.22));
+}
+html[data-theme='light'] .dash-shell .dash-home .nucleus-art { color: #315f9f; }
+html .dash-shell .dash-home .dash-drop__scanline {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 32%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(var(--home-direction), transparent, rgb(108 182 255 / 0.12) 75%, rgb(224 160 64 / 0.2));
+  border-inline-end: 1px solid rgb(224 160 64 / 0.45);
+  z-index: 0;
+}
+html .dash-shell .dash-home .dash-drop.is-drag-active,
+html .dash-shell .dash-home .dash-drop.is-busy {
+  border-color: var(--v2-amber);
+  box-shadow: var(--v2-specular), 0 0 0 3px rgb(224 160 64 / 0.18), 0 0 48px rgb(224 160 64 / 0.16);
+}
+html .dash-shell .dash-home .dash-drop:is(.is-drag-active, .is-busy) .dash-drop__frame {
+  border-color: var(--v2-amber);
+  background: rgb(224 160 64 / 0.055);
+}
+html .dash-shell .dash-home .dash-drop__scan-status {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 10px;
+  background: var(--v2-glass-raised);
+  box-shadow: var(--v2-specular-sm);
+  color: var(--v2-text);
+  font-size: 12px;
+  text-align: center;
+}
+html .dash-shell .dash-home .dash-drop__scan-status svg { color: var(--v2-amber-text); flex: none; }
+
+/* Workspace health. */
+html .dash-shell .dash-home .dash-section-head { margin-block: 18px 10px; }
+html .dash-shell .dash-home :is(.dash-section-head h2, .dash-recent__titles h2, .dash-card__name) { color: var(--v2-text); }
+html .dash-shell .dash-home .dash-section-head__count {
+  padding: 2px 9px;
+  border: 1px solid var(--v2-edge);
+  border-radius: 999px;
+  background: var(--v2-control);
+  color: var(--v2-text-muted);
+  font-size: 12px;
+}
+html .dash-shell .dash-home .ws-health {
+  gap: 8px 16px;
+  padding: 10px 12px;
+  margin-block-end: 14px;
+  background:
+    radial-gradient(ellipse 55% 160% at var(--home-mirror-x) 0%, var(--home-sapphire-mid), transparent 75%),
+    radial-gradient(ellipse 40% 140% at var(--home-light-x) 100%, var(--home-amber-light), transparent 75%),
+    var(--v2-glass);
+  color: var(--v2-text);
+}
+html .dash-shell .dash-home .ws-health__stats { gap: 6px 0; }
+html .dash-shell .dash-home .ws-health dt { color: var(--v2-text-muted); }
+html .dash-shell .dash-home .ws-health dd { color: var(--v2-text); margin-top: 0; }
+html .dash-shell .dash-home .ws-health__stat { border-inline-start-color: var(--v2-edge); }
+html .dash-shell .dash-home .ws-health__metrics {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+html .dash-shell .dash-home .ws-health__metric {
+  --metric-tone: var(--v2-text);
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--v2-edge);
+  border-radius: 10px;
+  background: linear-gradient(var(--home-direction), color-mix(in srgb, var(--metric-tone) 9%, transparent), transparent), var(--home-inner);
+  box-shadow: var(--home-inner-shadow);
+  transition: border-color var(--v2-duration-fast) var(--v2-ease);
+}
+html .dash-shell .dash-home .ws-health__metric dd { color: var(--metric-tone); font-size: 1rem; }
+html .dash-shell .dash-home .ws-health__metric.is-critical { --metric-tone: #fb7185; }
+html .dash-shell .dash-home .ws-health__metric.is-attention { --metric-tone: #ffab70; }
+html .dash-shell .dash-home .ws-health__metric.is-quality { --metric-tone: var(--home-quality); }
+html[data-theme='light'] .dash-shell .dash-home .ws-health__metric.is-critical { --metric-tone: #be123c; }
+html[data-theme='light'] .dash-shell .dash-home .ws-health__metric.is-attention { --metric-tone: #9a3412; }
+html .dash-shell .dash-home .ws-health__metric:hover { border-color: color-mix(in srgb, var(--metric-tone) 45%, var(--v2-edge)); }
+html .dash-shell .dash-home .ws-health__link {
+  background: var(--v2-control);
+  border-color: var(--v2-edge-strong);
+  box-shadow: var(--home-inner-shadow);
+  color: var(--v2-text-secondary);
+}
+html .dash-shell .dash-home .ws-health__link:hover {
+  border-color: var(--v2-amber);
+  color: var(--v2-amber-text);
+}
+
+/* Project cards. */
+html .dash-shell .dash-home .dash-grid { gap: 16px; }
+html .dash-shell .dash-home .dash-card {
+  min-width: 0;
+  padding: 0 14px 12px;
+  overflow: hidden;
+}
+html .dash-shell .dash-home .dash-card__top {
+  position: relative;
+  margin-inline: -14px;
+  padding: 12px 14px;
+  gap: 12px;
+  border-block-end: 1px solid var(--v2-edge);
+  border-radius: 17px 17px 0 0;
+  background:
+    radial-gradient(ellipse 65% 130% at var(--home-mirror-x) 50%, var(--home-sapphire-light), transparent 80%),
+    var(--home-inner);
+}
+html .dash-shell .dash-home .dash-card__mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 16px;
+  border-color: var(--v2-edge-strong);
+  background: radial-gradient(circle, rgb(27 61 119 / 0.65), rgb(9 15 27 / 0.65) 80%);
+  box-shadow: var(--home-inner-shadow), 0 6px 16px rgb(0 0 0 / 0.12);
+  transition: transform var(--v2-duration) var(--v2-ease), box-shadow var(--v2-duration) var(--v2-ease);
+}
+html[data-theme='light'] .dash-shell .dash-home :is(.dash-card__mini, .dash-empty__art) {
+  background: radial-gradient(circle, #fffdf8, #dce7f8 85%);
+}
+html .dash-shell .dash-home .dash-card__mini .nucleus-art { width: 78px; height: 78px; }
+html .dash-shell .dash-home .dash-card__src { color: var(--v2-text-muted); }
+html .dash-shell .dash-home .dash-card__badges { margin-top: 10px; justify-content: space-between; }
+html .dash-shell .dash-home .dash-card__health {
+  padding: 3px 10px;
+  gap: 5px;
+  box-shadow: var(--home-inner-shadow);
+}
+html .dash-shell .dash-home .dash-card__health.is-none {
+  --pill-color: var(--v2-text-muted);
+}
+html .dash-shell .dash-home .dash-card__status-icon { flex: none; width: 14px; height: 14px; }
+html .dash-shell .dash-home .dash-card__quality {
+  --quality-color: var(--home-quality);
+  margin-inline-start: auto;
+}
+html .dash-shell .dash-home .dash-card__badges + .dash-card__metrics { margin-top: 10px; }
+html .dash-shell .dash-home .dash-metric {
+  min-width: 0;
+  padding: 7px 10px;
+  border-color: var(--v2-edge);
+  border-radius: 10px;
+  background: var(--home-inner);
+  box-shadow: var(--home-inner-shadow);
+  overflow-wrap: anywhere;
+}
+html .dash-shell .dash-home .dash-metric span { color: var(--v2-text-secondary); }
+html .dash-shell .dash-home .dash-card__foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top-color: var(--v2-edge);
+  flex-wrap: wrap;
+}
+html .dash-shell .dash-home .dash-card__time { color: var(--v2-text-muted); }
+html .dash-shell .dash-home :is(.dash-card__cta, .dash-recent__btn) {
+  background: var(--v2-control);
+  border: 1px solid var(--v2-edge-strong);
+  box-shadow: var(--home-inner-shadow);
+  color: var(--v2-text);
+  transition: background-color var(--v2-duration-fast) var(--v2-ease), border-color var(--v2-duration-fast) var(--v2-ease), color var(--v2-duration-fast) var(--v2-ease);
+}
+html .dash-shell .dash-home .dash-card__cta { margin-inline-start: auto; }
+html .dash-shell .dash-home :is(.dash-card__cta, .dash-recent__btn):hover {
+  background: color-mix(in srgb, var(--v2-amber) 12%, transparent);
+  border-color: var(--v2-amber);
+  color: var(--v2-amber-text);
+}
+html .dash-shell .dash-home .dash-card:hover,
+html .dash-shell .dash-home .dash-card:focus-within {
+  border-color: color-mix(in srgb, var(--v2-amber) 48%, var(--v2-edge));
+  box-shadow: var(--v2-specular), 0 0 32px rgb(59 109 181 / 0.18);
+}
+
+/* Recent scans. */
+html .dash-shell .dash-home .dash-recent { overflow: hidden; margin-top: 18px; }
+html .dash-shell .dash-home .dash-recent__head {
+  align-items: center;
+  background: var(--home-inner);
+  border-bottom-color: var(--v2-edge);
+}
+html .dash-shell .dash-home .dash-recent__titles { flex-wrap: wrap; align-items: center; }
+html .dash-shell .dash-home :is(.dash-recent__titles span, .dash-recent__time, .dash-recent__empty) { color: var(--v2-text-muted); }
+html .dash-shell .dash-home .dash-recent__all { color: var(--v2-amber-text); }
+html .dash-shell .dash-home .dash-recent__rows { display: flex; gap: 6px; padding: 8px; }
+html .dash-shell .dash-home .dash-recent__row {
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--v2-edge);
+  border-radius: 11px;
+  background: var(--home-inner);
+  box-shadow: var(--home-inner-shadow);
+  transition: border-color var(--v2-duration-fast) var(--v2-ease), background-color var(--v2-duration-fast) var(--v2-ease);
+}
+html .dash-shell .dash-home .dash-recent__row:hover,
+html .dash-shell .dash-home .dash-recent__row:focus-within {
+  border-color: var(--v2-edge-strong);
+  background-color: var(--v2-hover);
+  box-shadow: var(--v2-specular-sm);
+}
+html .dash-shell .dash-home .dash-recent__name {
+  color: var(--v2-text);
+  max-width: 30%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+html .dash-shell .dash-home .dash-recent__summary { color: var(--v2-text-secondary); }
+html .dash-shell .dash-home .dash-recent__dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--v2-edge) 70%, transparent); }
+html .dash-shell .dash-home .dash-recent__del { color: var(--v2-text-muted); }
+
+html .dash-shell .dash-home :is(button, a, select):focus-visible {
+  outline: 2px solid var(--v2-amber);
+  outline-offset: 2px;
+}
+html .dash-shell .dash-home .dash-repo-form:focus-within {
+  border-color: var(--v2-amber);
+  box-shadow: 0 0 0 2px rgb(224 160 64 / 0.25);
+}
+
+@keyframes v2-home-scan {
+  from { transform: translateX(-110%); opacity: 0; }
+  15%, 80% { opacity: 1; }
+  to { transform: translateX(320%); opacity: 0; }
+}
+@keyframes v2-home-scan-rtl {
+  from { transform: translateX(110%); opacity: 0; }
+  15%, 80% { opacity: 1; }
+  to { transform: translateX(-320%); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html .dash-shell .dash-home :is(.ws-health, .dash-recent) {
+    animation: v2-panel-rise var(--v2-duration-enter) var(--v2-ease) backwards;
+  }
+  html .dash-shell .dash-home .dash-card:hover { transform: translateY(-4px); }
+  html .dash-shell .dash-home .dash-card:hover .dash-card__mini { transform: scale(1.04); }
+  html .dash-shell .dash-home .dash-card .nucleus-art__orbit { animation-duration: 36s; }
+  html .dash-shell .dash-home .dash-card:hover .nucleus-art__orbit { animation-duration: 12s; }
+  html .dash-shell .dash-home .dash-drop.is-drag-active .dash-drop__art .nucleus-art { transform: scale(1.06); }
+  html .dash-shell .dash-home .dash-drop.is-drag-active .nucleus-art__orbit,
+  html .dash-shell .dash-home .dash-drop.is-drag-active .nucleus-art__reverse { animation-duration: 8s; }
+  html .dash-shell .dash-home .dash-drop.is-busy .nucleus-art__orbit,
+  html .dash-shell .dash-home .dash-drop.is-busy .nucleus-art__reverse { animation-duration: 3s; }
+  html .dash-shell .dash-home .dash-drop:is(.is-drag-active, .is-busy) .dash-drop__scanline {
+    animation: v2-home-scan 2.4s linear infinite;
+  }
+  html .dash-shell .dash-home .dash-drop.is-busy .dash-drop__scanline { animation-duration: 1.4s; }
+  html[dir='rtl'] .dash-shell .dash-home .dash-drop:is(.is-drag-active, .is-busy) .dash-drop__scanline {
+    animation-name: v2-home-scan-rtl;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .dash-shell .dash-home,
+  html .dash-shell .dash-home *,
+  html .dash-shell .dash-home *::before,
+  html .dash-shell .dash-home *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  html .dash-shell .dash-home .dash-card:hover,
+  html .dash-shell .dash-home .dash-card:hover .dash-card__mini,
+  html .dash-shell .dash-home .dash-drop.is-drag-active .dash-drop__art .nucleus-art { transform: none; }
+}
+
+@media (max-width: 1120px) {
+  html .dash-shell .dash-home .dash-drop { grid-template-columns: minmax(0, 1fr) 240px; }
+  html .dash-shell .dash-home .dash-drop__art .nucleus-art { width: 200px; height: 200px; }
+}
+@media (max-width: 820px) {
+  html .dash-shell .dash-home .dash-drop { grid-template-columns: minmax(0, 1fr); }
+  html .dash-shell .dash-home .dash-drop__art { display: none; }
+  html .dash-shell .dash-home .dash-drop__content { padding: 22px 20px; }
+  html .dash-shell .dash-home .ws-health__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  html .dash-shell .dash-home .ws-health { padding: 10px; }
+  html .dash-shell .dash-home .ws-health__metric { flex-direction: column; align-items: flex-start; padding: 6px 8px; }
+  html .dash-shell .dash-home .dash-recent__name { max-width: 100%; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html .dash-shell .dash-home :is(.dash-drop, .ws-health, .dash-card, .dash-recent, .dash-create-bar) { background: var(--v2-glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html .dash-shell .dash-home :is(.dash-drop, .ws-health, .dash-card, .dash-recent, .dash-create-bar) {
+    background: var(--v2-glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Non-Latin scripts need untracked, generously spaced text. */
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home,
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home *,
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home *::before,
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home *::after {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home :is(h1, h2, h3, p, span, small, a, button, label, select, input, li, dd, dt, b, strong, time, bdi) {
+  line-height: 1.7 !important;
+}
+html[lang='ur'] .dash-shell .dash-home :is(h1, h2, h3, p, span, small, a, button, label, select, input, li, dd, dt, b, strong, time, bdi) {
+  line-height: 1.9 !important;
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home .dash-eyebrow {
+  font-family: var(--font-family-sans);
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home :is(.dash-btn, .dash-repo-form, .dash-sort__select, .dash-card__cta, .dash-recent__btn, .dash-recent__del) {
+  height: auto;
+  min-height: 34px;
+  padding-block: 4px;
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .dash-home :is(.dash-card__name, .dash-card__src, .dash-recent__summary) {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+html[dir='rtl'] .dash-shell .dash-home { text-align: start; }
