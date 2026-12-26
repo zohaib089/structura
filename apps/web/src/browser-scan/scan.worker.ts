@@ -38,7 +38,7 @@ async function run(request: ScanRequest): Promise<void> {
   const started = performance.now()
   send({ type: 'progress', phase: 'listing', read: 0, total: 0 })
   const input = await listInput(request)
-  const { files: scanFiles, rulesSource } = resolveBrowserScanFilesWithRules(input.files, request.workspaceRulesYaml)
+  const { files: scanFiles, rulesSource } = resolveBrowserScanFilesWithRules(input.files, request.workspaceRulesYaml, request.savedRulesSource)
   const total = scanFiles.length
   let read = 0
   let lastSent = 0

@@ -152,6 +152,18 @@ export function formatAuditSentence(
       : messages.activityProjectDeleted(actor, isolate(project))
   }
 
+  if (event.action === 'project.rules.updated' || event.action === 'project.rules.cleared') {
+    const project =
+      names.projectName(detailString(event.details, 'projectId')) ??
+      names.projectName(event.target_id) ??
+      detailString(event.details, 'projectName') ??
+      detailString(event.details, 'project_name') ??
+      messages.activityThisProject
+    return event.action === 'project.rules.updated'
+      ? messages.activityProjectRulesUpdated(actor, isolate(project))
+      : messages.activityProjectRulesCleared(actor, isolate(project))
+  }
+
   if (event.action === 'rules.updated') return messages.activityRulesUpdated(actor)
   if (event.action === 'rules.cleared') return messages.activityRulesCleared(actor)
 
@@ -241,6 +253,8 @@ export function auditActionFilterLabel(action: WorkspaceAuditEvent['action'], me
   if (action === 'scan.deleted') return messages.activityActionScanDeleted
   if (action === 'rules.updated') return messages.activityActionRulesUpdated
   if (action === 'rules.cleared') return messages.activityActionRulesCleared
+  if (action === 'project.rules.updated') return messages.activityActionProjectRulesUpdated
+  if (action === 'project.rules.cleared') return messages.activityActionProjectRulesCleared
   if (action === 'webhook.created') return messages.activityActionWebhookCreated
   if (action === 'webhook.updated') return messages.activityActionWebhookUpdated
   if (action === 'webhook.deleted') return messages.activityActionWebhookDeleted

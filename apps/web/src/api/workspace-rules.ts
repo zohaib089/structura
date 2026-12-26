@@ -57,18 +57,20 @@ function classify(status: number, serverCode: string | null): WorkspaceRulesErro
   if (status === 401) return 'SIGNED_OUT'
   if (status === 403) return 'FORBIDDEN'
   if (status === 404) return 'NOT_FOUND'
+  if (status === 413) return 'RULES_YAML_TOO_LARGE'
   if (status === 400) return 'INVALID_RULES_YAML'
   return 'UNKNOWN'
 }
 
-async function rulesRequest(workspaceId: string, method: 'GET' | 'PUT' | 'DELETE', body?: unknown): Promise<unknown> {
+async function rulesRequest(workspaceId: string, method: 'GET' | 'PUT' | 'DELETE', body?: unknown, projectId?: string): Promise<unknown> {
   const session = getCurrentSession()
   if (!session) throw new WorkspaceRulesApiError('Authentication required.', 401, 'SIGNED_OUT')
   const headers: Record<string, string> = { Authorization: `Bearer ${session.token}` }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let response: Response
   try {
-    response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/rules`, {
+    const scope = projectId === undefined ? '' : `/projects/${encodeURIComponent(projectId)}`
+    response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}${scope}/rules`, {
       method,
       headers,
       ...(body !== undefined ? { body: JSON.stringify(body) } : {})
@@ -113,4 +115,47 @@ export async function saveWorkspaceRules(workspaceId: string, rulesYaml: string)
 /** DELETE /api/workspaces/:workspaceId/rules — owners and admins only; idempotent. */
 export async function clearWorkspaceRules(workspaceId: string): Promise<void> {
   await rulesRequest(workspaceId, 'DELETE')
+}
+
+export interface ProjectRulesRecord {
+  success: true
+  source: 'project' | 'workspace' | 'none'
+  rulesYaml: string | null
+  updatedAt: string | null
+  hasProjectOverride: boolean
+}
+
+function parseProjectRules(payload: unknown): ProjectRulesRecord {
+  if (
+    !isRecord(payload) ||
+    payload.success !== true ||
+    (payload.source !== 'project' && payload.source !== 'workspace' && payload.source !== 'none') ||
+    !(typeof payload.rulesYaml === 'string' || payload.rulesYaml === null) ||
+    !(typeof payload.updatedAt === 'string' || payload.updatedAt === null) ||
+    typeof payload.hasProjectOverride !== 'boolean'
+  ) {
+    throw new WorkspaceRulesApiError('The project rules response was invalid.', 200, 'UNKNOWN')
+  }
+  return {
+    success: true,
+    source: payload.source,
+    rulesYaml: payload.rulesYaml,
+    updatedAt: payload.updatedAt,
+    hasProjectOverride: payload.hasProjectOverride
+  }
+}
+
+/** GET resolved project rules: project override, then workspace rules, then none. */
+export async function getProjectRules(workspaceId: string, projectId: string): Promise<ProjectRulesRecord> {
+  return parseProjectRules(await rulesRequest(workspaceId, 'GET', undefined, projectId))
+}
+
+/** PUT { rulesYaml } — owners and admins only. */
+export async function saveProjectRules(workspaceId: string, projectId: string, rulesYaml: string): Promise<ProjectRulesRecord> {
+  return parseProjectRules(await rulesRequest(workspaceId, 'PUT', { rulesYaml }, projectId))
+}
+
+/** DELETE clears the project override and returns the resolved fallback. */
+export async function clearProjectRules(workspaceId: string, projectId: string): Promise<ProjectRulesRecord> {
+  return parseProjectRules(await rulesRequest(workspaceId, 'DELETE', undefined, projectId))
 }

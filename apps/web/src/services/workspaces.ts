@@ -472,7 +472,9 @@ export const WORKSPACE_AUDIT_ACTIONS = [
   'rules.cleared',
   'webhook.created',
   'webhook.updated',
-  'webhook.deleted'
+  'webhook.deleted',
+  'project.rules.updated',
+  'project.rules.cleared'
 ] as const
 
 export type WorkspaceAuditAction = (typeof WORKSPACE_AUDIT_ACTIONS)[number]

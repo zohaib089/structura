@@ -23,15 +23,20 @@ import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { rulesBuilderMessages } from '../../services/rules-builder-messages'
 import { rulesPersistenceMessages } from '../../services/rules-persistence-messages'
 import { rulesRawYamlMessages } from '../../services/rules-raw-yaml-messages'
+import { projectRulesMessages } from '../../services/project-rules-messages'
 import { canRepresentInVisualBuilder, validateRulesYaml } from '../../services/rules-yaml-validator'
 import {
   WorkspaceRulesApiError,
+  clearProjectRules,
   clearWorkspaceRules,
+  getProjectRules,
   getWorkspaceRules,
+  saveProjectRules,
   saveWorkspaceRules,
+  type ProjectRulesRecord,
   type WorkspaceRulesRecord
 } from '../../api/workspace-rules'
-import type { Workspace } from '../../services/workspaces'
+import { listProjects, type Project, type Workspace } from '../../services/workspaces'
 import {
   DEFAULT_PRESET,
   RULES_CONFIG_FILE,
@@ -68,6 +73,13 @@ const formError = ref('')
 
 const p = computed(() => rulesPersistenceMessages(props.locale))
 const ry = computed(() => rulesRawYamlMessages(props.locale))
+const pr = computed(() => projectRulesMessages(props.locale))
+const selectedProjectId = ref('')
+const projects = ref<Project[]>([])
+const projectsFailed = ref(false)
+const projectRules = ref<ProjectRulesRecord | null>(null)
+const scopeLoading = ref(false)
+let projectsSequence = 0
 const canWrite = computed(() => props.currentRole === 'owner' || props.currentRole === 'admin')
 
 type EditorMode = 'visual' | 'raw'
@@ -104,6 +116,8 @@ const canSaveCurrentYaml = computed(() => {
   return true
 })
 const hasSaved = computed(() => Boolean(saved.value?.rulesYaml))
+const canClear = computed(() => selectedProjectId.value ? Boolean(projectRules.value?.hasProjectOverride) : hasSaved.value)
+const scopeUnavailable = computed(() => scopeLoading.value || Boolean(selectedProjectId.value && (loadFailed.value || !projectRules.value)))
 const dirty = computed(() => hasSaved.value && yaml.value !== saved.value?.rulesYaml)
 const savedUpdatedLabel = computed(() => {
   const value = saved.value?.updatedAt
@@ -185,62 +199,141 @@ function onRawKeydown(event: KeyboardEvent) {
   })
 }
 
+function resetEditor() {
+  state.value = stateFromPreset(DEFAULT_PRESET)
+  draftFrom.value = state.value.layers[0]?.name ?? ''
+  draftTo.value = state.value.layers[1]?.name ?? ''
+  rawYaml.value = generateAtlasmithYaml(state.value)
+  saved.value = null
+  showingSaved.value = false
+  savedRawYaml.value = null
+  customYamlPreserved.value = false
+  formError.value = ''
+}
+
+function hydrateRules(record: Pick<WorkspaceRulesRecord, 'rulesYaml' | 'updatedAt'> & { updatedBy?: string | null }) {
+  saved.value = record.rulesYaml
+    ? { rulesYaml: record.rulesYaml, updatedAt: record.updatedAt, updatedBy: record.updatedBy ?? null }
+    : null
+  if (record.rulesYaml) {
+    rawYaml.value = record.rulesYaml
+    customYamlPreserved.value = false
+    const hydrated = canRepresentInVisualBuilder(record.rulesYaml) ? stateFromYaml(record.rulesYaml) : null
+    if (hydrated) {
+      state.value = hydrated
+      draftFrom.value = hydrated.layers[0]?.name ?? ''
+      draftTo.value = hydrated.layers[1]?.name ?? ''
+      savedRawYaml.value = null
+    } else {
+      savedRawYaml.value = record.rulesYaml
+    }
+    showingSaved.value = true
+  } else {
+    showingSaved.value = false
+    savedRawYaml.value = null
+    customYamlPreserved.value = false
+    rawYaml.value = generatedYaml.value
+  }
+}
+
+async function loadProjects() {
+  const sequence = ++projectsSequence
+  projectsFailed.value = false
+  try {
+    const result = await listProjects(props.workspaceId)
+    if (sequence !== projectsSequence) return
+    projects.value = Array.isArray(result) ? result : []
+  } catch {
+    if (sequence !== projectsSequence) return
+    projects.value = []
+    projectsFailed.value = true
+  }
+}
+
 async function loadSavedRules() {
   const sequence = ++loadSequence
   const workspaceId = props.workspaceId
+  const projectId = selectedProjectId.value
   loadFailed.value = false
   confirmClear.value = false
   saveError.value = ''
+  scopeLoading.value = true
   try {
-    const record = await getWorkspaceRules(workspaceId)
-    if (sequence !== loadSequence) return
-    saved.value = record.rulesYaml ? record : null
-    if (record.rulesYaml) {
-      rawYaml.value = record.rulesYaml
-      customYamlPreserved.value = false
-      const hydrated = canRepresentInVisualBuilder(record.rulesYaml) ? stateFromYaml(record.rulesYaml) : null
-      if (hydrated) {
-        state.value = hydrated
-        draftFrom.value = hydrated.layers[0]?.name ?? ''
-        draftTo.value = hydrated.layers[1]?.name ?? ''
-        savedRawYaml.value = null
-      } else {
-        savedRawYaml.value = record.rulesYaml
-      }
-      showingSaved.value = true
+    if (projectId) {
+      const record = await getProjectRules(workspaceId, projectId)
+      if (sequence !== loadSequence) return
+      projectRules.value = record
+      if (!record.rulesYaml) resetEditor()
+      hydrateRules(record)
     } else {
-      showingSaved.value = false
-      savedRawYaml.value = null
-      customYamlPreserved.value = false
-      rawYaml.value = generatedYaml.value
+      const record = await getWorkspaceRules(workspaceId)
+      if (sequence !== loadSequence) return
+      hydrateRules(record)
     }
   } catch (error) {
     if (sequence !== loadSequence) return
     saved.value = null
+    projectRules.value = null
     showingSaved.value = false
     savedRawYaml.value = null
-    loadFailed.value = !(error instanceof WorkspaceRulesApiError && error.code === 'SIGNED_OUT')
+    loadFailed.value = Boolean(projectId) || !(error instanceof WorkspaceRulesApiError && error.code === 'SIGNED_OUT')
+  } finally {
+    if (sequence === loadSequence) scopeLoading.value = false
   }
+}
+
+function changeScope(projectId: string) {
+  if (saving.value || clearing.value || projectId === selectedProjectId.value) return
+  selectedProjectId.value = projectId
+  projectRules.value = null
+  resetEditor()
+  void loadSavedRules()
+}
+
+function onScopeChange(event: Event) {
+  changeScope((event.target as HTMLSelectElement).value)
 }
 
 function describeSaveError(error: unknown): string {
   if (error instanceof WorkspaceRulesApiError) {
     if (error.code === 'INVALID_RULES_YAML') return p.value.invalidYamlBody
-    if (error.code === 'RULES_YAML_TOO_LARGE') return p.value.tooLargeBody
-    if (error.code === 'FORBIDDEN') return p.value.forbiddenBody
+    if (error.code === 'RULES_YAML_TOO_LARGE') return selectedProjectId.value ? pr.value.tooLarge : p.value.tooLargeBody
+    if (error.code === 'FORBIDDEN') return selectedProjectId.value ? pr.value.readOnly : p.value.forbiddenBody
   }
   return p.value.saveFailedBody
 }
 
 async function saveToWorkspace() {
-  if (!canWrite.value || saving.value || !canSaveCurrentYaml.value) return
+  if (!canWrite.value || saving.value || clearing.value || scopeUnavailable.value) return
+  const projectId = selectedProjectId.value
+  const payload = yaml.value
+  if (projectId) {
+    if (new TextEncoder().encode(payload).byteLength > 64 * 1024) {
+      saveError.value = pr.value.tooLarge
+      return
+    }
+    if (!validateRulesYaml(payload).valid) {
+      saveError.value = p.value.invalidYamlBody
+      return
+    }
+  }
+  if (!canSaveCurrentYaml.value) return
   saving.value = true
   saveError.value = ''
-  const payload = yaml.value
+  const sequence = loadSequence
   try {
-    const record = await saveWorkspaceRules(props.workspaceId, payload)
+    let record: Pick<WorkspaceRulesRecord, 'rulesYaml' | 'updatedAt'> & { updatedBy?: string | null }
+    if (projectId) {
+      const result = await saveProjectRules(props.workspaceId, projectId, payload)
+      if (sequence !== loadSequence) return
+      projectRules.value = result
+      record = result
+    } else {
+      record = await saveWorkspaceRules(props.workspaceId, payload)
+      if (sequence !== loadSequence) return
+    }
     const stored = record.rulesYaml ?? payload
-    saved.value = { ...record, rulesYaml: stored }
+    saved.value = { rulesYaml: stored, updatedAt: record.updatedAt, updatedBy: record.updatedBy ?? null }
     rawYaml.value = stored
     showingSaved.value = true
     const representable = canRepresentInVisualBuilder(stored)
@@ -254,43 +347,65 @@ async function saveToWorkspace() {
       }
       customYamlPreserved.value = false
     }
-    toast.success(p.value.savedToast)
+    toast.success(projectId ? pr.value.savedToast : p.value.savedToast)
   } catch (error) {
-    saveError.value = describeSaveError(error)
+    if (sequence === loadSequence) saveError.value = describeSaveError(error)
   } finally {
     saving.value = false
   }
 }
 
 async function clearSaved() {
-  if (!canWrite.value || clearing.value) return
+  if (!canWrite.value || clearing.value || saving.value || scopeUnavailable.value) return
+  const projectId = selectedProjectId.value
+  if (projectId && !projectRules.value?.hasProjectOverride) return
   clearing.value = true
   saveError.value = ''
+  const sequence = loadSequence
   try {
-    await clearWorkspaceRules(props.workspaceId)
-    saved.value = null
-    showingSaved.value = false
-    savedRawYaml.value = null
-    customYamlPreserved.value = false
-    confirmClear.value = false
-    toast.success(p.value.clearedToast)
+    if (projectId) {
+      const fallback = await clearProjectRules(props.workspaceId, projectId)
+      if (sequence !== loadSequence) return
+      resetEditor()
+      projectRules.value = fallback
+      hydrateRules(fallback)
+      confirmClear.value = false
+      toast.success(pr.value.clearedToast)
+    } else {
+      await clearWorkspaceRules(props.workspaceId)
+      if (sequence !== loadSequence) return
+      saved.value = null
+      showingSaved.value = false
+      savedRawYaml.value = null
+      customYamlPreserved.value = false
+      confirmClear.value = false
+      toast.success(p.value.clearedToast)
+    }
   } catch (error) {
+    if (sequence !== loadSequence) return
     confirmClear.value = false
     saveError.value =
-      error instanceof WorkspaceRulesApiError && error.code === 'FORBIDDEN' ? p.value.forbiddenBody : p.value.clearFailedBody
+      error instanceof WorkspaceRulesApiError && error.code === 'FORBIDDEN'
+        ? (projectId ? pr.value.readOnly : p.value.forbiddenBody)
+        : p.value.clearFailedBody
   } finally {
     clearing.value = false
   }
 }
 
-onMounted(loadSavedRules)
+onMounted(() => {
+  void loadSavedRules()
+  void loadProjects()
+})
 watch(
   () => props.workspaceId,
   () => {
-    state.value = stateFromPreset(DEFAULT_PRESET)
-    draftFrom.value = state.value.layers[0]?.name ?? ''
-    draftTo.value = state.value.layers[1]?.name ?? ''
+    selectedProjectId.value = ''
+    projectRules.value = null
+    projects.value = []
+    resetEditor()
     void loadSavedRules()
+    void loadProjects()
   }
 )
 
@@ -373,6 +488,32 @@ function downloadYaml() {
       </RouterLink>
     </header>
 
+    <section class="rp-scope" data-testid="rules-scope">
+      <div class="rp-scope__control">
+        <label for="rules-scope-select">{{ pr.scope }}</label>
+        <select
+          id="rules-scope-select"
+          class="rb-select rp-scope__select"
+          data-testid="rules-scope-select"
+          :value="selectedProjectId"
+          :disabled="saving || clearing"
+          @change="onScopeChange"
+        >
+          <option value="">{{ pr.workspaceDefault }}</option>
+          <optgroup v-if="projects.length" :label="pr.projects">
+            <option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option>
+          </optgroup>
+        </select>
+      </div>
+      <p class="rp-scope__hint">
+        <template v-for="(part, index) in pr.hint.split('atlasmith.yml')" :key="index"><bdi v-if="index > 0" dir="ltr">atlasmith.yml</bdi>{{ part }}</template>
+      </p>
+      <div v-if="projectsFailed" class="rp-scope__error" role="status" data-testid="rules-projects-error">
+        <span>{{ pr.projectsFailed }}</span>
+        <button type="button" class="rules-btn rules-btn--ghost" @click="loadProjects">{{ pr.retry }}</button>
+      </div>
+    </section>
+
     <div class="rules-benefits">
       <article class="rules-benefit-card am-fade-up am-spotlight">
         <span class="rules-benefit-card__icon" aria-hidden="true"><Layers :size="18" /></span>
@@ -394,6 +535,27 @@ function downloadYaml() {
 
     <section class="rp-status" data-testid="rules-persistence" aria-live="polite">
       <div class="rp-status__info">
+        <template v-if="selectedProjectId">
+          <span v-if="scopeLoading" class="rp-badge rp-badge--none" data-testid="rules-scope-loading">
+            <LoaderCircle :size="14" class="rp-spin" aria-hidden="true" />
+            <span>{{ pr.loading }}</span>
+          </span>
+          <template v-else-if="projectRules">
+            <span
+              class="rp-badge"
+              :class="'rp-badge--source-' + projectRules.source"
+              data-testid="rules-project-source"
+              :data-source="projectRules.source"
+            >
+              <ShieldCheck v-if="projectRules.source === 'project'" :size="14" aria-hidden="true" />
+              <GitBranch v-else-if="projectRules.source === 'workspace'" :size="14" aria-hidden="true" />
+              <span>{{ projectRules.source === 'project' ? pr.override : projectRules.source === 'workspace' ? pr.inherited : pr.none }}</span>
+            </span>
+            <span v-if="dirty" class="rp-badge rp-badge--dirty" data-testid="rules-unsaved-badge">{{ p.unsavedChanges }}</span>
+            <span v-if="projectRules.source === 'workspace'" class="rp-status__time">{{ pr.inheritedHint }}</span>
+          </template>
+        </template>
+        <template v-else>
         <span
           v-if="hasSaved && !dirty"
           class="rp-badge rp-badge--saved"
@@ -404,46 +566,47 @@ function downloadYaml() {
         </span>
         <span v-else-if="dirty" class="rp-badge rp-badge--dirty" data-testid="rules-unsaved-badge">{{ p.unsavedChanges }}</span>
         <span v-else class="rp-badge rp-badge--none" data-testid="rules-not-saved-badge">{{ p.notSaved }}</span>
+        </template>
         <span v-if="hasSaved && savedUpdatedLabel" class="rp-status__time" data-testid="rules-saved-updated">
           <bdi>{{ savedUpdatedLabel }}</bdi>
         </span>
-        <span v-if="!canWrite" class="rp-status__readonly" data-testid="rules-readonly-notice">{{ p.readOnlyNotice }}</span>
+        <span v-if="!canWrite" class="rp-status__readonly" data-testid="rules-readonly-notice">{{ selectedProjectId ? pr.readOnly : p.readOnlyNotice }}</span>
       </div>
       <div v-if="canWrite" class="rp-status__actions">
         <button
-          v-if="hasSaved && !confirmClear"
+          v-if="canClear && !confirmClear"
           type="button"
           class="rules-btn rules-btn--ghost rp-clear"
-          data-testid="rules-clear-saved"
+          :data-testid="selectedProjectId ? 'rules-clear-project' : 'rules-clear-saved'"
           :disabled="clearing || saving"
           @click="confirmClear = true"
         >
           <Trash2 :size="14" aria-hidden="true" />
-          <span>{{ p.clearSavedRules }}</span>
+          <span>{{ selectedProjectId ? pr.clear : p.clearSavedRules }}</span>
         </button>
         <button
           type="button"
           class="rules-btn rules-btn--primary am-cta-sheen"
-          data-testid="rules-save-workspace"
-          :disabled="saving || clearing || !canSaveCurrentYaml"
+          :data-testid="selectedProjectId ? 'rules-save-project' : 'rules-save-workspace'"
+          :disabled="saving || clearing || scopeUnavailable || (!selectedProjectId && !canSaveCurrentYaml)"
           :aria-busy="saving"
           @click="saveToWorkspace"
         >
           <LoaderCircle v-if="saving" :size="14" class="rp-spin" aria-hidden="true" />
           <Save v-else :size="14" aria-hidden="true" />
-          <span>{{ saving ? p.saving : p.saveToWorkspace }}</span>
+          <span>{{ saving ? p.saving : selectedProjectId ? pr.save : p.saveToWorkspace }}</span>
         </button>
       </div>
       <div
-        v-if="canWrite && confirmClear && hasSaved"
+        v-if="canWrite && confirmClear && canClear"
         class="rp-confirm"
         role="group"
-        :aria-label="p.confirmClearTitle"
+        :aria-label="selectedProjectId ? pr.confirmTitle : p.confirmClearTitle"
         data-testid="rules-clear-confirm"
       >
         <div class="rp-confirm__text">
-          <strong>{{ p.confirmClearTitle }}</strong>
-          <span>{{ p.confirmClearBody }}</span>
+          <strong>{{ selectedProjectId ? pr.confirmTitle : p.confirmClearTitle }}</strong>
+          <span>{{ selectedProjectId ? pr.confirmBody : p.confirmClearBody }}</span>
         </div>
         <div class="rp-confirm__actions">
           <button type="button" class="rules-btn rules-btn--ghost" data-testid="rules-clear-cancel" :disabled="clearing" @click="confirmClear = false">
@@ -452,7 +615,7 @@ function downloadYaml() {
           <button type="button" class="rules-btn rp-danger" data-testid="rules-clear-confirm-button" :disabled="clearing" :aria-busy="clearing" @click="clearSaved">
             <LoaderCircle v-if="clearing" :size="14" class="rp-spin" aria-hidden="true" />
             <Trash2 v-else :size="14" aria-hidden="true" />
-            <span>{{ clearing ? p.clearing : p.confirmClear }}</span>
+            <span>{{ clearing ? p.clearing : selectedProjectId ? pr.confirm : p.confirmClear }}</span>
           </button>
         </div>
       </div>
@@ -460,6 +623,10 @@ function downloadYaml() {
         <strong>{{ p.invalidYamlTitle }}</strong>
         <span>{{ saveError }}</span>
       </p>
+      <div v-else-if="loadFailed && selectedProjectId" class="rp-alert rp-alert--error" role="alert" data-testid="rules-load-error">
+        <span>{{ pr.loadFailed }}</span>
+        <button type="button" class="rules-btn rules-btn--ghost rp-retry" @click="loadSavedRules">{{ pr.retry }}</button>
+      </div>
       <p v-else-if="loadFailed" class="rp-alert" role="status" data-testid="rules-load-error">{{ p.loadFailedBody }}</p>
     </section>
 
@@ -745,7 +912,7 @@ function downloadYaml() {
         </div>
         <pre class="rb-yaml__code" dir="ltr" data-testid="rules-yaml"><code>{{ yaml }}</code></pre>
         <p v-if="showingSaved && hasSaved" class="rb-yaml__note" data-testid="rules-saved-preview-note">
-          {{ savedRawYaml ? p.customPreviewNote : p.savedPreviewNote }}
+          {{ selectedProjectId ? pr.preview : savedRawYaml ? p.customPreviewNote : p.savedPreviewNote }}
         </p>
         <p class="rb-yaml__note">{{ t.validNote }}</p>
       </section>
@@ -1749,4 +1916,113 @@ function downloadYaml() {
   cursor: not-allowed;
 }
 
+
+.rp-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #d4a853 30%, var(--color-border));
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+}
+
+.rp-scope__control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rp-scope__control label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.rp-scope__select {
+  width: 280px;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.rp-scope__hint {
+  flex: 1 1 280px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.rp-scope__error {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.rp-retry {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.rp-badge--source-project {
+  color: #e5bd70;
+  border-color: color-mix(in srgb, #d4a853 55%, transparent);
+  background: color-mix(in srgb, #d4a853 15%, transparent);
+}
+
+.rp-badge--source-workspace {
+  color: var(--color-text-secondary);
+  border-color: color-mix(in srgb, #d4a853 28%, var(--color-border));
+  background: var(--color-surface-raised);
+}
+
+.rp-badge--source-none {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+}
+
+:global(html[data-theme='light']) .rp-badge--source-project {
+  color: #805b12;
+  background: #fbf1d9;
+}
+
+:global(html[lang='hi']) .rp-scope,
+:global(html[lang='ur']) .rp-scope,
+:global(html[lang='hi']) .rp-scope *,
+:global(html[lang='ur']) .rp-scope *,
+:global(html[lang='hi']) .rp-badge,
+:global(html[lang='ur']) .rp-badge {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.85;
+}
+
+:global(html[lang='hi']) .rp-scope__select,
+:global(html[lang='ur']) .rp-scope__select {
+  height: auto;
+  min-height: 44px;
+  padding-block: 4px;
+}
+
+@media (max-width: 600px) {
+  .rp-scope__control {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .rp-scope__select {
+    flex: 1 1 180px;
+    width: auto;
+  }
+}
 </style>

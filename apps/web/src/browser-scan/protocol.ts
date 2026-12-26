@@ -1,13 +1,13 @@
 import type { ScanInputErrorCode } from './errors'
 
 /** Which architecture rules source was applied during a local browser scan. */
-export type ScanRulesSource = 'repo' | 'workspace' | 'none'
+export type ScanRulesSource = 'repo' | 'project' | 'workspace' | 'none'
 
 /** What the page asks the scan worker to read. Pickers hand over their files, handle or zip; the worker lists and scans them. */
 export type ScanRequest =
-  | { kind: 'files'; files: File[]; workspaceRulesYaml?: string | null }
-  | { kind: 'directory'; handle: FileSystemDirectoryHandle; workspaceRulesYaml?: string | null }
-  | { kind: 'zip'; file: File; workspaceRulesYaml?: string | null }
+  | { kind: 'files'; files: File[]; workspaceRulesYaml?: string | null; savedRulesSource?: 'project' | 'workspace' }
+  | { kind: 'directory'; handle: FileSystemDirectoryHandle; workspaceRulesYaml?: string | null; savedRulesSource?: 'project' | 'workspace' }
+  | { kind: 'zip'; file: File; workspaceRulesYaml?: string | null; savedRulesSource?: 'project' | 'workspace' }
 
 export type ScanPhase = 'listing' | 'reading' | 'building'
 
