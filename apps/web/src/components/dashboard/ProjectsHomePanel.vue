@@ -39,6 +39,8 @@ import {
 } from '../../services/dashboard-routes'
 import NucleusOrbitalArt from './NucleusOrbitalArt.vue'
 import WorkspaceHealthStrip from './WorkspaceHealthStrip.vue'
+import { fetchWorkspaceHealth, type ProjectHealth, type WorkspaceHealth } from '../../api/workspace-health'
+import { workspaceHealthMessages } from '../../services/workspace-health-messages'
 import ErrorState from '../ui/ErrorState.vue'
 import InlineAlert from '../ui/InlineAlert.vue'
 
@@ -78,6 +80,46 @@ const messages = computed(() => dashboardMessages(props.locale))
 const homeCopy = computed(() => dashboardHomeMessages(props.locale))
 const scanCopy = computed(() => scanMessages(props.locale))
 const localCopy = computed(() => localScanMessages(props.locale))
+const healthCopy = computed(() => workspaceHealthMessages(props.locale))
+const healthNumber = computed(() => new Intl.NumberFormat(props.locale))
+const workspaceHealth = ref<WorkspaceHealth | null>(null)
+let healthRequest = 0
+let healthController: AbortController | null = null
+
+async function loadHealth(clear = false) {
+  const request = ++healthRequest
+  healthController?.abort()
+  healthController = null
+  if (clear) workspaceHealth.value = null
+  if (!props.workspaceId) {
+    workspaceHealth.value = null
+    return
+  }
+  const controller = new AbortController()
+  healthController = controller
+  try {
+    const result = await fetchWorkspaceHealth(props.workspaceId, controller.signal)
+    if (request !== healthRequest) return
+    workspaceHealth.value = result.ok ? result.health : null
+  } catch {
+    if (request === healthRequest) workspaceHealth.value = null
+  }
+}
+
+const healthByProject = computed(() => new Map<string, ProjectHealth>(
+  (workspaceHealth.value?.projects ?? []).map(project => [project.projectId, project])
+))
+
+watch(
+  [
+    () => props.workspaceId,
+    () => JSON.stringify(props.projects.map(project => [project.id, project.scanCount, project.latestScanId, project.latestScanAt]))
+  ],
+  ([workspaceId], previous) => {
+    void loadHealth(!previous || previous[0] !== workspaceId)
+  },
+  { immediate: true }
+)
 
 const sortBy = ref<SortKey>('recent')
 const createOpen = ref(false)
@@ -148,7 +190,7 @@ function latestScanIdForProject(project: Project, scan: Scan | null): string | n
   return scan?.id ?? null
 }
 
-type HealthKind = 'healthy' | 'mostly' | 'attention' | 'none'
+type HealthKind = 'healthy' | 'mostly' | 'attention' | 'critical' | 'none'
 
 interface ProjectCardVm {
   project: Project
@@ -159,6 +201,7 @@ interface ProjectCardVm {
   sourceLine: string
   healthKind: HealthKind
   healthLabel: string
+  qualityScore: string | null
   ruleBreaks: string
   circularLinks: string
   hotspots: string
@@ -240,10 +283,21 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
         ? project.description.trim()
         : `${homeCopy.value.sourceWorkspace} · ${props.workspaceName}`
 
-    const hasSucceeded = scan?.status === 'succeeded'
-    const ruleBreaks = hasSucceeded ? '0' : '—'
-    const circularLinks = hasSucceeded ? '0' : '—'
-    const hotspots = hasSucceeded ? '0' : '—'
+    // Metrics come only from the workspace health endpoint; never assume zero.
+    const health = healthByProject.value.get(project.id)
+    const scannedHealth = health && health.healthStatus !== 'unscanned' ? health : null
+    if (health) {
+      healthKind = health.healthStatus === 'unscanned' ? 'none' : health.healthStatus
+      healthLabel = healthCopy.value[health.healthStatus]
+    } else if (healthKind === 'none') {
+      healthLabel = healthCopy.value.unscanned
+    }
+    const ruleBreaks = scannedHealth ? healthNumber.value.format(scannedHealth.ruleBreaks) : '—'
+    const circularLinks = scannedHealth ? healthNumber.value.format(scannedHealth.circularLinks) : '—'
+    const hotspots = scannedHealth ? healthNumber.value.format(scannedHealth.hotspots) : '—'
+    const qualityScore = scannedHealth && scannedHealth.qualityScore !== null
+      ? healthNumber.value.format(scannedHealth.qualityScore) + '/' + healthNumber.value.format(100)
+      : null
 
     const serverLatestAt =
       typeof project.latestScanAt === 'string' && Number.isFinite(Date.parse(project.latestScanAt))
@@ -271,12 +325,13 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
       sourceLine,
       healthKind,
       healthLabel,
+      qualityScore,
       ruleBreaks,
       circularLinks,
       hotspots,
-      ruleTone: healthKind === 'attention' ? 'bad' : 'ok',
-      cycleTone: 'ok',
-      hotspotTone: 'ok',
+      ruleTone: scannedHealth ? (scannedHealth.ruleBreaks > 0 ? 'bad' : 'ok') : healthKind === 'attention' ? 'bad' : 'ok',
+      cycleTone: scannedHealth && scannedHealth.circularLinks > 0 ? 'warn' : 'ok',
+      hotspotTone: scannedHealth && scannedHealth.hotspots > 0 ? 'warn' : 'ok',
       timeLabel,
       sortTime: Number.isFinite(sortTime) ? sortTime : 0
     }
@@ -294,7 +349,7 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
 })
 
 const attentionCount = computed(
-  () => projectCards.value.filter(c => c.healthKind === 'attention').length
+  () => projectCards.value.filter(c => c.healthKind === 'attention' || c.healthKind === 'critical').length
 )
 
 const filteredRecentScans = computed(() => {
@@ -358,6 +413,7 @@ async function handleDeleteScan(scan: Scan) {
     await deleteScan(props.workspaceId, scan.id)
     recentScans.value = recentScans.value.filter(s => s.id !== scan.id)
     confirmingDeleteId.value = null
+    void loadHealth()
     toast.success(homeCopy.value.deleteScanSuccess)
   } catch (cause) {
     toast.error(cause instanceof Error ? cause.message : homeCopy.value.deleteScanError)
@@ -555,6 +611,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   activeLocalScan?.cancel()
+  healthRequest++
+  healthController?.abort()
 })
 </script>
 
@@ -745,7 +803,7 @@ onBeforeUnmount(() => {
       </button>
     </form>
 
-    <WorkspaceHealthStrip v-if="!loading && !error" :locale="locale" :workspace-id="workspaceId" :projects="projects" />
+    <WorkspaceHealthStrip v-if="!loading && !error" :locale="locale" :workspace-id="workspaceId" :projects="projects" :health="workspaceHealth" />
 
     <!-- Loading Skeleton Grid -->
     <div v-if="loading" class="dash-grid" data-testid="projects-skeleton" aria-busy="true">
@@ -813,24 +871,30 @@ onBeforeUnmount(() => {
           <div class="dash-card__meta">
             <h3 class="dash-card__name"><bdi>{{ card.project.name }}</bdi></h3>
             <p class="dash-card__src"><bdi dir="ltr">{{ card.sourceLine }}</bdi></p>
-            <div class="dash-card__health" :class="`is-${card.healthKind}`">
-              <i class="dash-card__dot" aria-hidden="true" />
-              <span>{{ card.healthLabel }}</span>
-            </div>
           </div>
         </div>
 
+        <div class="dash-card__badges">
+          <div class="dash-card__health" :class="`is-${card.healthKind}`" data-testid="project-health-status">
+            <i class="dash-card__dot" aria-hidden="true" />
+            <span>{{ card.healthLabel }}</span>
+          </div>
+          <span v-if="card.qualityScore !== null" class="dash-card__quality" data-testid="project-quality-score">
+            <span>{{ healthCopy.qualityScore }}</span>
+            <bdi dir="ltr">{{ card.qualityScore }}</bdi>
+          </span>
+        </div>
         <div class="dash-card__metrics">
           <div class="dash-metric" :class="`is-${card.ruleTone}`">
-            <b>{{ card.ruleBreaks }}</b>
+            <b data-testid="project-rule-breaks"><bdi dir="ltr">{{ card.ruleBreaks }}</bdi></b>
             <span>{{ homeCopy.metricRuleBreaks }}</span>
           </div>
           <div class="dash-metric" :class="`is-${card.cycleTone}`">
-            <b>{{ card.circularLinks }}</b>
+            <b data-testid="project-circular-links"><bdi dir="ltr">{{ card.circularLinks }}</bdi></b>
             <span>{{ homeCopy.metricCircularLinks }}</span>
           </div>
           <div class="dash-metric" :class="`is-${card.hotspotTone}`">
-            <b>{{ card.hotspots }}</b>
+            <b data-testid="project-hotspots"><bdi dir="ltr">{{ card.hotspots }}</bdi></b>
             <span>{{ homeCopy.metricHotspots }}</span>
           </div>
         </div>
@@ -1391,13 +1455,46 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.dash-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
 .dash-card__health {
+  --pill-color: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 9px;
-  font-size: 12.5px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--pill-color) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill-color) 12%, transparent);
+  color: var(--pill-color);
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
+}
+
+.dash-card__quality {
+  --quality-color: #e5bd70;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--quality-color) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--quality-color) 8%, transparent);
+  color: var(--quality-color);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .dash-card__dot {
@@ -1408,10 +1505,27 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.dash-card__health.is-healthy { color: #3fb950; }
-.dash-card__health.is-mostly { color: #ff9a5c; }
-.dash-card__health.is-attention { color: #ff6b6b; }
-.dash-card__health.is-none { color: var(--color-text-muted); }
+.dash-card__health.is-healthy { --pill-color: #34d399; }
+.dash-card__health.is-mostly { --pill-color: #ff9a5c; }
+.dash-card__health.is-attention { --pill-color: #fbbf24; }
+.dash-card__health.is-critical { --pill-color: #fb7185; }
+.dash-card__health.is-none { --pill-color: var(--color-text-muted); }
+html[data-theme='light'] .dash-card__health.is-healthy { --pill-color: #047857; }
+html[data-theme='light'] .dash-card__health.is-mostly { --pill-color: #9a3412; }
+html[data-theme='light'] .dash-card__health.is-attention { --pill-color: #92400e; }
+html[data-theme='light'] .dash-card__health.is-critical { --pill-color: #be123c; }
+html[data-theme='light'] .dash-card__quality { --quality-color: #805600; }
+
+:root[lang='ur'] :is(.dash-card__badges, .dash-card__badges *, .dash-card__metrics, .dash-card__metrics *) {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.9;
+}
+:root[lang='hi'] :is(.dash-card__badges, .dash-card__badges *, .dash-card__metrics, .dash-card__metrics *) {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.7;
+}
 
 .dash-card__metrics {
   display: grid;
@@ -1419,6 +1533,8 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 16px;
 }
+
+.dash-card__badges + .dash-card__metrics { margin-top: 10px; }
 
 .dash-metric {
   padding: 9px 10px;
