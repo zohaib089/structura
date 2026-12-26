@@ -8,7 +8,8 @@ import {
   Lock,
   Plus,
   Trash2,
-  Loader2
+  Loader2,
+  ScanLine
 } from '@lucide/vue'
 import type { Project } from '../../services/workspaces'
 import {
@@ -575,7 +576,10 @@ function onDragOver(event: DragEvent) {
   dragActive.value = true
 }
 
-function onDragLeave() {
+function onDragLeave(event: DragEvent) {
+  const zone = event.currentTarget as HTMLElement | null
+  const next = event.relatedTarget
+  if (zone && next instanceof Node && zone.contains(next)) return
   dragActive.value = false
 }
 
@@ -630,12 +634,14 @@ onBeforeUnmount(() => {
     <section
       class="dash-drop"
       :class="{ 'is-drag-active': dragActive, 'is-busy': scanBusy }"
+      :aria-busy="scanBusy"
       data-testid="scan-drop-zone"
       @dragover="onDragOver"
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
       <div class="dash-drop__frame" aria-hidden="true" />
+      <div class="dash-drop__scanline" aria-hidden="true" />
       <div class="dash-drop__content">
         <p class="dash-eyebrow">
           <span class="dash-eyebrow__line" aria-hidden="true" />
@@ -713,7 +719,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="dash-drop__art" aria-hidden="true">
-        <NucleusOrbitalArt :size="260" :seed="1" variant="hero" />
+        <NucleusOrbitalArt :size="260" :seed="1" variant="hero" enhanced />
+        <div v-if="scanBusy" class="dash-drop__scan-status" data-testid="dropzone-scan-status">
+          <ScanLine :size="15" />
+          <span>{{ scanBusyLabel }}</span>
+        </div>
       </div>
 
       <input
@@ -866,7 +876,7 @@ onBeforeUnmount(() => {
       >
         <div class="dash-card__top">
           <div class="dash-card__mini">
-            <NucleusOrbitalArt :size="92" :seed="card.seed" variant="mini" />
+            <NucleusOrbitalArt :size="92" :seed="card.seed" variant="mini" enhanced />
           </div>
           <div class="dash-card__meta">
             <h3 class="dash-card__name"><bdi>{{ card.project.name }}</bdi></h3>
@@ -876,7 +886,24 @@ onBeforeUnmount(() => {
 
         <div class="dash-card__badges">
           <div class="dash-card__health" :class="`is-${card.healthKind}`" data-testid="project-health-status">
-            <i class="dash-card__dot" aria-hidden="true" />
+            <svg class="dash-card__status-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <template v-if="card.healthKind === 'healthy'">
+                <circle cx="12" cy="12" r="9" />
+                <path d="m8 12 3 3 5-6" />
+              </template>
+              <template v-else-if="card.healthKind === 'attention' || card.healthKind === 'mostly'">
+                <path d="M12 3 2.5 20h19L12 3Z" />
+                <path d="M12 9v5M12 17h.01" />
+              </template>
+              <template v-else-if="card.healthKind === 'critical'">
+                <path d="M8 3h8l5 5v8l-5 5H8l-5-5V8l5-5Z" />
+                <path d="m9 9 6 6m0-6-6 6" />
+              </template>
+              <template v-else>
+                <circle cx="12" cy="12" r="9" stroke-dasharray="3 3" />
+                <path d="M8.5 12h7" />
+              </template>
+            </svg>
             <span>{{ card.healthLabel }}</span>
           </div>
           <span v-if="card.qualityScore !== null" class="dash-card__quality" data-testid="project-quality-score">

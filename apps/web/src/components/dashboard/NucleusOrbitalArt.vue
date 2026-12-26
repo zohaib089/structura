@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -9,10 +9,17 @@ const props = withDefaults(
     seed?: number
     /** 'hero' draws the wider orbital constellation; 'mini' draws the compact 92px Nucleus preview. */
     variant?: 'hero' | 'mini'
+    /** Adds the layered Redesign v2 orbital artwork. */
+    enhanced?: boolean
   }>(),
-  { size: 92, seed: 0, variant: 'mini' }
+  { size: 92, seed: 0, variant: 'mini', enhanced: false }
 )
 
+const haloId = 'dashboard-nucleus-' + useId()
+const hexagon = computed(() => Array.from({ length: 6 }, (_, i) => {
+  const angle = (Math.PI / 3) * i - Math.PI / 2
+  return (cx.value + Math.cos(angle) * props.size * 0.16).toFixed(1) + ',' + (cy.value + Math.sin(angle) * props.size * 0.16).toFixed(1)
+}).join(' '))
 const cx = computed(() => props.size / 2)
 const cy = computed(() => props.size / 2)
 
@@ -74,8 +81,32 @@ const edges = computed(() => {
     fill="none"
     aria-hidden="true"
     class="nucleus-art"
-    :class="{ 'nucleus-art--hero': variant === 'hero' }"
+    :class="{ 'nucleus-art--hero': variant === 'hero', 'nucleus-art--enhanced': enhanced }"
   >
+    <template v-if="enhanced">
+      <defs>
+        <radialGradient :id="haloId">
+          <stop offset="0%" stop-color="#e0a040" stop-opacity="0.42" />
+          <stop offset="28%" stop-color="#3b6db5" stop-opacity="0.38" />
+          <stop offset="100%" stop-color="#12264a" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <circle :cx="cx" :cy="cy" :r="size * 0.5" :fill="'url(#' + haloId + ')'" />
+      <circle :cx="cx" :cy="cy" :r="size * 0.48" stroke="currentColor" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="1 5" />
+      <g class="nucleus-art__reverse">
+        <circle :cx="cx" :cy="cy" :r="size * 0.45" stroke="currentColor" stroke-opacity="0.2" />
+        <path
+          :d="'M ' + (cx - size * 0.45) + ' ' + cy + ' A ' + size * 0.45 + ' ' + size * 0.45 + ' 0 0 1 ' + cx + ' ' + (cy - size * 0.45)"
+          stroke="#e0a040" stroke-opacity="0.85" :stroke-width="variant === 'hero' ? 2 : 1.5" stroke-linecap="round"
+        />
+        <path
+          :d="'M ' + (cx + size * 0.32) + ' ' + cy + ' A ' + size * 0.32 + ' ' + size * 0.32 + ' 0 0 1 ' + cx + ' ' + (cy + size * 0.32)"
+          stroke="#6cb6ff" stroke-opacity="0.8" :stroke-width="variant === 'hero' ? 1.8 : 1.2" stroke-linecap="round"
+        />
+        <circle :cx="cx + size * 0.45" :cy="cy" :r="variant === 'hero' ? 3 : 1.8" fill="#6cb6ff" />
+      </g>
+      <polygon :points="hexagon" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.45" />
+    </template>
     <circle
       :cx="cx"
       :cy="cy"
@@ -159,7 +190,16 @@ const edges = computed(() => {
   animation: am-nucleus-pulse 3.8s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .nucleus-art__reverse {
+    transform-box: view-box;
+    transform-origin: center;
+    animation: am-orbit-spin-reverse 48s linear infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .nucleus-art__reverse,
   .nucleus-art__orbit,
   .nucleus-art__core {
     animation: none !important;

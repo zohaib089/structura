@@ -3,6 +3,7 @@
 @import './styles/dashboard-forms.css';
 @import './styles/redesign-v2.css';
 @import './styles/redesign-v2-landing-auth.css';
+@import './styles/redesign-v2-dashboard-home.css';
 @import './styles/i18n-typography.css';
 
 * {
