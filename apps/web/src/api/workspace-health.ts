@@ -113,3 +113,73 @@ export async function fetchWorkspaceHealth(workspaceId: string, signal?: AbortSi
     return { ok: false, reason: 'failed' }
   }
 }
+
+export type HealthHistoryDirection = 'improving' | 'worsening' | 'stable' | 'insufficient_data'
+
+export interface ProjectHealthHistoryPoint {
+  scanId: string
+  createdAt: string | null
+  branch: string | null
+  commitSha: string | null
+  ruleBreaks: number
+  circularLinks: number
+  hotspots: number
+  qualityScore: number | null
+  healthStatus: ProjectHealthStatus
+}
+
+export interface ProjectHealthHistory {
+  success: true
+  projectId: string
+  points: ProjectHealthHistoryPoint[]
+  direction: HealthHistoryDirection
+}
+
+function parseHistoryPoint(v: unknown): ProjectHealthHistoryPoint | null {
+  if (!isRecord(v)) return null
+  const { scanId, createdAt, branch, commitSha, ruleBreaks, circularLinks, hotspots, qualityScore, healthStatus } = v
+  if (
+    typeof scanId !== 'string' || !scanId ||
+    !isNullableString(createdAt) || !isNullableString(branch) ||
+    !(commitSha === undefined || isNullableString(commitSha)) ||
+    !isCount(ruleBreaks) || !isCount(circularLinks) || !isCount(hotspots) ||
+    !isScore(qualityScore) || !isStatus(healthStatus)
+  ) return null
+  return { scanId, createdAt, branch, commitSha: commitSha ?? null, ruleBreaks, circularLinks, hotspots, qualityScore, healthStatus }
+}
+
+/** Most recent succeeded scans (limit 1–30), returned oldest to newest. Never throws. */
+export async function fetchProjectHealthHistory(
+  workspaceId: string,
+  projectId: string,
+  options: { limit?: number; signal?: AbortSignal } = {}
+): Promise<ProjectHealthHistory | null> {
+  try {
+    const session = getCurrentSession()
+    if (!session) return null
+    const limit = options.limit ?? 10
+    if (!Number.isInteger(limit) || limit < 1 || limit > 30) return null
+    const response = await fetch(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/health-history?limit=${limit}`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${session.token}` },
+        ...(options.signal ? { signal: options.signal } : {})
+      }
+    )
+    if (!response.ok || response.status === 204) return null
+    const body: unknown = await response.json()
+    if (!isRecord(body) || body.success !== true || typeof body.projectId !== 'string' || !Array.isArray(body.points)) return null
+    const direction = body.direction
+    if (direction !== 'improving' && direction !== 'worsening' && direction !== 'stable' && direction !== 'insufficient_data') return null
+    const points: ProjectHealthHistoryPoint[] = []
+    for (const entry of body.points) {
+      const point = parseHistoryPoint(entry)
+      if (!point) return null
+      points.push(point)
+    }
+    return { success: true, projectId: body.projectId, points, direction }
+  } catch {
+    return null
+  }
+}
