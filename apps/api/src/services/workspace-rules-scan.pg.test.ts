@@ -18,14 +18,14 @@ const WORKSPACE_RULES = 'architecture:\n  defaultPolicy: deny-undeclared\n  modu
 // Repo rules put src/other in core, so the api -> other import is allowed.
 const REPO_RULES = 'architecture:\n  defaultPolicy: deny-undeclared\n  modules:\n    - name: api\n      paths: ["src/api/**"]\n      allow: [core]\n    - name: core\n      paths: ["src/core/**", "src/other/**"]\n'
 
-function archive(withRepoRules: boolean): string {
+function archive(withRepoRules: boolean | string): string {
   const dir = mkdtempSync(join(tmpdir(), 'rules-scan-src-'))
   for (const sub of ['api', 'core', 'other']) mkdirSync(join(dir, 'src', sub), { recursive: true })
   writeFileSync(join(dir, 'src/api/routes.ts'), "import { x } from '../core/x'\nexport const r = x\n")
   writeFileSync(join(dir, 'src/core/x.ts'), 'export const x = 1\n')
   writeFileSync(join(dir, 'src/api/bad.ts'), "import { y } from '../other/y'\nexport const b = y\n")
   writeFileSync(join(dir, 'src/other/y.ts'), 'export const y = 1\n')
-  if (withRepoRules) writeFileSync(join(dir, 'atlasmith.yml'), REPO_RULES)
+  if (withRepoRules) writeFileSync(join(dir, typeof withRepoRules === 'string' ? withRepoRules : 'atlasmith.yml'), REPO_RULES)
   const tar = join(dir, '..', `rules-${Math.random().toString(36).slice(2)}.tar`)
   execFileSync('python3', ['-c', 'import shutil,sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2])', tar, dir])
   const payload = encodeUploadPayload(readFileSync(tar + '.zip'))
@@ -68,11 +68,11 @@ async function harness() {
     pool,
     query,
     configPaths: [] as string[],
-    scan: async (withRepoRules: boolean) => {
+    scan: async (withRepoRules: boolean | string, projectId: string | null = null) => {
       const id = `scan-${++n}`
       await pool.query(
-        `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, upload_payload, status) VALUES ($1, 'w1', 'u1', 'upload', $2, 'queued')`,
-        [id, archive(withRepoRules)]
+        `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, upload_payload, status, project_id) VALUES ($1, 'w1', 'u1', 'upload', $2, 'queued', $3)`,
+        [id, archive(withRepoRules), projectId]
       )
       await runWorkspaceScan(id, {
         query,
@@ -136,6 +136,37 @@ suite('server scans apply saved workspace rules unless the repo has its own atla
       assert.equal(existsSync(join(path, '..')), false, 'temp dir cleaned up')
     }
     assert.ok(warnings.some(w => w.includes('workspace_rules.invalid') && w.includes('w1') && !w.includes('architecture: [')))
+  } finally {
+    console.warn = originalWarn
+    await h.close()
+  }
+})
+
+suite('server scan rules precedence: repo config > project override > workspace rules', async () => {
+  const h = await harness()
+  const warnings: string[] = []
+  const originalWarn = console.warn
+  console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+  try {
+    await h.pool.query(`INSERT INTO projects (id, workspace_id, name, created_by) VALUES ('p1', 'w1', 'P1', 'u1')`)
+    await h.setRules(WORKSPACE_RULES)
+    const projectRules = 'architecture:\n  defaultPolicy: deny-undeclared\n  modules:\n    - name: api\n      paths: ["src/api/**"]\n    - name: core\n      paths: ["src/core/**"]\n'
+    const run = async (repo: boolean | string, project: string | null) => {
+      const row = await h.scan(repo, project)
+      assert.equal(row.status, 'succeeded', String(row.error_message))
+      return violations(row)
+    }
+    assert.equal(await run(false, 'p1'), 1, 'workspace rules')
+
+    await h.pool.query(`INSERT INTO project_architecture_rules (project_id, workspace_id, rules_yaml) VALUES ('p1', 'w1', $1)`, [projectRules])
+    assert.equal(await run(false, 'p1'), 2, 'project override beats workspace')
+    assert.equal(await run(false, null), 1, 'unlinked scan uses workspace rules')
+    assert.equal(await run('atlasmith.yml', 'p1'), 0, 'repo atlasmith.yml beats both')
+    assert.equal(await run('.atlasmith.yml', 'p1'), 0, 'repo .atlasmith.yml beats both')
+
+    await h.pool.query(`UPDATE project_architecture_rules SET rules_yaml = 'architecture: [' WHERE project_id = 'p1'`)
+    assert.equal(await run(false, 'p1'), null, 'corrupt project rules: scan completes without rules')
+    assert.ok(warnings.some(w => w.includes('project_rules.invalid') && !w.includes('architecture: [')))
   } finally {
     console.warn = originalWarn
     await h.close()
