@@ -27,6 +27,8 @@ import { useThemeStore } from '../../stores/theme'
 import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { navigationMessages } from '../../services/navigation-messages'
+import { sidebarShellMessages } from '../../services/sidebar-shell-messages'
+import { openProjectPath } from '../../services/dashboard-routes'
 import type { TopBarNavItem, TopBarWorkspaceItem } from './DashboardTopBar.vue'
 
 const props = defineProps<{
@@ -63,6 +65,58 @@ const themeStore = useThemeStore()
 const homeCopy = computed(() => dashboardHomeMessages(props.locale))
 const dashCopy = computed(() => dashboardMessages(props.locale))
 const navCopy = computed(() => navigationMessages(props.locale))
+const shellCopy = computed(() => sidebarShellMessages(props.locale))
+
+const workNav = computed<TopBarNavItem[]>(() => {
+  const ws = props.currentWorkspaceId
+  if (!ws || ws === 'pending') return props.primaryNav
+  const scanning = route.name === 'open-project'
+  const items = props.primaryNav.map(item =>
+    scanning && item.id === 'projects' ? { ...item, active: false } : item
+  )
+  items.splice(Math.min(1, items.length), 0, {
+    id: 'scan-codebase',
+    label: shellCopy.value.scanCodebase,
+    to: openProjectPath(props.locale, ws),
+    active: scanning
+  })
+  return items
+})
+
+const userInitial = computed(() => {
+  const source = props.userName.trim() || props.userEmail.trim()
+  return source ? Array.from(source)[0]!.toUpperCase() : 'U'
+})
+
+const railTip = ref<{ label: string; top: number; start: number; rtl: boolean } | null>(null)
+
+function showRailTip(event: Event) {
+  if (!props.collapsed || !(event.target instanceof Element)) {
+    railTip.value = null
+    return
+  }
+  const target = event.target.closest<HTMLElement>('[data-rail-tip]')
+  const sidebar = target?.closest<HTMLElement>('.dash-sidebar')
+  if (!target || !sidebar) {
+    railTip.value = null
+    return
+  }
+  const rect = target.getBoundingClientRect()
+  const side = sidebar.getBoundingClientRect()
+  const rtl = getComputedStyle(sidebar).direction === 'rtl'
+  railTip.value = {
+    label: target.dataset.railTip ?? '',
+    top: rect.top + rect.height / 2,
+    start: rtl ? window.innerWidth - side.left + 10 : side.right + 10,
+    rtl
+  }
+}
+
+function hideRailTip() {
+  railTip.value = null
+}
+
+watch(() => [props.collapsed, props.locale, route.fullPath], hideRailTip)
 
 const wsOpen = ref(false)
 const wsContainer = ref<HTMLElement | null>(null)
@@ -74,7 +128,8 @@ const workspaceInitial = computed(() => {
 })
 
 function primaryIconFor(id: string) {
-  if (id === 'scans') return ScanSearch
+  if (id === 'scan-codebase') return ScanSearch
+  if (id === 'scans') return ClipboardList
   if (id === 'rules') return ShieldCheck
   return FolderKanban
 }
@@ -116,6 +171,7 @@ function onDocumentClick(event: MouseEvent) {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
+    hideRailTip()
     wsOpen.value = false
     if (props.mobileOpen) emit('close-mobile')
   }
@@ -147,30 +203,24 @@ onBeforeUnmount(() => {
     :class="{ 'is-collapsed': collapsed }"
     data-testid="dashboard-sidebar"
     :aria-label="dashCopy.appShellNavigation"
+    :data-sidebar-mode="collapsed ? 'rail' : 'expanded'"
+    @mouseover="showRailTip"
+    @mouseleave="hideRailTip"
+    @focusin="showRailTip"
+    @focusout="hideRailTip"
   >
     <div class="dash-sidebar__head">
       <RouterLink
         :to="homeTo ?? '/'"
         class="dash-sidebar__brand"
         data-testid="sidebar-brand-link"
-        :title="collapsed ? BRAND.name : undefined"
+        :aria-label="BRAND.name"
+        :data-rail-tip="collapsed ? BRAND.name : undefined"
       >
         <BrandMark :size="26" />
         <span v-if="!collapsed" class="dash-sidebar__wordmark">{{ BRAND.name }}</span>
       </RouterLink>
 
-      <button
-        type="button"
-        class="dash-sidebar__collapse"
-        data-testid="sidebar-collapse-toggle"
-        :aria-label="collapsed ? dashCopy.expandSidebar : dashCopy.collapseSidebar"
-        :aria-expanded="!collapsed"
-        :title="collapsed ? dashCopy.expandSidebar : dashCopy.collapseSidebar"
-        @click="emit('toggle-collapse')"
-      >
-        <PanelLeftOpen v-if="collapsed" :size="16" class="dash-sidebar__collapse-icon" aria-hidden="true" />
-        <PanelLeftClose v-else :size="16" class="dash-sidebar__collapse-icon" aria-hidden="true" />
-      </button>
     </div>
 
     <!-- Workspace switcher -->
@@ -183,12 +233,12 @@ onBeforeUnmount(() => {
         :aria-label="homeCopy.workspaceMenuLabel"
         :aria-expanded="wsOpen"
         aria-haspopup="menu"
-        :title="collapsed ? workspaceName : undefined"
+        :data-rail-tip="collapsed ? workspaceName : undefined"
         @click="toggleWsMenu"
       >
         <span class="dash-sidebar__ws-badge" aria-hidden="true">{{ workspaceInitial }}</span>
         <span v-if="!collapsed" class="dash-sidebar__ws-meta">
-          <span class="dash-sidebar__ws-name">{{ workspaceName }}</span>
+          <span class="dash-sidebar__ws-name"><bdi>{{ workspaceName }}</bdi></span>
           <span
             v-if="workspacePlan"
             class="dash-sidebar__plan-pill"
@@ -255,17 +305,19 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Navigation links -->
-    <nav class="dash-sidebar__nav" data-testid="dashboard-sidebar-nav" :aria-label="dashCopy.appShellNavigation">
-      <div class="dash-sidebar__group">
+    <nav class="dash-sidebar__nav" data-testid="dashboard-sidebar-nav" :aria-label="dashCopy.appShellNavigation" @scroll="hideRailTip">
+      <div class="dash-sidebar__group dash-sidebar__group--work" role="group" :aria-label="shellCopy.work" data-testid="sidebar-work-group">
+        <p v-if="!collapsed" class="dash-sidebar__section" aria-hidden="true">{{ shellCopy.work }}</p>
         <RouterLink
-          v-for="item in primaryNav"
+          v-for="item in workNav"
           :key="item.id"
           :to="item.to"
           class="dash-sidebar__link"
           :class="{ 'is-active': item.active }"
           :aria-current="item.active ? 'page' : undefined"
           :data-testid="`nav-${item.id}`"
-          :title="collapsed ? item.label : undefined"
+          :aria-label="item.label"
+        :data-rail-tip="collapsed ? item.label : undefined"
         >
           <component :is="primaryIconFor(item.id)" :size="17" class="dash-sidebar__icon" aria-hidden="true" />
           <span v-if="!collapsed" class="dash-sidebar__label">{{ item.label }}</span>
@@ -274,8 +326,8 @@ onBeforeUnmount(() => {
 
       <div class="dash-sidebar__divider" aria-hidden="true" />
 
-      <div class="dash-sidebar__group">
-        <p v-if="!collapsed" class="dash-sidebar__section">{{ homeCopy.workspaceMenuManage }}</p>
+      <div class="dash-sidebar__group dash-sidebar__group--manage" role="group" :aria-label="shellCopy.manage" data-testid="sidebar-manage-group">
+        <p v-if="!collapsed" class="dash-sidebar__section" aria-hidden="true">{{ shellCopy.manage }}</p>
 
         <RouterLink
           :to="adminNav.members.to"
@@ -283,7 +335,8 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': adminNav.members.active }"
           :aria-current="adminNav.members.active ? 'page' : undefined"
           data-testid="nav-members"
-          :title="collapsed ? adminNav.members.label : undefined"
+          :aria-label="adminNav.members.label"
+        :data-rail-tip="collapsed ? adminNav.members.label : undefined"
         >
           <Users :size="17" class="dash-sidebar__icon" aria-hidden="true" />
           <span v-if="!collapsed" class="dash-sidebar__label">{{ adminNav.members.label }}</span>
@@ -295,7 +348,8 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': adminNav.activity.active }"
           :aria-current="adminNav.activity.active ? 'page' : undefined"
           data-testid="nav-activity"
-          :title="collapsed ? adminNav.activity.label : undefined"
+          :aria-label="adminNav.activity.label"
+        :data-rail-tip="collapsed ? adminNav.activity.label : undefined"
         >
           <ClipboardList :size="17" class="dash-sidebar__icon" aria-hidden="true" />
           <span v-if="!collapsed" class="dash-sidebar__label">{{ adminNav.activity.label }}</span>
@@ -307,7 +361,8 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': adminNav.billing.active }"
           :aria-current="adminNav.billing.active ? 'page' : undefined"
           data-testid="nav-billing"
-          :title="collapsed ? adminNav.billing.label : undefined"
+          :aria-label="adminNav.billing.label"
+        :data-rail-tip="collapsed ? adminNav.billing.label : undefined"
         >
           <CreditCard :size="17" class="dash-sidebar__icon" aria-hidden="true" />
           <span v-if="!collapsed" class="dash-sidebar__label">{{ adminNav.billing.label }}</span>
@@ -319,7 +374,8 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': adminNav.settings.active }"
           :aria-current="adminNav.settings.active ? 'page' : undefined"
           data-testid="nav-settings"
-          :title="collapsed ? adminNav.settings.label : undefined"
+          :aria-label="adminNav.settings.label"
+        :data-rail-tip="collapsed ? adminNav.settings.label : undefined"
         >
           <Settings :size="17" class="dash-sidebar__icon" aria-hidden="true" />
           <span v-if="!collapsed" class="dash-sidebar__label">{{ adminNav.settings.label }}</span>
@@ -327,13 +383,61 @@ onBeforeUnmount(() => {
       </div>
     </nav>
 
-    <div v-if="upgradeHref && !collapsed" class="dash-sidebar__foot">
-      <RouterLink :to="upgradeHref" class="dash-sidebar__foot-upgrade">
+    <div class="dash-sidebar__foot">
+      <RouterLink v-if="upgradeHref && !collapsed" :to="upgradeHref" class="dash-sidebar__foot-upgrade">
         <Sparkles :size="14" aria-hidden="true" />
         <span>{{ homeCopy.upgradePlan }}</span>
       </RouterLink>
+
+      <div v-if="!collapsed" class="dash-sidebar__privacy">
+        <strong><ShieldCheck :size="13" aria-hidden="true" />{{ shellCopy.localFirst }}</strong>
+        <p>{{ shellCopy.privacy }}</p>
+      </div>
+
+      <div class="dash-sidebar__profile-row">
+        <div
+          class="dash-sidebar__profile"
+          data-testid="sidebar-profile"
+        :data-rail-tip="collapsed ? (userName || userEmail || shellCopy.yourAccount) : undefined"
+        >
+          <span class="dash-sidebar__avatar" aria-hidden="true">{{ userInitial }}</span>
+          <span v-if="!collapsed" class="dash-sidebar__profile-text">
+            <strong><bdi>{{ userName || userEmail || shellCopy.yourAccount }}</bdi></strong>
+            <small>{{ shellCopy.yourAccount }}</small>
+          </span>
+          <span v-else class="sr-only">{{ userName || userEmail || shellCopy.yourAccount }}</span>
+        </div>
+      <button
+        type="button"
+        class="dash-sidebar__collapse"
+        data-testid="sidebar-collapse-toggle"
+        :aria-label="collapsed ? dashCopy.expandSidebar : dashCopy.collapseSidebar"
+        :aria-expanded="!collapsed"
+        :data-rail-tip="collapsed ? dashCopy.expandSidebar : undefined"
+        @click="emit('toggle-collapse')"
+      >
+        <PanelLeftOpen v-if="collapsed" :size="16" class="dash-sidebar__collapse-icon" aria-hidden="true" />
+        <PanelLeftClose v-else :size="16" class="dash-sidebar__collapse-icon" aria-hidden="true" />
+      </button>
+      </div>
     </div>
   </aside>
+
+  <Teleport to="body">
+    <div
+      v-if="railTip && collapsed"
+      class="dash-sidebar-tooltip"
+      role="tooltip"
+      data-testid="sidebar-rail-tooltip"
+      :dir="railTip.rtl ? 'rtl' : 'ltr'"
+      :style="{
+        top: railTip.top + 'px',
+        ...(railTip.rtl ? { right: railTip.start + 'px' } : { left: railTip.start + 'px' })
+      }"
+    >
+      <bdi>{{ railTip.label }}</bdi>
+    </div>
+  </Teleport>
 
   <!-- Mobile slide-over drawer (< 960px) -->
   <Transition name="drawer-fade">
@@ -388,8 +492,9 @@ onBeforeUnmount(() => {
         </div>
 
         <nav class="dash-mobile-drawer__nav" :aria-label="dashCopy.appShellNavigation">
+          <p class="dash-sidebar__section">{{ shellCopy.work }}</p>
           <RouterLink
-            v-for="item in primaryNav"
+            v-for="item in workNav"
             :key="`m-${item.id}`"
             :to="item.to"
             class="dash-sidebar__link"
@@ -401,6 +506,8 @@ onBeforeUnmount(() => {
           </RouterLink>
 
           <div class="dash-sidebar__divider" aria-hidden="true" />
+
+          <p class="dash-sidebar__section">{{ shellCopy.manage }}</p>
 
           <RouterLink
             :to="adminNav.members.to"
