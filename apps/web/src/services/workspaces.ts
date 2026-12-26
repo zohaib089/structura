@@ -21,6 +21,12 @@ export interface Project {
   description: string
   created_at: string
   updated_at: string
+  /** Server-aggregated number of scans attached to this project (PR #249). Omitted by older responses. */
+  scanCount?: number
+  /** Server-aggregated newest scan id for this project, or null when it has no scans. */
+  latestScanId?: string | null
+  /** Server-aggregated creation time of the newest scan, or null when it has no scans. */
+  latestScanAt?: string | null
 }
 
 export interface ProjectAccessMember {
@@ -110,13 +116,24 @@ function parseProject(value: unknown): Project {
   ) {
     throw new Error('The project response was invalid.')
   }
-  return {
+  const project: Project = {
     id: value.id,
     name: value.name,
     description: value.description,
     created_at: value.created_at,
     updated_at: value.updated_at
   }
+  // Optional server-aggregated scan stats: keep them only when well-formed, never fail the whole record.
+  if (typeof value.scanCount === 'number' && Number.isInteger(value.scanCount) && value.scanCount >= 0) {
+    project.scanCount = value.scanCount
+  }
+  if (value.latestScanId === null || (typeof value.latestScanId === 'string' && value.latestScanId.trim() !== '')) {
+    project.latestScanId = value.latestScanId
+  }
+  if (value.latestScanAt === null || isTimestamp(value.latestScanAt)) {
+    project.latestScanAt = value.latestScanAt
+  }
+  return project
 }
 
 function parseProjectAccessMember(value: unknown): ProjectAccessMember {

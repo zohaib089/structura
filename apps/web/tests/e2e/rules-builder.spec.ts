@@ -140,6 +140,24 @@ test.describe('Interactive architecture rules builder', () => {
     expect(sidebar.x).toBeGreaterThan(1000)
     await maybeShot(page, 'rules-urdu-rtl.png')
 
+    // Urdu RTL: every builder <select> draws its chevron on the left with clear space before the text.
+    for (const id of ['rules-add-from', 'rules-add-to', 'rules-add-action']) {
+      const select = page.getByTestId(id)
+      await expect(select).toBeVisible()
+      const style = await select.evaluate(el => {
+        const cs = getComputedStyle(el)
+        return { paddingLeft: parseFloat(cs.paddingLeft), bg: cs.backgroundPosition }
+      })
+      expect(style.paddingLeft, id + ' left padding clears the chevron').toBeGreaterThanOrEqual(34)
+      expect(style.bg.startsWith('12px') || style.bg.startsWith('left 12px'), id + ' chevron on the left: ' + style.bg).toBe(true)
+    }
+    if (process.env.PROJECT_API_WIRING_SHOTS_DIR) {
+      mkdirSync(process.env.PROJECT_API_WIRING_SHOTS_DIR, { recursive: true })
+      await page.getByTestId('rules-add-from').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: join(process.env.PROJECT_API_WIRING_SHOTS_DIR, 'rules-urdu-rtl-select-fix.png') })
+    }
+
     await page.goto('/hi/w/ws-1/rules')
     await expect(page.getByTestId('rules-builder')).toBeVisible({ timeout: 15000 })
     await maybeShot(page, 'rules-hindi.png')

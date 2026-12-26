@@ -122,7 +122,25 @@ function hashString(input: string): number {
 }
 
 function scanForProject(project: Project): Scan | null {
+  // Prefer the server-aggregated latest scan id (PR #249) when the workspace scan list contains it.
+  if (typeof project.latestScanId === 'string') {
+    const latest = recentScans.value.find(s => s.id === project.latestScanId && (s.projectId == null || s.projectId === project.id))
+    if (latest) return latest
+  }
+  if (project.latestScanId === null && project.scanCount === 0) return null
   return recentScans.value.find(s => s.projectId === project.id) ?? null
+}
+
+/** Exact server scan count when provided, otherwise the count of this project's scans in the loaded list. */
+function scanCountForProject(project: Project): number | null {
+  if (typeof project.scanCount === 'number') return project.scanCount
+  if (recentLoading.value && recentScans.value.length === 0) return null
+  return recentScans.value.filter(s => s.projectId === project.id).length
+}
+
+function latestScanIdForProject(project: Project, scan: Scan | null): string | null {
+  if (project.latestScanId !== undefined) return project.latestScanId
+  return scan?.id ?? null
 }
 
 type HealthKind = 'healthy' | 'mostly' | 'attention' | 'none'
@@ -130,6 +148,8 @@ type HealthKind = 'healthy' | 'mostly' | 'attention' | 'none'
 interface ProjectCardVm {
   project: Project
   scan: Scan | null
+  scanCount: number | null
+  latestScanId: string | null
   seed: number
   sourceLine: string
   healthKind: HealthKind
@@ -184,6 +204,8 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
 
   const cards = filtered.map<ProjectCardVm>(project => {
     const scan = scanForProject(project)
+    const scanCount = scanCountForProject(project)
+    const serverHasScans = typeof project.scanCount === 'number' && project.scanCount > 0
     let healthKind: HealthKind = 'none'
     let healthLabel = homeCopy.value.healthNoScans
     if (scan) {
@@ -197,6 +219,10 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
         healthKind = 'mostly'
         healthLabel = homeCopy.value.healthMostlyHealthy
       }
+    } else if (serverHasScans) {
+      // The server reports scans for this project even though the loaded list has no matching record.
+      healthKind = 'mostly'
+      healthLabel = homeCopy.value.healthMostlyHealthy
     }
 
     const sourceLine = scan
@@ -214,17 +240,28 @@ ${project.description}`.toLocaleLowerCase(props.locale).includes(q)
     const circularLinks = hasSucceeded ? '0' : '—'
     const hotspots = hasSucceeded ? '0' : '—'
 
-    const timeLabel = scan
-      ? homeCopy.value.scannedAgo(formatRelativeTime(scan.finishedAt ?? scan.createdAt))
-      : homeCopy.value.noScansYet
+    const serverLatestAt =
+      typeof project.latestScanAt === 'string' && Number.isFinite(Date.parse(project.latestScanAt))
+        ? project.latestScanAt
+        : null
+    const lastScanAt = serverLatestAt ?? (scan ? (scan.finishedAt ?? scan.createdAt) : null)
+    const hasAnyScan = scanCount === null ? Boolean(scan) : scanCount > 0 || Boolean(scan)
 
-    const sortTime = scan
-      ? Date.parse(scan.finishedAt ?? scan.createdAt)
+    const timeLabel = lastScanAt && hasAnyScan
+      ? homeCopy.value.scannedAgo(formatRelativeTime(lastScanAt))
+      : hasAnyScan && serverHasScans
+        ? homeCopy.value.projectScanCount(scanCount ?? 0)
+        : homeCopy.value.noScansYet
+
+    const sortTime = lastScanAt && hasAnyScan
+      ? Date.parse(lastScanAt)
       : Date.parse(project.updated_at)
 
     return {
       project,
       scan,
+      scanCount,
+      latestScanId: latestScanIdForProject(project, scan),
       seed: hashString(project.id + project.name),
       sourceLine,
       healthKind,
@@ -784,9 +821,16 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="dash-card__foot">
-          <span class="dash-card__time">{{ card.timeLabel }}</span>
+          <span class="dash-card__time">
+            <span>{{ card.timeLabel }}</span>
+            <span
+              v-if="card.scanCount !== null && card.scanCount > 0"
+              class="dash-card__scan-count"
+              data-testid="project-scan-count"
+            > · {{ homeCopy.projectScanCount(card.scanCount) }}</span>
+          </span>
           <RouterLink
-            :to="projectGraphPath(locale, workspaceId, card.project.id)"
+            :to="projectGraphPath(locale, workspaceId, card.project.id, undefined, card.latestScanId ?? undefined)"
             class="dash-card__cta"
             data-testid="project-open-map"
           >

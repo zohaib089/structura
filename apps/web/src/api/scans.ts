@@ -155,6 +155,25 @@ export async function listScans(workspaceId: string): Promise<Scan[]> {
   return parseUniqueScans(result.scans)
 }
 
+/**
+ * GET /api/workspaces/:workspaceId/projects/:projectId/scans?limit=N
+ * Returns only the scans that belong to `projectId` (newest first). `limit` is an integer 1..100 (server default 25).
+ */
+export async function listProjectScans(workspaceId: string, projectId: string, limit?: number): Promise<Scan[]> {
+  let query = ''
+  if (limit !== undefined) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('limit must be an integer from 1 to 100.')
+    }
+    query = `?limit=${limit}`
+  }
+  const result = await requestJson(
+    `/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/scans${query}`
+  )
+  if (!Array.isArray(result.scans)) throw new Error('The scan response was invalid.')
+  return parseUniqueScans(result.scans)
+}
+
 export async function createGitScan(
   workspaceId: string,
   url: string,

@@ -53,6 +53,8 @@ export interface DashboardHomeMessages {
   openFindingsCta: string
   scannedAgo: (when: string) => string
   noScansYet: string
+  /** Localized scan count for a project card, e.g. "3 scans". */
+  projectScanCount: (count: number) => string
   sourceFolder: string
   sourceZip: string
   sourceRepo: string
@@ -143,6 +145,7 @@ const en: DashboardHomeMessages = {
   openFindingsCta: 'Open findings',
   scannedAgo: when => `Scanned ${when}`,
   noScansYet: 'No scans yet',
+  projectScanCount: count => `${count} ${count === 1 ? 'scan' : 'scans'}`,
   sourceFolder: 'folder',
   sourceZip: 'zip',
   sourceRepo: 'repo',
@@ -233,6 +236,7 @@ const pt: DashboardHomeMessages = {
   openFindingsCta: 'Ver achados',
   scannedAgo: when => `Analisado ${when}`,
   noScansYet: 'Sem análises ainda',
+  projectScanCount: count => `${count} ${count === 1 ? 'análise' : 'análises'}`,
   sourceFolder: 'pasta',
   sourceZip: 'zip',
   sourceRepo: 'repo',
@@ -323,6 +327,7 @@ const it: DashboardHomeMessages = {
   openFindingsCta: 'Apri risultati',
   scannedAgo: when => `Scansionato ${when}`,
   noScansYet: 'Nessuna scansione',
+  projectScanCount: count => `${count} ${count === 1 ? 'scansione' : 'scansioni'}`,
   sourceFolder: 'cartella',
   sourceZip: 'zip',
   sourceRepo: 'repo',
@@ -413,6 +418,7 @@ const fr: DashboardHomeMessages = {
   openFindingsCta: 'Voir les constats',
   scannedAgo: when => `Analysé ${when}`,
   noScansYet: 'Aucune analyse',
+  projectScanCount: count => `${count} ${count === 1 ? 'analyse' : 'analyses'}`,
   sourceFolder: 'dossier',
   sourceZip: 'zip',
   sourceRepo: 'dépôt',
@@ -503,6 +509,7 @@ const nl: DashboardHomeMessages = {
   openFindingsCta: 'Bevindingen openen',
   scannedAgo: when => `Gescand ${when}`,
   noScansYet: 'Nog geen scans',
+  projectScanCount: count => `${count} ${count === 1 ? 'scan' : 'scans'}`,
   sourceFolder: 'map',
   sourceZip: 'zip',
   sourceRepo: 'repo',
@@ -593,6 +600,7 @@ const es: DashboardHomeMessages = {
   openFindingsCta: 'Abrir hallazgos',
   scannedAgo: when => `Analizado ${when}`,
   noScansYet: 'Sin análisis aún',
+  projectScanCount: count => `${count} ${count === 1 ? 'análisis' : 'análisis'}`,
   sourceFolder: 'carpeta',
   sourceZip: 'zip',
   sourceRepo: 'repo',
@@ -681,6 +689,7 @@ const ja: DashboardHomeMessages = {
   openFindingsCta: '検出結果を開く',
   scannedAgo: when => `スキャン: ${when}`,
   noScansYet: 'まだスキャンがありません',
+  projectScanCount: count => `${count} 件のスキャン`,
   sourceFolder: 'フォルダ',
   sourceZip: 'zip',
   sourceRepo: 'リポジトリ',
@@ -769,6 +778,7 @@ const zhHans: DashboardHomeMessages = {
   openFindingsCta: '查看问题',
   scannedAgo: when => `扫描于 ${when}`,
   noScansYet: '暂无扫描',
+  projectScanCount: count => `${count} 次扫描`,
   sourceFolder: '文件夹',
   sourceZip: 'zip',
   sourceRepo: '仓库',
@@ -859,6 +869,7 @@ const hi: DashboardHomeMessages = {
   openFindingsCta: 'परिणाम खोलें',
   scannedAgo: when => `स्कैन: ${when}`,
   noScansYet: 'अभी कोई स्कैन नहीं',
+  projectScanCount: count => `${count} स्कैन`,
   sourceFolder: 'फ़ोल्डर',
   sourceZip: 'ज़िप',
   sourceRepo: 'रेपो',
@@ -949,6 +960,7 @@ const ur: DashboardHomeMessages = {
   openFindingsCta: 'نتائج کھولیں',
   scannedAgo: when => `اسکین: ${when}`,
   noScansYet: 'ابھی کوئی اسکین نہیں',
+  projectScanCount: count => `${count} اسکین`,
   sourceFolder: 'فولڈر',
   sourceZip: 'زپ',
   sourceRepo: 'ریپو',
