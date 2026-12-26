@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BaseEdge, type EdgeProps } from '@vue-flow/core'
+import { CANVAS_EDGE_SIGNALS_KEY } from '../edge-signals'
 import { computed, inject, ref, type Ref } from 'vue'
 import { EDGE_DASH, edgeClass, edgeStroke, edgeWidth } from '../edge-style'
 import type { EdgeVisual, OverviewEdgeModel, RadialEdgeRole } from '../overview'
@@ -45,6 +46,14 @@ const path = computed(() => {
 })
 /** Skip-column / back edges in the linear layout stay quiet until their file is selected or hovered. */
 const quiet = computed(() => props.data?.linear?.route === 'around' && !props.data?.emphasized && !props.selected)
+const signals = inject(CANVAS_EDGE_SIGNALS_KEY, null)
+const showSignal = computed(() => Boolean(signals?.pulses.value.has(props.id)) && !hiddenCross.value && !quiet.value)
+const healed = computed(() => Boolean(signals?.healed.value.has(props.id)))
+const signalDelay = computed(() => {
+  let hash = 0
+  for (let i = 0; i < props.id.length; i++) hash = (hash * 31 + props.id.charCodeAt(i)) >>> 0
+  return '-' + ((hash % 32) / 10) + 's'
+})
 const markerId = computed(() => `marker-${props.id}`)
 const flowing = computed(() => Boolean(props.data?.flowing) && visual.value !== 'unresolved')
 const style = computed(() => ({
@@ -62,7 +71,7 @@ const style = computed(() => ({
 
 <template>
   <g
-    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross }]"
+    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross, 'is-healed': healed }]"
     :data-provenance="data?.provenance"
     :data-resolved="data?.resolved ? 'true' : 'false'"
     :data-weight="String(data?.weight ?? 1)"
@@ -85,6 +94,17 @@ const style = computed(() => ({
       :label="showLabel ? (data?.label ?? '') : ''"
       :style="style"
       :marker-end="visual === 'unresolved' ? `url(#${markerId})` : undefined"
+    />
+    <g v-if="showSignal && path" class="edge-signal" aria-hidden="true" :style="{ '--signal-delay': signalDelay }">
+      <path class="edge-signal__halo" :d="path.path" pathLength="100" />
+      <path class="edge-signal__core" :d="path.path" pathLength="100" data-testid="workspace-edge-pulse" />
+    </g>
+    <path
+      v-if="healed && !hiddenCross && path"
+      class="edge-heal"
+      :d="path.path"
+      pathLength="100"
+      aria-hidden="true"
     />
   </g>
 </template>

@@ -1,0 +1,729 @@
+/* Redesign v2: Dashboard Workspace. */
+html .dash-shell .ws-page {
+  position: relative;
+  --ws-signal: #d6efff;
+  --ws-fixed: #55dfb0;
+  --ws-fixed-bg: rgb(52 211 153 / 0.13);
+  --ws-fixed-border: rgb(85 223 176 / 0.5);
+  --ws-critical: #ff6b8a;
+  --ws-high: #c4a1ff;
+  --ws-medium: #e9e45c;
+  --ws-low: #6cb6ff;
+}
+html[data-theme='light'] .dash-shell .ws-page {
+  --ws-signal: #1559c7;
+  --ws-fixed: #047857;
+  --ws-fixed-bg: #e7f8f0;
+  --ws-fixed-border: #6ee7b7;
+  --ws-critical: #be123c;
+  --ws-high: #6d28d9;
+  --ws-medium: #566000;
+  --ws-low: #1d4ed8;
+}
+
+html .dash-shell .ws-page .viewer .canvas.graph-surface,
+html .dash-shell .ws-page .viewer .canvas {
+  background:
+    radial-gradient(ellipse 42% 38% at 78% 88%, rgb(224 160 64 / 0.08), transparent 75%),
+    radial-gradient(ellipse 62% 70% at 46% 46%, #173463 0%, #102343 38%, #0a1426 72%, #070c16 100%);
+}
+html[data-theme='light'] .dash-shell .ws-page .viewer .canvas.graph-surface,
+html[data-theme='light'] .dash-shell .ws-page .viewer .canvas {
+  background:
+    radial-gradient(ellipse 42% 38% at 85% 90%, rgb(224 160 64 / 0.12), transparent 75%),
+    radial-gradient(ellipse 65% 70% at 46% 46%, #e3edfc 0%, #eef3fb 42%, #f8f6f0 100%);
+}
+html .dash-shell .ws-page .viewer .graph-surface {
+  --sev-critical-fg: var(--ws-critical);
+  --sev-high-fg: var(--ws-high);
+  --sev-medium-fg: var(--ws-medium);
+  --sev-low-fg: var(--ws-low);
+}
+
+/* Traveling signals follow the existing dependency paths without changing their provenance styles. */
+html .dash-shell .ws-page .edge-signal,
+html .dash-shell .ws-page .edge-signal path,
+html .dash-shell .ws-page .edge-heal {
+  pointer-events: none;
+}
+html .dash-shell .ws-page .edge-signal path {
+  fill: none;
+  stroke: var(--ws-signal);
+  stroke-linecap: round;
+  stroke-dasharray: 12 108;
+  stroke-dashoffset: 12;
+}
+html .dash-shell .ws-page .edge-signal__halo {
+  stroke-width: calc(8px * var(--graph-disc-scale, 1));
+  opacity: 0.18;
+}
+html .dash-shell .ws-page .edge-signal__core {
+  stroke-width: calc(2.8px * var(--graph-disc-scale, 1));
+  opacity: 0.96;
+}
+html .dash-shell .ws-page .edge-inferred .edge-signal path,
+html .dash-shell .ws-page .edge-mixed .edge-signal path {
+  stroke: #c4b5fd;
+}
+html[data-theme='light'] .dash-shell .ws-page .edge-inferred .edge-signal path,
+html[data-theme='light'] .dash-shell .ws-page .edge-mixed .edge-signal path {
+  stroke: #6d4ac4;
+}
+html .dash-shell .ws-page .canvas[data-path-active='true'] .vue-flow__edge:not(.is-path) .edge-signal {
+  opacity: 0.2;
+}
+html .dash-shell .ws-page .edge-heal {
+  fill: none;
+  stroke: var(--ws-fixed);
+  stroke-width: calc(2.4px * var(--graph-disc-scale, 1));
+  stroke-linecap: round;
+}
+html .dash-shell .ws-page .is-healed .edge-signal path {
+  stroke: var(--ws-fixed);
+}
+
+/* Controls */
+html .dash-shell .ws-page .graph-level-bar {
+  background: var(--v2-glass);
+  border-bottom-color: var(--v2-edge);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  backdrop-filter: var(--v2-blur);
+  -webkit-backdrop-filter: var(--v2-blur);
+  padding: 10px 16px;
+}
+html .dash-shell .ws-page :is(.graph-level-toggle, .graph-depth-buttons) {
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 10px;
+  background: var(--v2-glass-raised);
+  box-shadow: var(--v2-specular-sm);
+}
+html .dash-shell .ws-page :is(.graph-level-toggle, .graph-depth-buttons) button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--v2-text-secondary);
+  font-weight: 500;
+}
+html .dash-shell .ws-page :is(.graph-level-toggle, .graph-depth-buttons) button[aria-pressed='true'] {
+  background: var(--v2-active-bg);
+  color: var(--v2-amber-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-amber) 45%, transparent);
+}
+html .dash-shell .ws-page :is(.ws-graph-stats, .graph-depth-label) {
+  color: var(--v2-text-secondary);
+}
+html .dash-shell .ws-page :is(.graph-view-report, .graph-starter-config, .graph-crumb-back, .ws-open-inspector-btn, .ws-topbar__rescan, .ws-inspector__close) {
+  background: var(--v2-glass-raised);
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 8px;
+  color: var(--v2-text);
+  box-shadow: var(--v2-specular-sm);
+}
+html .dash-shell .ws-page .ws-open-inspector-btn__cnt {
+  color: var(--v2-amber-text);
+}
+html .dash-shell .ws-page .ws-view-tab {
+  color: var(--v2-text-secondary);
+  border-radius: 8px;
+}
+html .dash-shell .ws-page .ws-view-tab.is-active {
+  background: var(--v2-active-bg);
+  color: var(--v2-amber-text);
+  box-shadow: var(--v2-active-shadow);
+}
+
+html .dash-shell .ws-page .viewer :is(.floating-bar, .vue-flow__panel.zoom, .tour-chip) {
+  background: var(--v2-glass-raised);
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 13px;
+  box-shadow: var(--v2-specular);
+  backdrop-filter: var(--v2-blur);
+  -webkit-backdrop-filter: var(--v2-blur);
+  color: var(--v2-text);
+}
+html .dash-shell .ws-page .viewer .floating-bar :is(button, select) {
+  background: var(--v2-control);
+  color: var(--v2-text);
+  border-color: var(--v2-edge-strong);
+  font-weight: 500;
+}
+html .dash-shell .ws-page .viewer .floating-bar .layout-switch {
+  border-color: var(--v2-edge-strong);
+  border-radius: 8px;
+}
+html .dash-shell .ws-page .viewer .floating-bar button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--v2-amber) 20%, var(--v2-glass-solid));
+  color: var(--v2-amber-text);
+  border-color: color-mix(in srgb, var(--v2-amber) 55%, transparent);
+}
+html .dash-shell .ws-page .viewer .floating-bar .entry-prefix {
+  color: var(--v2-text-secondary);
+}
+html .dash-shell .ws-page .viewer .vue-flow__panel.zoom button {
+  color: var(--v2-text);
+  font-weight: 600;
+  border-color: var(--v2-edge-strong);
+  background: transparent;
+}
+html .dash-shell .ws-page .viewer :is(.floating-bar, .vue-flow__panel.zoom) button:hover:not(:disabled),
+html .dash-shell .ws-page :is(.graph-view-report, .graph-starter-config, .graph-crumb-back, .ws-open-inspector-btn, .ws-topbar__rescan, .ws-inspector__close):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--v2-amber) 14%, var(--v2-glass-solid));
+  color: var(--v2-text);
+  border-color: color-mix(in srgb, var(--v2-amber) 60%, var(--v2-edge-strong));
+}
+html .dash-shell .ws-page .viewer .floating-bar button[aria-pressed='true']:hover:not(:disabled) {
+  color: var(--v2-amber-text);
+}
+
+/* Plain-English legend gets its own well-spaced row. */
+html .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded .status {
+  background: var(--v2-glass-raised);
+  border-top: 1px solid var(--v2-edge-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  backdrop-filter: var(--v2-blur);
+  -webkit-backdrop-filter: var(--v2-blur);
+  color: var(--v2-text);
+  z-index: var(--z-graph-controls, 10);
+}
+@media (min-width: 641px) {
+  html .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded {
+    --viewer-statusbar-height: 4.75rem;
+  }
+  html .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded .status {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 7px 20px;
+    padding: 8px 16px;
+    overflow: auto;
+  }
+  html .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded .status::before {
+    content: '';
+    order: -1;
+    flex: 0 0 100%;
+    height: 0;
+    margin-block-start: -7px;
+  }
+  html .dash-shell .ws-page .viewer .status-edges,
+  html .dash-shell .ws-page .viewer .status-severity {
+    order: -2;
+    flex: 0 0 auto;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+  }
+  html .dash-shell .ws-page .viewer .status-severity {
+    padding-inline-start: 18px;
+    border-inline-start: 1px solid var(--v2-edge-strong);
+    gap: 6px 12px;
+  }
+  html:is([lang='ur'], [lang='hi']) .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded {
+    --viewer-statusbar-height: 6.5rem;
+  }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  html .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded {
+    --viewer-statusbar-height: 7rem;
+  }
+  html:is([lang='ur'], [lang='hi']) .dash-shell .ws-page .viewer.viewer-radial.viewer-embedded {
+    --viewer-statusbar-height: 9rem;
+  }
+}
+html .dash-shell .ws-page .viewer :is(.status-edges, .status-severity, .edge-key, .sev-key) {
+  color: var(--v2-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+html .dash-shell .ws-page .viewer .edge-key {
+  gap: 8px;
+  white-space: nowrap;
+}
+html .dash-shell .ws-page .viewer .edge-key__line {
+  flex: none;
+  inline-size: 28px;
+  color: #a9c2e3;
+  border-block-start-width: 2px;
+}
+html .dash-shell .ws-page .viewer .edge-key__line--unresolved {
+  border-block-start-width: 3px;
+}
+html[data-theme='light'] .dash-shell .ws-page .viewer .edge-key__line {
+  color: #294d7d;
+}
+html .dash-shell .ws-page .viewer :is(.status-radial, .status-pan, .status-budget) {
+  color: var(--v2-text-muted);
+}
+
+/* Findings and suggested fixes */
+html .dash-shell .ws-page :is(.ws-finding, .ws-fcard, .ws-stat-tile) {
+  position: relative;
+  background: var(--v2-glass);
+  border-color: var(--v2-edge);
+  border-radius: 14px;
+  box-shadow: var(--v2-specular-sm);
+  backdrop-filter: var(--v2-blur);
+  -webkit-backdrop-filter: var(--v2-blur);
+}
+html .dash-shell .ws-page .ws-finding.is-selected {
+  border-color: color-mix(in srgb, var(--v2-amber) 75%, transparent);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(224 160 64 / 0.08), transparent 55%),
+    var(--v2-glass-raised);
+  box-shadow: var(--v2-specular), 0 0 0 1px rgb(224 160 64 / 0.2);
+}
+html .dash-shell .ws-page :is(.ws-inspector__count, .ws-inspector__sub, .ws-finding__sub, .ws-inspector__steps, .ws-lbl, .ws-fcard__cat) {
+  color: var(--v2-text-muted);
+}
+html .dash-shell .ws-page .ws-inspector__title,
+html .dash-shell .ws-page .ws-finding__title {
+  color: var(--v2-text);
+}
+html .dash-shell .ws-page .ws-chip {
+  color: var(--v2-text-secondary);
+  border-color: var(--v2-edge-strong);
+  background: var(--v2-control);
+}
+html .dash-shell .ws-page .ws-chip.is-active {
+  color: var(--v2-amber-text);
+  background: var(--v2-active-bg);
+  border-color: color-mix(in srgb, var(--v2-amber) 55%, transparent);
+}
+html .dash-shell .ws-page .ws-why {
+  border-inline-start-color: var(--v2-edge-strong);
+}
+html .dash-shell .ws-page .ws-why p {
+  color: var(--v2-text-secondary);
+}
+html .dash-shell .ws-page .ws-fix {
+  position: relative;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--v2-edge);
+  border-radius: 11px;
+  background: var(--v2-control);
+}
+html .dash-shell .ws-page .ws-lbl--amber {
+  color: var(--v2-amber-text);
+}
+html .dash-shell .ws-page .ws-fix__desc {
+  color: var(--v2-text);
+}
+html .dash-shell .ws-page .ws-code {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+  padding-block: 6px;
+  border: 1px solid rgb(143 168 201 / 0.35);
+  border-radius: 8px;
+  background: #080d16;
+  color: #e6edf7;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+html .dash-shell .ws-page .ws-code .ws-code__ctx { color: #d0d8e5; }
+html .dash-shell .ws-page .ws-code .ws-code__del {
+  color: #ffb3c1;
+  background: rgb(244 63 94 / 0.16);
+  box-shadow: inset 3px 0 0 #fb7185;
+}
+html .dash-shell .ws-page .ws-code .ws-code__add {
+  color: #9af0cf;
+  background: rgb(16 185 129 / 0.16);
+  box-shadow: inset 3px 0 0 #34d399;
+}
+
+/* Distinct icon-and-word severities; amber remains reserved for selection. */
+html .dash-shell .ws-page .ws-sev {
+  gap: 5px;
+  font-weight: 600;
+  justify-self: start;
+}
+html .dash-shell .ws-page .ws-sev svg { flex: none; }
+html .dash-shell .ws-page .ws-sev--critical { --ws-sev: var(--ws-critical); }
+html .dash-shell .ws-page .ws-sev--high { --ws-sev: var(--ws-high); }
+html .dash-shell .ws-page .ws-sev--medium { --ws-sev: var(--ws-medium); }
+html .dash-shell .ws-page .ws-sev--low { --ws-sev: var(--ws-low); }
+html .dash-shell .ws-page .ws-sev--info { --ws-sev: var(--v2-text-secondary); }
+html .dash-shell .ws-page .ws-sev--fixed { --ws-sev: var(--ws-fixed); }
+html .dash-shell .ws-page .ws-sev {
+  color: var(--ws-sev, var(--v2-text));
+  background: color-mix(in srgb, var(--ws-sev, var(--v2-text)) 12%, var(--v2-glass-solid));
+  border: 1px solid color-mix(in srgb, var(--ws-sev, var(--v2-text)) 48%, transparent);
+}
+html .dash-shell .ws-page .ws-stat-tile--critical .ws-stat-tile__label { color: var(--ws-critical); }
+html .dash-shell .ws-page .ws-stat-tile--high .ws-stat-tile__label { color: var(--ws-high); }
+html .dash-shell .ws-page .ws-stat-tile--medium .ws-stat-tile__label { color: var(--ws-medium); }
+html .dash-shell .ws-page .ws-stat-tile--low .ws-stat-tile__label { color: var(--ws-low); }
+
+html .dash-shell .ws-page .ws-btn--ghost {
+  background: var(--v2-control);
+  border-color: var(--v2-edge-strong);
+  color: var(--v2-text);
+}
+html .dash-shell .ws-page .ws-btn--ghost:hover {
+  background: var(--v2-hover);
+  border-color: var(--v2-amber);
+}
+html .dash-shell .ws-page .ws-btn--primary {
+  background: #e6e8eb;
+  border-color: #e6e8eb;
+  color: #0b0d10;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 3px 10px rgb(0 0 0 / 0.18);
+}
+html[data-theme='light'] .dash-shell .ws-page .ws-btn--primary {
+  background: #1c2533;
+  border-color: #1c2533;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+html .dash-shell .ws-page .ws-btn.is-copied,
+html .dash-shell .ws-page .ws-btn.is-fixed-action {
+  background: var(--ws-fixed-bg);
+  border-color: var(--ws-fixed-border);
+  color: var(--ws-fixed);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 16px rgb(16 185 129 / 0.16);
+  opacity: 1;
+}
+html .dash-shell .ws-page :is(.ws-finding, .ws-fcard).is-fixed {
+  opacity: 1;
+  border-color: var(--ws-fixed-border);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgb(16 185 129 / 0.13), transparent 65%),
+    var(--v2-glass-raised);
+}
+html[dir='rtl'] .dash-shell .ws-page :is(.ws-finding, .ws-fcard).is-fixed {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(16 185 129 / 0.13), transparent 65%),
+    var(--v2-glass-raised);
+}
+html .dash-shell .ws-page .ws-fix:is(.is-copied, .is-fixed) {
+  border-color: var(--ws-fixed-border);
+}
+html[dir='rtl'] .dash-shell .ws-page .ws-step-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+html[dir='rtl'] .dash-shell .ws-page :is(.ws-inspector__close, .ws-open-inspector-btn) svg {
+  transform: scaleX(-1);
+}
+
+/* Volumetric scan progress */
+html .dash-shell .ws-page .ws-state-center {
+  background: var(--v2-atmosphere);
+}
+.ws-scan-progress {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: min(380px, 100%);
+  padding: 30px 28px;
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(45 91 164 / 0.38), transparent 68%),
+    radial-gradient(ellipse at 50% 100%, rgb(224 160 64 / 0.1), transparent 60%),
+    var(--v2-glass-raised);
+  box-shadow: var(--v2-specular);
+  backdrop-filter: var(--v2-blur);
+  -webkit-backdrop-filter: var(--v2-blur);
+  color: var(--v2-text);
+  text-align: center;
+}
+html[data-theme='light'] .ws-scan-progress {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(91 157 255 / 0.2), transparent 68%),
+    var(--v2-glass-raised);
+}
+.ws-scan-progress__orb {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgb(93 155 255 / 0.35));
+}
+.ws-scan-progress__ring {
+  fill: rgb(18 38 74 / 0.18);
+  stroke: var(--v2-edge-strong);
+  stroke-width: 1;
+}
+.ws-scan-progress__orbit {
+  fill: none;
+  stroke: #6cb6ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 32 12 8 14;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ws-scan-progress__hex {
+  fill: #12264a;
+  stroke: #8fa8c9;
+  stroke-width: 1.2;
+}
+.ws-scan-progress__core { fill: #e0a040; }
+.ws-scan-progress__content {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.ws-scan-progress__label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.ws-scan-progress__track {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--v2-text) 10%, transparent);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.ws-scan-progress__beam {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #5b9dff 35%, #e0a040 75%, transparent);
+  box-shadow: 0 0 14px rgb(93 155 255 / 0.7);
+}
+.ws-scan-overlay {
+  position: fixed;
+  inset-block-start: 76px;
+  inset-inline: 16px;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.ws-scan-progress--compact {
+  flex-direction: row;
+  width: min(440px, 100%);
+  padding: 12px 18px;
+  gap: 14px;
+  text-align: start;
+  border-radius: 14px;
+}
+.ws-scan-progress--compact .ws-scan-progress__orb { width: 40px; height: 40px; }
+.ws-scan-progress--compact .ws-scan-progress__content { gap: 7px; }
+
+/* The same volumetric treatment on the scan screens reached by Rescan. */
+html .local-scan .progress {
+  position: relative;
+  padding: 18px 20px;
+  border: 1px solid var(--v2-edge-strong);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgb(45 91 164 / 0.3), transparent 70%),
+    var(--v2-glass-raised);
+  box-shadow: var(--v2-specular);
+  color: var(--v2-text);
+}
+html[data-theme='light'] .local-scan .progress { background: var(--v2-glass-raised); }
+html .local-scan .progress .meter {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--v2-text) 10%, transparent);
+}
+html .local-scan .progress .meter::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--v2-text) 10%, transparent);
+  border-radius: 999px;
+}
+html .local-scan .progress .meter::-webkit-progress-value {
+  background: linear-gradient(90deg, #5b9dff, #e0a040);
+  border-radius: 999px;
+}
+html .local-scan .progress .meter::-moz-progress-bar {
+  background: linear-gradient(90deg, #5b9dff, #e0a040);
+  border-radius: 999px;
+}
+html .dash-shell .dash-home .dash-drop__scan-status {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(45 91 164 / 0.28), transparent 75%),
+    var(--v2-glass-raised);
+  box-shadow: var(--v2-specular);
+}
+html .dash-shell .dash-home .dash-drop__scan-status::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #5b9dff, #e0a040, transparent);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html .dash-shell .ws-page .edge-signal path {
+    animation: ws-signal-travel 3.2s linear infinite;
+    animation-delay: var(--signal-delay, 0s);
+  }
+  html .dash-shell .ws-page .edge-heal {
+    animation: ws-edge-heal 1.1s var(--v2-ease) both;
+  }
+  .ws-scan-progress__orbit { animation: ws-scan-spin 2.4s linear infinite; }
+  .ws-scan-progress__core {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ws-scan-core 1.8s ease-in-out infinite;
+  }
+  .ws-scan-progress__beam,
+  html .dash-shell .dash-home .dash-drop__scan-status::after {
+    animation: ws-scan-beam 1.6s var(--v2-ease) infinite;
+  }
+  html[dir='rtl'] .ws-scan-progress__beam,
+  html[dir='rtl'] .dash-shell .dash-home .dash-drop__scan-status::after {
+    animation-name: ws-scan-beam-rtl;
+  }
+  html .dash-shell .ws-page :is(.ws-btn, .ws-chip, .graph-level-toggle button, .graph-depth-buttons button, .graph-view-report, .graph-starter-config, .ws-topbar__rescan, .floating-bar button, .zoom button) {
+    transition:
+      transform var(--v2-duration-fast) var(--v2-ease),
+      background-color var(--v2-duration-fast) var(--v2-ease),
+      border-color var(--v2-duration-fast) var(--v2-ease),
+      box-shadow var(--v2-duration-fast) var(--v2-ease);
+  }
+  html .dash-shell .ws-page :is(.ws-btn, .ws-chip, .graph-level-toggle button, .graph-depth-buttons button, .ws-topbar__rescan, .floating-bar button, .zoom button):active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  html .dash-shell .ws-page .ws-finding__detail {
+    animation: ws-detail-in var(--v2-duration) var(--v2-ease) both;
+  }
+  html .dash-shell .ws-page :is(.ws-finding, .ws-fcard).is-fixed {
+    animation: ws-finding-heal 1.1s var(--v2-ease) both;
+  }
+  html .dash-shell .ws-page :is(.ws-finding, .ws-fcard).is-copied .ws-fix {
+    animation: ws-copy-confirm 0.8s var(--v2-ease) both;
+  }
+  html .dash-shell .ws-page .ws-sev--fixed,
+  html .dash-shell .ws-page .ws-btn.is-copied svg {
+    animation: ws-confirm-pop 0.35s var(--v2-ease) both;
+  }
+  html .dash-shell .ws-page .ws-topbar__rescan .is-spin {
+    animation: ws-scan-spin 1s linear infinite;
+  }
+}
+@keyframes ws-signal-travel {
+  from { stroke-dashoffset: 12; }
+  to { stroke-dashoffset: -108; }
+}
+@keyframes ws-edge-heal {
+  from { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0.4; }
+  to { stroke-dasharray: 100; stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes ws-scan-spin { to { transform: rotate(360deg); } }
+@keyframes ws-scan-core {
+  0%, 100% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+@keyframes ws-scan-beam {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(225%); }
+}
+@keyframes ws-scan-beam-rtl {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-225%); }
+}
+@keyframes ws-detail-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ws-finding-heal {
+  0% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0.65), inset 0 0 36px rgb(52 211 153 / 0.22); }
+  100% { box-shadow: var(--v2-specular-sm); }
+}
+@keyframes ws-copy-confirm {
+  0% { box-shadow: 0 0 0 3px rgb(52 211 153 / 0.4); }
+  100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); }
+}
+@keyframes ws-confirm-pop {
+  from { opacity: 0.3; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+
+html .dash-shell .ws-page :is(button, a, select, summary):focus-visible {
+  outline: 2px solid var(--v2-amber);
+  outline-offset: 2px;
+}
+html .dash-shell .ws-page .viewer .vue-flow__panel.zoom button:focus-visible {
+  outline-offset: -3px;
+}
+
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page,
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page *,
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .ws-scan-progress * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page :is(
+  p, span, a, button, label, li, dd, dt, h1, h2, h3, strong, select
+):not(.ws-code, .ws-code *),
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .ws-scan-progress__label {
+  line-height: 1.7 !important;
+}
+html[lang='ur'] .dash-shell .ws-page :is(
+  p, span, a, button, label, li, dd, dt, h1, h2, h3, strong, select
+):not(.ws-code, .ws-code *),
+html[lang='ur'] .ws-scan-progress__label {
+  line-height: 1.9 !important;
+}
+html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page :is(
+  .ws-sev, .ws-btn, .ws-chip, .ws-view-tab, .graph-level-toggle button
+) {
+  height: auto;
+  padding-block: 4px;
+}
+html:is([lang='ur'], [lang='hi']) .dash-shell .ws-page .viewer :is(.status-edges, .edge-key) {
+  white-space: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .dash-shell .ws-page .edge-signal { display: none; }
+  html .dash-shell .ws-page *,
+  html .dash-shell .ws-page *::before,
+  html .dash-shell .ws-page *::after,
+  .ws-scan-progress *,
+  html .dash-shell .dash-home .dash-drop__scan-status::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ws-scan-progress__beam,
+  html .dash-shell .dash-home .dash-drop__scan-status::after {
+    width: 100%;
+    transform: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html .dash-shell .ws-page :is(.floating-bar, .vue-flow__panel.zoom, .tour-chip, .status, .graph-level-bar, .ws-finding, .ws-fcard),
+  .ws-scan-progress {
+    background: var(--v2-glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Keep the map and its legend inside the desktop viewport when translated headers grow. */
+@media (min-width: 1025px) and (min-height: 600px) {
+  html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page:has(.ws-map-shell) {
+    height: 100vh;
+    min-height: 0;
+  }
+  html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .dash-shell .ws-page .ws-map-shell {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}

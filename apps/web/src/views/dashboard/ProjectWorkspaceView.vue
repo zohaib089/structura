@@ -2,7 +2,9 @@
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import '../../viewer/viewer-base.css'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
+import { EDGE_SIGNALS_KEY } from '../../viewer/edge-signals'
+import WorkspaceScanProgress from '../../components/dashboard/workspace/WorkspaceScanProgress.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { PanelRightOpen, Sparkles } from '@lucide/vue'
@@ -58,7 +60,6 @@ import WorkspaceInspectorDrawer from '../../components/dashboard/workspace/Works
 import WorkspaceFindingsView from '../../components/dashboard/workspace/WorkspaceFindingsView.vue'
 import WorkspaceHistoryView from '../../components/dashboard/workspace/WorkspaceHistoryView.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import HexLoader from '../../components/ui/HexLoader.vue'
 import InlineAlert from '../../components/ui/InlineAlert.vue'
 import NucleusOrbitalArt from '../../components/dashboard/NucleusOrbitalArt.vue'
 
@@ -105,6 +106,11 @@ const fixedIds = ref<Set<string>>(new Set())
 const copiedId = ref<string | null>(null)
 const focusedFilePath = ref<string | null>(null)
 const rescanning = ref(false)
+provide(EDGE_SIGNALS_KEY, {
+  fixedFiles: computed(() => new Set(
+    workspaceFindings.value.filter(item => fixedIds.value.has(item.id)).map(item => item.finding.file)
+  ))
+})
 
 const MODULE_DEPTHS = [1, 2, 3] as const
 type ModuleDepth = (typeof MODULE_DEPTHS)[number]
@@ -528,8 +534,16 @@ onMounted(() => {
       </template>
     </WorkspaceTopBar>
 
+    <div
+      v-if="rescanning && !(loading && !graphDocument)"
+      class="ws-scan-overlay"
+      role="status"
+    >
+      <WorkspaceScanProgress compact :label="copy.rescanToast" />
+    </div>
+
     <div v-if="loading && !graphDocument" class="ws-state-center" role="status" :aria-label="copy.loadingWorkspace" data-testid="workspace-loading">
-      <HexLoader :label="copy.loadingWorkspace" />
+      <WorkspaceScanProgress :label="rescanning ? copy.rescanToast : copy.loadingWorkspace" />
     </div>
 
     <div v-else-if="loadError" class="ws-state-center" data-testid="workspace-error">

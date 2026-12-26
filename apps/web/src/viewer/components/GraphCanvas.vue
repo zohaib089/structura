@@ -3,7 +3,8 @@ import { hotPathBetween } from '../hot-path'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
 import { VueFlow, type Edge, type Node } from '@vue-flow/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { CANVAS_EDGE_SIGNALS_KEY, EDGE_SIGNALS_KEY } from '../edge-signals'
 import { GRAPH_DISC_SCALE_KEY, GRAPH_ZOOM_KEY } from '../edge-trim'
 import { FLOW_EDGE_TYPE, FLOW_NODE_TYPE } from '../caps'
 import { motionMs, prefersReducedMotion } from '../motion'
@@ -132,6 +133,33 @@ const fitFrame = ref<InstanceType<typeof FitFrame> | null>(null)
 provide(GRAPH_DISC_SCALE_KEY, ref(1))
 provide(GRAPH_ZOOM_KEY, ref(1))
 const zoomPad = ref<InstanceType<typeof ZoomPad> | null>(null)
+const workspaceSignals = inject(EDGE_SIGNALS_KEY, null)
+if (workspaceSignals) {
+  // Bound continuous animation work on large maps while keeping selected links animated.
+  const pulses = computed<ReadonlySet<string>>(() => {
+    const ids = new Set<string>()
+    for (const edge of props.edges) {
+      if (edge.visual === 'unresolved') continue
+      const active = Boolean(
+        (props.selectedId && (edge.source === props.selectedId || edge.target === props.selectedId)) ||
+        (hoverId.value && (edge.source === hoverId.value || edge.target === hoverId.value))
+      )
+      if (ids.size < 160 || active) ids.add(edge.id)
+    }
+    return ids
+  })
+  const healed = computed<ReadonlySet<string>>(() => {
+    const files = workspaceSignals.fixedFiles.value
+    const ids = new Set<string>()
+    if (files.size === 0) return ids
+    const sources = new Set(props.nodes.filter(node => files.has(node.path)).map(node => node.id))
+    for (const edge of props.edges) {
+      if (sources.has(edge.source)) ids.add(edge.id)
+    }
+    return ids
+  })
+  provide(CANVAS_EDGE_SIGNALS_KEY, { pulses, healed })
+}
 
 function getViewport() {
   return fitFrame.value?.getViewport() ?? null
