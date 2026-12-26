@@ -447,6 +447,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
           :key="(guideProps.data?.radii ?? []).map((r: number) => Math.round(r)).join('-')"
           :ring-count="guideProps.data?.ringCount ?? 0"
           :radii="guideProps.data?.radii ?? []"
+          :living="Boolean(workspaceSignals)"
           :half-captions="guideCaptions"
           :stacked-captions="isPhoneCanvas(rootWidth)"
         />

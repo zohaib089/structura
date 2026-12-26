@@ -214,6 +214,14 @@ for (const theme of ['dark', 'light'] as const) {
     expect(motion.samePath).toBe(true)
     await expect.poll(() => pulse.evaluate(el => getComputedStyle(el).strokeDashoffset)).not.toBe(motion.offset)
 
+    const living = workspace.getByTestId('workspace-living-nucleus')
+    await expect(living).toBeAttached()
+    const orbits = living.locator('.living-nucleus__orbit')
+    await expect(orbits).toHaveCount(2)
+    await expect(orbits.first()).toHaveCSS('animation-name', /^living-nucleus-orbit/)
+    await expect(living.locator('.living-nucleus__halo')).toHaveCSS('animation-name', /^living-nucleus-core/)
+    await expect(living).toHaveCSS('pointer-events', 'none')
+
     const legend = workspace.getByTestId('edge-style-legend')
     await expect(legend).toBeVisible()
     for (const label of ['Found in the code', 'Likely', "Couldn't confirm"]) {
@@ -261,6 +269,8 @@ for (const theme of ['dark', 'light'] as const) {
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(pulse).toBeHidden()
+    await expect.poll(() => living.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+    await expect(living.locator('.living-nucleus__halo')).toBeVisible()
     await expect(workspace.locator('.vue-flow__edge-path').first()).toBeVisible()
   })
 }

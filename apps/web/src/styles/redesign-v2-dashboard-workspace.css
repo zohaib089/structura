@@ -50,12 +50,13 @@ html .dash-shell .ws-page .edge-signal path {
   fill: none;
   stroke: var(--ws-signal);
   stroke-linecap: round;
-  stroke-dasharray: 12 108;
+  stroke-dasharray: 12 38;
   stroke-dashoffset: 12;
 }
 html .dash-shell .ws-page .edge-signal__halo {
-  stroke-width: calc(8px * var(--graph-disc-scale, 1));
-  opacity: 0.18;
+  stroke-width: calc(9px * var(--graph-disc-scale, 1));
+  stroke-dasharray: 20 30;
+  opacity: 0.24;
 }
 html .dash-shell .ws-page .edge-signal__core {
   stroke-width: calc(2.8px * var(--graph-disc-scale, 1));
@@ -570,7 +571,7 @@ html .dash-shell .dash-home .dash-drop__scan-status::after {
 
 @media (prefers-reduced-motion: no-preference) {
   html .dash-shell .ws-page .edge-signal path {
-    animation: ws-signal-travel 3.2s linear infinite;
+    animation: ws-signal-travel 2.4s linear infinite;
     animation-delay: var(--signal-delay, 0s);
   }
   html .dash-shell .ws-page .edge-heal {
@@ -619,7 +620,7 @@ html .dash-shell .dash-home .dash-drop__scan-status::after {
 }
 @keyframes ws-signal-travel {
   from { stroke-dashoffset: 12; }
-  to { stroke-dashoffset: -108; }
+  to { stroke-dashoffset: -38; }
 }
 @keyframes ws-edge-heal {
   from { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0.4; }
@@ -726,4 +727,19 @@ html:is([lang='ur'], [lang='hi']) .dash-shell .ws-page .viewer :is(.status-edges
     flex: 1 1 0;
     min-height: 0;
   }
+}
+
+/* Living Nucleus: light-theme palette and mirrored orbit direction. */
+html[data-theme='light'] .dash-shell .ws-page .living-nucleus {
+  --living-amber: #b87512;
+  --living-sapphire: #2563c7;
+  --living-mint: #07866a;
+  --living-guide: #5276aa;
+}
+html[data-theme='light'] .dash-shell .ws-page .living-nucleus__amber { stop-opacity: 0.3; }
+html[data-theme='light'] .dash-shell .ws-page .living-nucleus__sapphire { stop-color: #5276aa; stop-opacity: 0.22; }
+html[data-theme='light'] .dash-shell .ws-page .living-nucleus__fade { stop-color: #5276aa; }
+@media (prefers-reduced-motion: no-preference) {
+  html[dir='rtl'] .dash-shell .ws-page .living-nucleus__orbit { animation-direction: reverse; }
+  html[dir='rtl'] .dash-shell .ws-page .living-nucleus__orbit--reverse { animation-direction: normal; }
 }
