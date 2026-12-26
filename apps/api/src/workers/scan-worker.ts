@@ -225,7 +225,10 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
           // It is signed only when the operator sets the receipt key; the key is never stored or logged.
           const receiptKey = process.env[`${ENV_PREFIX}RECEIPT_KEY`]
           // Workspace atlasmith.yml rules apply only when the repo has no root config of its own.
-          workspaceRules = await prepareWorkspaceRulesConfig(dependencies.query, String(scan.workspace_id), scanId, sourceRoot)
+          workspaceRules = await prepareWorkspaceRulesConfig(
+            dependencies.query, String(scan.workspace_id), scanId, sourceRoot, undefined,
+            typeof scan.project_id === 'string' ? scan.project_id : null
+          )
           const output = await runScan(sourceRoot, {
             ...(workspaceRules.configPath ? { configPath: workspaceRules.configPath } : {}),
             noCache: true,
@@ -408,7 +411,7 @@ export async function recoverWorkspaceScansOnStartup(dependencies: ScanWorkerDep
 async function loadScan(query: WorkspaceQuery, scanId: string): Promise<(WorkspaceScanRecord & { upload_payload?: string | null }) | null> {
   const result = await query(
     `SELECT id, workspace_id, requested_by, source, source_url, source_branch, upload_payload, status, step, error_message,
-            graph_json, report_json, created_at, updated_at, started_at, finished_at
+            graph_json, report_json, created_at, updated_at, started_at, finished_at, project_id
      FROM workspace_scans
      WHERE id = $1`,
     [scanId]

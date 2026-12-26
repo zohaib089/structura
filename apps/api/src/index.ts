@@ -23,6 +23,7 @@ import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
 import { registerPlanRoutes } from './routes/plan-routes.js'
 import { registerUsageRoutes } from './routes/usage-routes.js'
 import { registerWorkspaceRulesRoutes } from './routes/workspace-rules-routes.js'
+import { registerProjectRulesRoutes } from './routes/project-rules-routes.js'
 import { registerWebhookRoutes } from './routes/webhook-routes.js'
 import { registerBillingRoutes } from './routes/billing-routes.js'
 import { billingConfigFromEnv } from './config/billing.js'
@@ -100,6 +101,7 @@ const billingConfig = billingConfigFromEnv()
 registerPlanRoutes(app, workspaceDatabase, undefined, billingConfig)
 registerUsageRoutes(app, workspaceDatabase)
 registerWorkspaceRulesRoutes(app, workspaceDatabase)
+registerProjectRulesRoutes(app, workspaceDatabase)
 registerWebhookRoutes(app, workspaceDatabase)
 registerBillingRoutes(app, workspaceDatabase, {
   config: billingConfig,

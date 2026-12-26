@@ -33,17 +33,28 @@ export async function prepareWorkspaceRulesConfig(
   workspaceId: string,
   scanId: string,
   rootDir: string,
-  warn: RulesWarningLogger = entry => console.warn(JSON.stringify(entry))
+  warn: RulesWarningLogger = entry => console.warn(JSON.stringify(entry)),
+  projectId: string | null = null
 ): Promise<WorkspaceRulesScanConfig> {
   try {
     if (await isRegularFile(join(rootDir, CONFIG_FILE))) return { cleanup: noop }
-    const row = (await query('SELECT rules_yaml FROM workspace_architecture_rules WHERE workspace_id = $1', [workspaceId])).rows[0]
+    // The engine only auto-detects atlasmith.yml, so point it at a root .atlasmith.yml explicitly.
+    const hidden = join(rootDir, `.${CONFIG_FILE}`)
+    if (await isRegularFile(hidden)) return { configPath: hidden, cleanup: noop }
+    let projectRow: Record<string, unknown> | undefined
+    if (projectId) {
+      projectRow = (await query(
+        'SELECT rules_yaml FROM project_architecture_rules WHERE project_id = $1 AND workspace_id = $2',
+        [projectId, workspaceId]
+      )).rows[0]
+    }
+    const row = projectRow ?? (await query('SELECT rules_yaml FROM workspace_architecture_rules WHERE workspace_id = $1', [workspaceId])).rows[0]
     const yaml = row?.rules_yaml
     if (typeof yaml !== 'string' || !yaml.trim()) return { cleanup: noop }
     try {
       if (!loadArchitectureFromYaml(yaml, CONFIG_FILE)) throw new Error('no architecture section')
     } catch {
-      warn({ event: 'workspace_rules.invalid', workspaceId, scanId })
+      warn({ event: projectRow ? 'project_rules.invalid' : 'workspace_rules.invalid', workspaceId, scanId })
       return { cleanup: noop }
     }
     const cacheDir = join(rootDir, '.cache')
