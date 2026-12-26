@@ -18,6 +18,7 @@ import {
   UserMinus,
   FileX,
   Webhook,
+  KeyRound,
   Settings2,
   Trash2
 } from '@lucide/vue'
@@ -111,6 +112,7 @@ const actionTones: Record<WorkspaceAuditAction, ActivityTone> = {
   'webhook.created': 'success',
   'webhook.updated': 'brand',
   'webhook.deleted': 'danger',
+  'webhook.secret_rotated': 'warning',
   'project.rules.updated': 'brand',
   'project.rules.cleared': 'warning'
 }
@@ -160,6 +162,7 @@ const actionIcons: Record<WorkspaceAuditAction, Component> = {
   'webhook.created': Webhook,
   'webhook.updated': Settings2,
   'webhook.deleted': Trash2,
+  'webhook.secret_rotated': KeyRound,
   'project.rules.updated': FolderCog,
   'project.rules.cleared': FolderSync
 }

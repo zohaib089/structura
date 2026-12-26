@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /** Workspace Settings: owner/admin-only notification webhooks. Signing secrets live only in component memory. */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { AlertCircle, Check, Clock, Copy, KeyRound, RefreshCw, Send, Trash2, Webhook } from '@lucide/vue'
+import { AlertCircle, Check, Clock, Copy, Folder, KeyRound, RefreshCw, Send, Trash2, Webhook } from '@lucide/vue'
 import {
   createWorkspaceWebhook,
   deleteWorkspaceWebhook,
   listWebhookDeliveries,
   listWorkspaceWebhooks,
   redeliverWebhookDelivery,
+  rotateWorkspaceWebhookSecret,
   testWorkspaceWebhook,
   updateWorkspaceWebhook,
   WEBHOOK_EVENTS,
@@ -18,6 +19,8 @@ import {
   type WebhookSubscriptionEvent,
   type WorkspaceWebhook
 } from '../../api/workspace-webhooks'
+import WebhookProjectPicker from './WebhookProjectPicker.vue'
+import { listProjects, type Project } from '../../services/workspaces'
 import InlineSpinner from '../ui/InlineSpinner.vue'
 import Skeleton from '../ui/Skeleton.vue'
 import { useToast } from '../../composables/useToast'
@@ -46,9 +49,19 @@ const submitted = ref(false)
 const creating = ref(false)
 const createError = ref<WebhookMessageKey | null>(null)
 const actionError = ref<WebhookMessageKey | null>(null)
-const secret = ref<{ id: string; name: string; value: string } | null>(null)
+const secret = ref<{ id: string; name: string; value: string; rotated?: boolean } | null>(null)
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
-const busy = ref<Record<string, 'toggle' | 'test' | 'delete' | 'redeliver'>>({})
+type BusyAction = 'toggle' | 'test' | 'delete' | 'redeliver' | 'scope' | 'rotate'
+const busy = ref<Record<string, BusyAction>>({})
+const projects = ref<Project[]>([])
+const projectsLoading = ref(false)
+const projectsError = ref(false)
+const createProjects = ref<string[]>([])
+const scopeEditor = ref<{ id: string; projectIds: string[]; error: WebhookMessageKey | null } | null>(null)
+const rotatingConfirmId = ref<string | null>(null)
+const rotateError = ref<{ id: string; key: WebhookMessageKey } | null>(null)
+const rotating = computed(() => Object.values(busy.value).includes('rotate'))
+const secretBlocked = computed(() => !!secret.value || rotating.value || creating.value)
 const confirmingId = ref<string | null>(null)
 const historyId = ref<string | null>(null)
 const history = ref<WebhookDelivery[]>([])
@@ -72,6 +85,8 @@ function errorKey(error: unknown): WebhookMessageKey {
     case 'INVALID_WEBHOOK_URL': return 'errUrl'
     case 'INVALID_WEBHOOK_NAME': return 'errName'
     case 'INVALID_WEBHOOK_EVENTS': return 'errEvents'
+    case 'PROJECT_NOT_FOUND':
+    case 'INVALID_WEBHOOK_PROJECTS': return 'errProjectMissing'
     case 'FORBIDDEN': return 'errForbidden'
     case 'SIGNED_OUT': return 'errSignedOut'
     case 'NOT_FOUND': return 'errNotFound'
@@ -168,6 +183,13 @@ async function load() {
   webhooks.value = []
   dismissSecret()
   confirmingId.value = null
+  rotatingConfirmId.value = null
+  rotateError.value = null
+  scopeEditor.value = null
+  projects.value = []
+  projectsLoading.value = false
+  projectsError.value = false
+  createProjects.value = []
   busy.value = {}
   creating.value = false
   loadError.value = null
@@ -188,7 +210,9 @@ async function load() {
   if (!canManage.value || !props.workspaceId) return
   loading.value = true
   try {
-    const result = await listWorkspaceWebhooks(props.workspaceId)
+    const pending = listWorkspaceWebhooks(props.workspaceId)
+    void loadProjects()
+    const result = await pending
     if (current === generation) webhooks.value = result
   } catch (error) {
     if (current === generation) {
@@ -206,8 +230,27 @@ onBeforeUnmount(() => {
   dismissSecret()
 })
 
+async function loadProjects() {
+  if (!canManage.value || !props.workspaceId) return
+  const current = generation
+  projectsLoading.value = true
+  projectsError.value = false
+  try {
+    const result = await listProjects(props.workspaceId)
+    if (current === generation) projects.value = result
+  } catch {
+    if (current === generation) projectsError.value = true
+  } finally {
+    if (current === generation) projectsLoading.value = false
+  }
+}
+
+function projectName(id: string): string | undefined {
+  return projects.value.find(project => project.id === id)?.name
+}
+
 async function create() {
-  if (!canManage.value || creating.value || loading.value || secret.value) return
+  if (!canManage.value || creating.value || loading.value || secret.value || rotating.value) return
   submitted.value = true
   createError.value = null
   if (validationErrors.value.length) return
@@ -217,7 +260,8 @@ async function create() {
     const result = await createWorkspaceWebhook(props.workspaceId, {
       name: name.value.trim(),
       url: url.value.trim(),
-      events: WEBHOOK_EVENTS.filter(event => events.value.includes(event))
+      events: WEBHOOK_EVENTS.filter(event => events.value.includes(event)),
+      ...(createProjects.value.length ? { projectIds: [...createProjects.value] } : {})
     })
     if (current !== generation) return
     webhooks.value = [result.webhook, ...webhooks.value.filter(hook => hook.id !== result.webhook.id)]
@@ -226,6 +270,7 @@ async function create() {
     name.value = ''
     url.value = ''
     events.value = ['scan.completed']
+    createProjects.value = []
     submitted.value = false
     notify('success', 'created')
   } catch (error) {
@@ -248,7 +293,7 @@ async function copySecret() {
   }
 }
 
-function setBusy(id: string, state: 'toggle' | 'test' | 'delete' | 'redeliver' | null) {
+function setBusy(id: string, state: BusyAction | null) {
   const next = { ...busy.value }
   if (state) next[id] = state
   else delete next[id]
@@ -309,6 +354,70 @@ async function sendTest(hook: WorkspaceWebhook) {
     if (current !== generation) return
     actionError.value = errorKey(error)
     notify('error', 'testError')
+  } finally {
+    if (current === generation) setBusy(hook.id, null)
+  }
+}
+
+function editScope(hook: WorkspaceWebhook) {
+  if (!canManage.value || busy.value[hook.id]) return
+  if (scopeEditor.value?.id === hook.id) {
+    scopeEditor.value = null
+    return
+  }
+  if (scopeEditor.value && busy.value[scopeEditor.value.id] === 'scope') return
+  rotatingConfirmId.value = null
+  confirmingId.value = null
+  scopeEditor.value = { id: hook.id, projectIds: [...hook.projectIds], error: null }
+}
+
+async function saveScope(hook: WorkspaceWebhook) {
+  const editor = scopeEditor.value
+  if (!canManage.value || busy.value[hook.id] || !editor || editor.id !== hook.id) return
+  const current = generation
+  editor.error = null
+  setBusy(hook.id, 'scope')
+  try {
+    const updated = await updateWorkspaceWebhook(props.workspaceId, hook.id, { projectIds: [...editor.projectIds] })
+    if (current !== generation) return
+    patchLocal(hook.id, { projectIds: updated.projectIds, updatedAt: updated.updatedAt })
+    scopeEditor.value = null
+    notify('success', 'projectsSaved')
+  } catch (error) {
+    if (current !== generation) return
+    const key = errorKey(error)
+    editor.error = key
+    notify('error', key)
+  } finally {
+    if (current === generation) setBusy(hook.id, null)
+  }
+}
+
+function askRotate(hook: WorkspaceWebhook) {
+  if (!canManage.value || busy.value[hook.id] || secretBlocked.value) return
+  confirmingId.value = null
+  rotateError.value = null
+  rotatingConfirmId.value = hook.id
+}
+
+async function rotateSecret(hook: WorkspaceWebhook) {
+  if (!canManage.value || busy.value[hook.id] || secretBlocked.value || rotatingConfirmId.value !== hook.id) return
+  const current = generation
+  rotateError.value = null
+  setBusy(hook.id, 'rotate')
+  try {
+    const result = await rotateWorkspaceWebhookSecret(props.workspaceId, hook.id)
+    if (current !== generation) return
+    patchLocal(hook.id, { secretPrefix: result.webhook.secretPrefix, updatedAt: result.webhook.updatedAt })
+    secret.value = { id: hook.id, name: hook.name, value: result.secret, rotated: true }
+    copyState.value = 'idle'
+    rotatingConfirmId.value = null
+    notify('success', 'rotatedToast')
+  } catch (error) {
+    if (current !== generation) return
+    const key = error instanceof WorkspaceWebhooksApiError && error.status === 429 ? 'errRotateRate' : errorKey(error)
+    rotateError.value = { id: hook.id, key }
+    notify('error', key)
   } finally {
     if (current === generation) setBusy(hook.id, null)
   }
@@ -442,6 +551,8 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
             autocomplete="off" spellcheck="false" />
         </label>
       </div>
+      <WebhookProjectPicker v-model="createProjects" :projects="projects" :locale="locale" prefix="webhook-create-scope"
+        optional :disabled="creating" :loading="projectsLoading" :error="projectsError" @retry="loadProjects" />
       <div class="hooks__form-bottom">
         <fieldset class="hooks__events">
           <legend>{{ copy.events }}</legend>
@@ -451,7 +562,7 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
           </label>
         </fieldset>
         <button type="submit" class="hooks__btn hooks__btn--primary am-cta-sheen" data-testid="webhook-create"
-          :disabled="creating || loading || !!secret" :aria-busy="creating">
+          :disabled="creating || loading || !!secret || rotating" :aria-busy="creating">
           <InlineSpinner v-if="creating" />{{ creating ? copy.creating : copy.create }}
         </button>
       </div>
@@ -463,8 +574,8 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
 
     <div v-if="secret" class="hooks__secret" role="status" data-testid="webhook-secret-banner">
       <div class="hooks__secret-head">
-        <strong><KeyRound :size="16" aria-hidden="true" />{{ copy.secretTitle }} · <bdi>{{ secret.name }}</bdi></strong>
-        <span class="hooks__warning">{{ copy.secretWarning }}</span>
+        <strong><KeyRound :size="16" aria-hidden="true" />{{ secret.rotated ? copy.rotatedTitle : copy.secretTitle }} · <bdi>{{ secret.name }}</bdi></strong>
+        <span class="hooks__warning">{{ secret.rotated ? copy.rotatedWarning : copy.secretWarning }}</span>
       </div>
       <div class="hooks__secret-row">
         <bdi dir="ltr" class="hooks__secret-value"><code data-testid="webhook-secret">{{ secret.value }}</code></bdi>
@@ -524,11 +635,56 @@ async function redeliver(hook: WorkspaceWebhook, delivery: WebhookDelivery) {
               :aria-expanded="historyId === hook.id" :aria-controls="historyId === hook.id ? 'webhook-history-' + hook.id : undefined" @click="toggleHistory(hook.id)">
               <Clock :size="14" aria-hidden="true" />{{ copy.history }}
             </button>
+            <button v-if="canManage" type="button" class="hooks__btn" data-testid="webhook-rotate"
+              :disabled="!!busy[hook.id] || secretBlocked" :title="secret ? copy.secretPending : undefined"
+              :aria-expanded="rotatingConfirmId === hook.id" @click="askRotate(hook)">
+              <KeyRound :size="14" aria-hidden="true" />{{ copy.rotate }}
+            </button>
             <button type="button" class="hooks__btn hooks__btn--danger" data-testid="webhook-delete"
-              :disabled="!!busy[hook.id]" @click="confirmingId = hook.id">
+              :disabled="!!busy[hook.id]" @click="confirmingId = hook.id; rotatingConfirmId = null">
               <Trash2 :size="14" aria-hidden="true" />{{ copy.delete }}
             </button>
           </div>
+        </div>
+        <div class="hooks__scope" data-testid="webhook-scope">
+          <span class="hooks__scope-label"><Folder :size="14" aria-hidden="true" />{{ copy.projects }}</span>
+          <span v-if="hook.projectIds.length === 0" class="hooks__pill hooks__scope-chip" data-testid="webhook-scope-all">{{ copy.allProjects }}</span>
+          <template v-else>
+            <span v-for="id in hook.projectIds" :key="id" class="hooks__pill hooks__scope-chip" data-testid="webhook-scope-project">
+              <bdi v-if="projectName(id) !== undefined">{{ projectName(id) }}</bdi>
+              <bdi v-else dir="ltr">{{ id }}</bdi>
+            </span>
+          </template>
+          <button v-if="canManage" type="button" class="hooks__btn hooks__btn--ghost hooks__scope-edit" data-testid="webhook-edit-projects"
+            :aria-label="copy.editProjects + ': ' + hook.name" :aria-expanded="scopeEditor?.id === hook.id"
+            :disabled="!!busy[hook.id] || (!!scopeEditor && busy[scopeEditor.id] === 'scope')" @click="editScope(hook)">
+            {{ copy.editProjects }}
+          </button>
+        </div>
+        <div v-if="canManage && scopeEditor?.id === hook.id" class="hooks__scope-editor" data-testid="webhook-scope-editor">
+          <WebhookProjectPicker v-model="scopeEditor.projectIds" :projects="projects" :locale="locale" prefix="webhook-edit-scope"
+            :disabled="busy[hook.id] === 'scope'" :loading="projectsLoading" :error="projectsError" @retry="loadProjects" />
+          <p v-if="scopeEditor.error" class="hooks__error" role="alert" data-testid="webhook-scope-error">{{ copy[scopeEditor.error] }}</p>
+          <div class="hooks__scope-actions">
+            <button type="button" class="hooks__btn hooks__btn--primary hooks__btn--compact" data-testid="webhook-scope-save"
+              :disabled="!!busy[hook.id]" :aria-busy="busy[hook.id] === 'scope'" @click="saveScope(hook)">
+              <InlineSpinner v-if="busy[hook.id] === 'scope'" />{{ busy[hook.id] === 'scope' ? copy.savingProjects : copy.saveProjects }}
+            </button>
+            <button type="button" class="hooks__btn hooks__btn--ghost" data-testid="webhook-scope-cancel"
+              :disabled="busy[hook.id] === 'scope'" @click="scopeEditor = null">{{ copy.cancel }}</button>
+          </div>
+        </div>
+        <div v-if="canManage && rotatingConfirmId === hook.id" class="hooks__confirm hooks__confirm--rotate" role="group"
+          :aria-label="copy.rotate" data-testid="webhook-rotate-confirm">
+          <span class="hooks__confirm-text">{{ copy.rotateConfirm }}</span>
+          <button type="button" class="hooks__btn hooks__btn--primary hooks__btn--compact" data-testid="webhook-rotate-yes"
+            :disabled="!!busy[hook.id] || secretBlocked" :aria-busy="busy[hook.id] === 'rotate'" @click="rotateSecret(hook)">
+            <InlineSpinner v-if="busy[hook.id] === 'rotate'" />{{ busy[hook.id] === 'rotate' ? copy.rotating : copy.confirmRotate }}
+          </button>
+          <button type="button" class="hooks__btn hooks__btn--ghost" data-testid="webhook-rotate-cancel"
+            :disabled="busy[hook.id] === 'rotate'" @click="rotatingConfirmId = null; rotateError = null">{{ copy.cancel }}</button>
+          <p v-if="secret" class="hooks__muted hooks__confirm-full">{{ copy.secretPending }}</p>
+          <p v-if="rotateError?.id === hook.id" class="hooks__error hooks__confirm-full" role="alert" data-testid="webhook-rotate-error">{{ copy[rotateError.key] }}</p>
         </div>
         <div v-if="confirmingId === hook.id" class="hooks__confirm" data-testid="webhook-delete-confirm">
           <span>{{ copy.deleteConfirm }}</span>
@@ -679,6 +835,17 @@ html[data-theme='light'] .hooks {
 .hooks__delivery-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--hook-fail); font-size: 0.75rem; overflow-wrap: anywhere; }
 .hooks__delivery-error svg { flex: none; margin-block-start: 0.2em; }
 .hooks bdi[dir='ltr'] { unicode-bidi: isolate; direction: ltr; }
+.hooks__scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.hooks__scope-label { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--color-text-secondary); }
+.hooks__scope-label svg { color: var(--hook-gold); flex: none; }
+.hooks__scope-chip { max-inline-size: 100%; overflow-wrap: anywhere; border-color: color-mix(in srgb, #d4a853 50%, var(--color-border-strong)); background: color-mix(in srgb, #d4a853 10%, var(--color-surface)); color: var(--hook-gold); font-weight: 500; }
+.hooks__scope-edit { margin-inline-start: auto; min-block-size: 1.75rem; }
+.hooks__scope-editor { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid color-mix(in srgb, #d4a853 35%, var(--color-border)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--color-canvas) 65%, var(--color-surface)); }
+.hooks__scope-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hooks__btn.hooks__btn--compact { min-block-size: 2rem; padding-inline: var(--space-3); }
+.hooks__confirm--rotate { padding: var(--space-3); border: 1px solid color-mix(in srgb, #d4a853 55%, var(--color-border)); border-radius: var(--r-sm); background: color-mix(in srgb, #d4a853 8%, transparent); }
+.hooks__confirm-text { flex: 1 1 18rem; }
+.hooks__confirm-full { flex-basis: 100%; }
 .hooks__muted { margin: 0; color: var(--color-text-secondary); }
 .hooks-list-enter-active, .hooks-list-leave-active, .hooks-list-move { transition: opacity 0.18s ease, transform 0.18s ease; }
 .hooks-list-enter-from, .hooks-list-leave-to { opacity: 0; transform: translateY(4px); }
@@ -704,4 +871,6 @@ html[data-theme='light'] .hooks {
 :root[lang='ur'] .hooks__badge { line-height: 1.9; }
 :root[lang='hi'] .hooks__history :is(h4, span, p, time, button),
 :root[lang='hi'] .hooks__badge { line-height: 1.7; }
+:root[lang='ur'] .hooks :is(.hooks__scope, .hooks__scope *, .hooks__scope-editor, .hooks__confirm, .hooks__confirm *, .hooks__secret, .hooks__secret *, .hooks__actions button) { line-height: 1.9; }
+:root[lang='hi'] .hooks :is(.hooks__scope, .hooks__scope *, .hooks__scope-editor, .hooks__confirm, .hooks__confirm *, .hooks__secret, .hooks__secret *, .hooks__actions button) { line-height: 1.7; }
 </style>
