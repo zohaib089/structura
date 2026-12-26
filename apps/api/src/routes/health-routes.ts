@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { WorkspaceDatabase } from '../db/types.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
-import { loadProjectHealthHistory, loadWorkspaceHealth } from '../services/workspace-health.js'
+import { formatWorkspaceHealthCsv, loadProjectHealthHistory, loadWorkspaceHealth } from '../services/workspace-health.js'
 import { hasProjectAccess } from '../services/project-access.js'
 import { PROJECT_NOT_FOUND } from '../services/project-ownership.js'
 
@@ -59,6 +59,27 @@ export function registerHealthRoutes(app: FastifyInstance, database: WorkspaceDa
     const viewer = await healthViewer(database, request.headers.authorization, workspaceId, reply)
     if (!viewer) return reply
     return { success: true, ...await loadWorkspaceHealth(database.query, workspaceId, viewer) }
+  })
+
+  /** GET /api/workspaces/:workspaceId/health/export?format=csv|json (default csv). */
+  app.get<{ Params: { workspaceId: string }; Querystring: { format?: string } }>('/api/workspaces/:workspaceId/health/export', async (request, reply) => {
+    const { workspaceId } = request.params
+    const viewer = await healthViewer(database, request.headers.authorization, workspaceId, reply)
+    if (!viewer) return reply
+    const format = request.query.format === undefined ? 'csv' : request.query.format
+    if (format !== 'csv' && format !== 'json') {
+      return reply.code(400).send({ success: false, code: 'INVALID_FORMAT', message: 'format must be csv or json.' })
+    }
+    const health = await loadWorkspaceHealth(database.query, workspaceId, viewer)
+    reply.header('Content-Disposition', `attachment; filename="atlasmith-workspace-health.${format}"`)
+    if (format === 'json') {
+      return reply
+        .header('Content-Type', 'application/json; charset=utf-8')
+        .send(JSON.stringify({ exportedAt: new Date().toISOString(), workspaceId, totals: health.totals, projects: health.projects }))
+    }
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .send(formatWorkspaceHealthCsv(health.projects))
   })
 
   /** GET .../projects/:projectId/health-history?limit=1..30 (default 10): succeeded scans, oldest to newest. */
