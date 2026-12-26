@@ -33,6 +33,7 @@ import ReportFindingsTab from './report/ReportFindingsTab.vue'
 import ReportGraph from './report/ReportGraph.vue'
 import ReportHeader from './report/ReportHeader.vue'
 import ReportHistory from './report/ReportHistory.vue'
+import ProjectHealthHistoryCard from './report/ProjectHealthHistoryCard.vue'
 import ReportImprovements from './report/ReportImprovements.vue'
 import ReportSummary from './report/ReportSummary.vue'
 import ScanDriftCard from './report/ScanDriftCard.vue'
@@ -270,19 +271,26 @@ function showAllFindings() {
         @retry="emit('retryGraph')"
       />
 
-      <ReportHistory
-        v-else-if="activeTab === 'history'"
-        :history="report.history"
-        :git-insight="report.gitInsight"
-        :findings="historyFindings"
-        :messages="messages"
-        :tab-label="messages.tabHistory"
-        :graph-href="graphHref"
-        :workspace-id="workspaceId"
-        :project-id="projectId"
-        :locale="locale"
-        :fix-suggestions="fixSuggestions"
-      />
+      <template v-else-if="activeTab === 'history'">
+        <ProjectHealthHistoryCard
+          :locale="locale"
+          :workspace-id="workspaceId"
+          :project-id="scan?.projectId || projectId"
+          :refresh-key="JSON.stringify([scanId, (scans ?? []).filter(s => s.status === 'succeeded').map(s => s.id)])"
+        />
+        <ReportHistory
+          :history="report.history"
+          :git-insight="report.gitInsight"
+          :findings="historyFindings"
+          :messages="messages"
+          :tab-label="messages.tabHistory"
+          :graph-href="graphHref"
+          :workspace-id="workspaceId"
+          :project-id="projectId"
+          :locale="locale"
+          :fix-suggestions="fixSuggestions"
+        />
+      </template>
     </div>
   </section>
 </template>
