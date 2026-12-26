@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import type { ScanStatus, ScanStep, WorkspaceScanRecord } from './scan-contracts.js'
 import { replaceScanFileMeta } from '../services/scan-file-meta.js'
 import type { WorkspaceQuery } from '../db/types.js'
+import { prepareWorkspaceRulesConfig, type WorkspaceRulesScanConfig } from '../services/workspace-rules-scan.js'
 import {
   claimScanJob,
   closeClaimedScanJob,
@@ -188,6 +189,7 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
   }
 
   let cleanupSource: (() => Promise<void>) | undefined
+  let workspaceRules: WorkspaceRulesScanConfig | undefined
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -221,7 +223,10 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
           // The receipt (hashes only, no contents) is kept in the database, never written next to the clone.
           // It is signed only when the operator sets the receipt key; the key is never stored or logged.
           const receiptKey = process.env[`${ENV_PREFIX}RECEIPT_KEY`]
+          // Workspace atlasmith.yml rules apply only when the repo has no root config of its own.
+          workspaceRules = await prepareWorkspaceRulesConfig(dependencies.query, String(scan.workspace_id), scanId, sourceRoot)
           const output = await runScan(sourceRoot, {
+            ...(workspaceRules.configPath ? { configPath: workspaceRules.configPath } : {}),
             noCache: true,
             limits: { jobs: 1 },
             docSummaries: false,
@@ -274,6 +279,7 @@ async function runWorkspaceScan(scanId: string, dependencies: ScanWorkerDependen
     await failScanSafely(dependencies.query, scanId, error, now)
   } finally {
     runningAbortControllers.delete(scanId)
+    await workspaceRules?.cleanup()
     await cleanupSource?.()
   }
 }
