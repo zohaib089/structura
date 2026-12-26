@@ -635,6 +635,21 @@ const migrations: Migration[] = [
         'project.rules.updated', 'project.rules.cleared'
       ));
     `
+  },
+  {
+    version: '030_webhook_project_filter',
+    sql: `
+      ALTER TABLE workspace_webhooks ADD COLUMN IF NOT EXISTS project_ids TEXT[];
+      ALTER TABLE audit_events DROP CONSTRAINT IF EXISTS audit_events_action_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_action_check CHECK (action IN (
+        'member.invited', 'invite.revoked', 'invite.accepted', 'member.role_changed', 'member.removed',
+        'ownership.transferred', 'project.access_changed', 'share_link.created', 'share_link.revoked',
+        'digest_settings.updated', 'digest.test_sent', 'api_token.created', 'api_token.revoked',
+        'project.created', 'project.deleted', 'scan.created', 'scan.deleted',
+        'rules.updated', 'rules.cleared', 'webhook.created', 'webhook.updated', 'webhook.deleted',
+        'project.rules.updated', 'project.rules.cleared', 'webhook.secret_rotated'
+      ));
+    `
   }
 ]
 
