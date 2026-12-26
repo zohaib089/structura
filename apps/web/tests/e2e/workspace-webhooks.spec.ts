@@ -184,7 +184,7 @@ test('owner creates, copies, tests, pauses and deletes a webhook', async ({ page
   await expect(row.getByTestId('webhook-toggle')).toHaveAttribute('aria-checked', 'true')
 
   await row.getByTestId('webhook-history').click()
-  await expect(row.getByTestId('webhook-history-panel')).toContainText('No delivery history available.')
+  await expect(row.getByTestId('webhook-history-panel')).toContainText('No deliveries yet.')
 
   await banner.getByTestId('webhook-dismiss').click()
   await expect(banner).toHaveCount(0)

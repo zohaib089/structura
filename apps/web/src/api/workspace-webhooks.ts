@@ -44,19 +44,21 @@ export interface WebhookDelivery extends WebhookDeliveryResult {
   webhookId: string
   event: string
   payload: unknown
-  durationMs: number
+  durationMs: number | null
   createdAt: string | null
 }
 
 export class WorkspaceWebhooksApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly retryAfterSeconds: number | null
 
-  constructor(message: string, status: number, code: string) {
+  constructor(message: string, status: number, code: string, retryAfterSeconds: number | null = null) {
     super(message)
     this.name = 'WorkspaceWebhooksApiError'
     this.status = status
     this.code = code
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -65,6 +67,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function errorCode(status: number, payload: unknown): string {
+  // Test deliveries and redeliveries share a limiter; the API returns 429 without a code.
+  if (status === 429) return 'RATE_LIMITED'
   if (isRecord(payload) && typeof payload.code === 'string' && payload.code) return payload.code
   // The current API reports validation failures as 400 responses without a code.
   if (status === 400) {
@@ -106,7 +110,9 @@ async function request(workspaceId: string, method: 'GET' | 'POST' | 'PATCH' | '
     const message = isRecord(payload) && typeof payload.message === 'string'
       ? payload.message
       : `Webhook request failed with status ${response.status}.`
-    throw new WorkspaceWebhooksApiError(message, response.status, errorCode(response.status, payload))
+    const retryAfter = (response.headers?.get('retry-after') ?? '').trim()
+    const seconds = /^\d+$/.test(retryAfter) ? Number(retryAfter) : null
+    throw new WorkspaceWebhooksApiError(message, response.status, errorCode(response.status, payload), seconds)
   }
   return payload
 }
@@ -136,7 +142,7 @@ function parseWebhook(value: unknown): WorkspaceWebhook {
 }
 
 function parseDelivery(value: unknown): WebhookDelivery {
-  if (!isRecord(value) || typeof value.id !== 'string') return invalidResponse()
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.webhookId !== 'string' || typeof value.event !== 'string' || typeof value.delivered !== 'boolean') return invalidResponse()
   return {
     id: value.id,
     webhookId: str(value.webhookId) ?? '',
@@ -144,7 +150,7 @@ function parseDelivery(value: unknown): WebhookDelivery {
     payload: value.payload ?? null,
     delivered: value.delivered === true,
     statusCode: num(value.statusCode),
-    durationMs: num(value.durationMs) ?? 0,
+    durationMs: typeof value.durationMs === 'number' && Number.isFinite(value.durationMs) && value.durationMs >= 0 ? value.durationMs : null,
     error: str(value.error),
     createdAt: str(value.createdAt)
   }
@@ -183,11 +189,18 @@ export async function testWorkspaceWebhook(workspaceId: string, webhookId: strin
 }
 
 /** Delivery history is optional on servers that have not deployed it yet. */
-export async function listWebhookDeliveries(workspaceId: string, webhookId: string): Promise<WebhookDelivery[]> {
+export async function listWebhookDeliveries(workspaceId: string, webhookId: string, limit?: number): Promise<WebhookDelivery[]> {
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 50)) {
+    throw new RangeError('limit must be an integer from 1 to 50.')
+  }
   try {
-    const payload = await request(workspaceId, 'GET', `${hookPath(webhookId)}/deliveries`)
+    const payload = await request(workspaceId, 'GET', `${hookPath(webhookId)}/deliveries${limit === undefined ? '' : `?limit=${limit}`}`)
     if (!isRecord(payload) || !Array.isArray(payload.deliveries)) return invalidResponse()
-    return payload.deliveries.map(parseDelivery)
+    return payload.deliveries.map(value => {
+      const delivery = parseDelivery(value)
+      if (delivery.webhookId !== webhookId) return invalidResponse()
+      return delivery
+    })
   } catch (error) {
     if (error instanceof WorkspaceWebhooksApiError && error.status === 404) return []
     throw error
@@ -198,7 +211,9 @@ export async function redeliverWebhookDelivery(workspaceId: string, webhookId: s
   try {
     const payload = await request(workspaceId, 'POST', `${hookPath(webhookId)}/deliveries/${encodeURIComponent(deliveryId)}/redeliver`)
     if (!isRecord(payload)) return invalidResponse()
-    return parseDelivery(payload.delivery)
+    const delivery = parseDelivery(payload.delivery)
+    if (delivery.webhookId !== webhookId) return invalidResponse()
+    return delivery
   } catch (error) {
     if (error instanceof WorkspaceWebhooksApiError && error.status === 404) return null
     throw error

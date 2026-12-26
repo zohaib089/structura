@@ -313,7 +313,7 @@ describe('WorkspaceWebhooksSection', () => {
     const wrapper = await render()
     await wrapper.get(tid('webhook-history')).trigger('click')
     await flushPromises()
-    expect(wrapper.get(tid('webhook-history-panel')).text()).toContain('No delivery history available.')
+    expect(wrapper.get(tid('webhook-history-panel')).text()).toContain('No deliveries yet.')
   })
 
   it.each(['member', ''])('hides webhook management from non-admin role "%s"', async role => {
@@ -382,5 +382,114 @@ describe('webhook localization and activity', () => {
       expect(wrapper.get(`${tid('activity-action-filter')} option[value="${action}"]`).text()).toBe(badge)
       expect(row.text()).not.toContain(action)
     }
+  })
+})
+
+describe('webhook delivery history and redelivery', () => {
+  const failed = { ...delivery, id: 'delivery-2', event: 'rules.violation', delivered: false, statusCode: 502, durationMs: 340, error: 'Endpoint responded with HTTP 502.', createdAt: '2026-12-19T10:00:00.000Z' }
+  const network = { ...delivery, id: 'delivery-3', event: 'webhook.test', delivered: false, statusCode: null, durationMs: 0, error: 'Delivery timed out.', createdAt: '2026-12-18T10:00:00.000Z' }
+
+  function historyServer(initial: Array<Record<string, unknown>>, redeliver: () => Promise<Response>) {
+    fetchMock.mockImplementation((input: string, init: RequestInit = {}) => {
+      if (input === BASE + '/hook-1/deliveries') return Promise.resolve(json(200, { success: true, deliveries: initial }))
+      if (input.endsWith('/redeliver')) return redeliver()
+      return server(input, init)
+    })
+  }
+
+  it('maps the delivery contract and rate-limit response', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, deliveries: [delivery, failed, network] }))
+    expect(await listWebhookDeliveries('ws-1', 'hook-1', 50)).toEqual([delivery, failed, network])
+    expect(fetchMock.mock.calls[0][0]).toBe(BASE + '/hook-1/deliveries?limit=50')
+    await expect(listWebhookDeliveries('ws-1', 'hook-1', 51)).rejects.toBeInstanceOf(RangeError)
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ success: false, message: 'Too many webhook tests. Try again later.' }), {
+      status: 429, headers: { 'content-type': 'application/json', 'retry-after': '120' }
+    }))
+    await expect(redeliverWebhookDelivery('ws-1', 'hook-1', 'delivery-1')).rejects.toMatchObject({
+      status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 120
+    })
+
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, delivery: { ...delivery, webhookId: 'other-hook' } }))
+    await expect(redeliverWebhookDelivery('ws-1', 'hook-1', 'delivery-1')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    fetchMock.mockResolvedValueOnce(json(500, { success: false, message: 'Webhook redelivery could not be recorded.' }))
+    await expect(redeliverWebhookDelivery('ws-1', 'hook-1', 'delivery-1')).rejects.toMatchObject({ status: 500 })
+  })
+
+  it('renders deliveries and prepends a redelivery without reloading history', async () => {
+    let finish!: (response: Response) => void
+    historyServer([delivery, failed, network], () => new Promise<Response>(resolve => { finish = resolve }))
+    const wrapper = await render()
+    await wrapper.get(tid('webhook-history')).trigger('click')
+    await flushPromises()
+    const rows = () => wrapper.findAll(tid('webhook-delivery-row'))
+    expect(rows().map(row => row.get(tid('delivery-event')).text())).toEqual(['Scan completed', 'Architecture rule violation', 'Test ping'])
+    expect(rows()[0]!.get(tid('delivery-status')).classes()).toContain('hooks__badge--ok')
+    expect(rows()[1]!.get(tid('delivery-status')).text()).toBe('502')
+    expect(rows()[1]!.get(tid('delivery-status')).classes()).toContain('hooks__badge--fail')
+    expect(rows()[1]!.get(tid('delivery-error')).text()).toBe('Delivery failed')
+    expect(rows()[1]!.get(tid('delivery-duration')).text()).toBe('340 ms')
+    expect(rows()[2]!.get(tid('delivery-status')).text()).toBe('Network error')
+    expect(rows()[2]!.get(tid('delivery-duration')).text()).toBe('0 ms')
+    expect(rows()[2]!.get(tid('delivery-error')).text()).toBe('Delivery timed out.')
+    expect(rows()[0]!.get('time').attributes('datetime')).toBe(delivery.createdAt)
+
+    await rows()[1]!.get(tid('webhook-redeliver')).trigger('click')
+    expect(rows()[1]!.get(tid('webhook-redeliver')).attributes('disabled')).toBeDefined()
+    expect(rows()[1]!.get(tid('webhook-redeliver')).find(tid('inline-spinner')).exists()).toBe(true)
+    expect(rows()[0]!.get(tid('webhook-redeliver')).find(tid('inline-spinner')).exists()).toBe(false)
+
+    finish(json(200, { success: true, delivery: { ...delivery, id: 'delivery-new', event: 'rules.violation', createdAt: '2026-12-26T09:00:00.000Z' } }))
+    await flushPromises()
+    expect(rows().map(row => row.attributes('data-delivery-id'))).toEqual(['delivery-new', 'delivery-1', 'delivery-2', 'delivery-3'])
+    expect(wrapper.get(tid('webhook-status')).text()).toBe('200 OK')
+    expect(wrapper.get(tid('webhook-delivery')).get('time').attributes('datetime')).toBe('2026-12-26T09:00:00.000Z')
+    expect(toastTitles()).toContain('Delivery resent')
+    expect(fetchMock.mock.calls.filter(call => call[0] === BASE + '/hook-1/deliveries')).toHaveLength(1)
+  })
+
+  it('shows an inline error and toast when redelivery is rate limited', async () => {
+    historyServer([delivery], async () => json(429, { success: false, message: 'Too many webhook tests. Try again later.' }))
+    const wrapper = await render()
+    await wrapper.get(tid('webhook-history')).trigger('click')
+    await flushPromises()
+    await wrapper.get(tid('webhook-redeliver')).trigger('click')
+    await flushPromises()
+    const message = webhookMessages('en').errRedeliverRate
+    expect(wrapper.get(tid('webhook-redeliver-error')).text()).toBe(message)
+    expect(toastTitles()).toContain(message)
+    expect(wrapper.findAll(tid('webhook-delivery-row'))).toHaveLength(1)
+    expect(wrapper.get(tid('webhook-redeliver')).attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows a clean empty history', async () => {
+    historyServer([], async () => json(500, { success: false }))
+    const wrapper = await render()
+    await wrapper.get(tid('webhook-history')).trigger('click')
+    await flushPromises()
+    expect(wrapper.get(tid('webhook-history-empty')).text()).toBe('No deliveries yet.')
+  })
+
+  it.each(locales)('%s localizes delivery history and isolates technical values', async locale => {
+    historyServer([
+      delivery,
+      { ...failed, event: 'architecture.rule_violation' },
+      { ...network, event: 'test', statusCode: 0 }
+    ], async () => json(429, { success: false, message: 'Too many webhook tests. Try again later.' }))
+    const wrapper = await render('owner', locale)
+    await wrapper.get(tid('webhook-history')).trigger('click')
+    await flushPromises()
+    const m = webhookMessages(locale)
+    const rows = wrapper.findAll(tid('webhook-delivery-row'))
+    expect(rows.map(row => row.get(tid('delivery-event')).text())).toEqual([m.scanCompleted, m.violation, m.testPing])
+    expect(rows[0]!.get(tid('delivery-status')).get('bdi').attributes('dir')).toBe('ltr')
+    expect(rows[0]!.get(tid('delivery-duration')).get('bdi').attributes('dir')).toBe('ltr')
+    expect(rows[2]!.get(tid('delivery-status')).text()).toBe(m.networkError)
+    if (locale !== 'en') {
+      for (const key of ['testPing', 'networkError', 'redelivering', 'errRedeliverRate', 'errTimeout', 'noHistory'] as const) {
+        expect(m[key]).not.toBe(webhookMessages('en')[key])
+      }
+    }
+    expect(m.errRedeliverRate.length).toBeLessThanOrEqual(60)
   })
 })
