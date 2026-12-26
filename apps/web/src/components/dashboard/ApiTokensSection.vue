@@ -1,14 +1,17 @@
 <script setup lang="ts">
 /** Workspace Settings: owner/admin-only CI/API tokens (create, copy once, list, revoke). Never uses v-html. */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { RefreshCw } from '@lucide/vue'
 import {
   API_TOKEN_EXPIRY_PRESETS,
   API_TOKEN_LABEL_MAX,
   API_TOKEN_SCOPES,
+  ApiTokenError,
   createApiToken,
   deriveApiTokenStatus,
   listApiTokens,
   revokeApiToken,
+  rotateWorkspaceApiToken,
   type ApiTokenExpiry,
   type ApiTokenScope,
   type ApiTokenStatus,
@@ -47,6 +50,18 @@ const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 const confirmingId = ref<string | null>(null)
 const revokingId = ref<string | null>(null)
 const revokeError = ref('')
+const rotateConfirmId = ref<string | null>(null)
+const rotatingId = ref<string | null>(null)
+const rotateErrors = ref<Record<string, 'rotateError' | 'rotateRevokedError' | 'rotateExpiredError'>>({})
+const revealedByRotation = ref(false)
+let generation = 0
+const mutationBusy = computed(() => Boolean(rotatingId.value || revokingId.value || creating.value))
+
+function clearRotateError(id: string) {
+  const next = { ...rotateErrors.value }
+  delete next[id]
+  rotateErrors.value = next
+}
 
 const EXPIRY_KEY: Record<string, keyof ApiTokenMessages> = { '30': 'expiry30', '90': 'expiry90', '365': 'expiry365', null: 'expiryNever' }
 const expiryOptions = computed(() => API_TOKEN_EXPIRY_PRESETS.map(v => ({ value: v, label: copy.value[EXPIRY_KEY[String(v)]] })))
@@ -62,7 +77,7 @@ const statusOf = (token: ApiTokenSummary): ApiTokenStatus => token.status === 'a
 const trimmedLabel = computed(() => label.value.trim())
 const labelInvalid = computed(() => !trimmedLabel.value || trimmedLabel.value.length > API_TOKEN_LABEL_MAX)
 const scopesInvalid = computed(() => scopes.value.length === 0)
-const canSubmit = computed(() => !labelInvalid.value && !scopesInvalid.value && !creating.value)
+const canSubmit = computed(() => !labelInvalid.value && !scopesInvalid.value && !creating.value && !rotatingId.value)
 
 const dateFmt = computed(() => new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium' }))
 function when(value: string | null) {
@@ -75,10 +90,16 @@ const toast = useToast()
 const shared = computed(() => dashboardMessages(props.locale))
 
 async function load() {
+  generation++
   tokens.value = []
   created.value = null
+  revealedByRotation.value = false
+  copyState.value = 'idle'
   confirmingId.value = null
   revokeError.value = ''
+  rotateConfirmId.value = null
+  rotatingId.value = null
+  rotateErrors.value = {}
   if (!canManage.value || !props.workspaceId) return
   loading.value = true
   loadError.value = ''
@@ -91,6 +112,10 @@ async function load() {
   }
 }
 watch(() => [props.workspaceId, canManage.value], load, { immediate: true })
+onBeforeUnmount(() => {
+  generation++
+  created.value = null
+})
 
 async function create() {
   touched.value = true
@@ -100,6 +125,7 @@ async function create() {
   try {
     const token = await createApiToken(props.workspaceId, { label: trimmedLabel.value, expiresInDays: expiresInDays.value, scopes: scopes.value })
     created.value = token
+    revealedByRotation.value = false
     copyState.value = 'idle'
     const { token: _raw, ...summary } = token
     tokens.value = [summary, ...tokens.value.filter(t => t.id !== token.id)]
@@ -125,12 +151,13 @@ async function copyToken() {
 }
 
 async function revoke(id: string) {
-  if (!canManage.value || revokingId.value) return
+  if (!canManage.value || revokingId.value || rotatingId.value) return
   revokingId.value = id
   revokeError.value = ''
   try {
     const updated = await revokeApiToken(props.workspaceId, id)
     tokens.value = tokens.value.map(t => (t.id === id ? updated : t))
+    if (created.value?.id === id) created.value = null
     confirmingId.value = null
     toast.success(shared.value.toastTokenRevoked, { dismissLabel: shared.value.toastDismiss })
   } catch {
@@ -138,6 +165,80 @@ async function revoke(id: string) {
     toast.error(copy.value.revokeError, { dismissLabel: shared.value.toastDismiss })
   } finally {
     revokingId.value = null
+  }
+}
+
+function openRevoke(id: string) {
+  if (mutationBusy.value) return
+  rotateConfirmId.value = null
+  confirmingId.value = id
+}
+
+async function openRotate(id: string) {
+  if (!canManage.value || mutationBusy.value) return
+  const token = tokens.value.find(t => t.id === id)
+  if (!token || statusOf(token) !== 'active') return
+  confirmingId.value = null
+  clearRotateError(id)
+  rotateConfirmId.value = id
+  await nextTick()
+  const row = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="api-token-row"]')).find(el => el.dataset.tokenId === id)
+  row?.querySelector<HTMLButtonElement>('[data-testid="api-token-rotate-cancel"]')?.focus()
+}
+
+async function rotate(id: string) {
+  if (!canManage.value || mutationBusy.value || rotateConfirmId.value !== id) return
+  const token = tokens.value.find(t => t.id === id)
+  if (!token) return
+  const workspaceId = props.workspaceId
+  const current = generation
+  clearRotateError(id)
+  if (statusOf(token) !== 'active') {
+    rotateConfirmId.value = null
+    rotateErrors.value = { ...rotateErrors.value, [id]: statusOf(token) === 'revoked' ? 'rotateRevokedError' : 'rotateExpiredError' }
+    return
+  }
+  rotatingId.value = id
+  try {
+    const result = await rotateWorkspaceApiToken(workspaceId, id)
+    if (current !== generation) return
+    const previousId = result.rotatedFromTokenId
+    const revokedAt = result.token.createdAt ?? new Date().toISOString()
+    tokens.value = [
+      result.token,
+      ...tokens.value
+        .filter(t => t.id !== result.token.id)
+        .map(t => t.id === previousId ? { ...t, status: 'revoked' as const, revokedAt } : t)
+    ]
+    created.value = { ...result.token, token: result.plaintext }
+    revealedByRotation.value = true
+    copyState.value = 'idle'
+    rotateConfirmId.value = null
+    toast.success(copy.value.rotatedTitle, { dismissLabel: shared.value.toastDismiss })
+  } catch (err) {
+    if (current !== generation) return
+    const conflict = err instanceof ApiTokenError && err.status === 409 && (err.code === 'TOKEN_REVOKED' || err.code === 'TOKEN_EXPIRED')
+      ? err.code : null
+    if (conflict) {
+      const status = conflict === 'TOKEN_REVOKED' ? 'revoked' : 'expired'
+      rotateConfirmId.value = null
+      rotateErrors.value = {
+        ...rotateErrors.value,
+        [id]: conflict === 'TOKEN_REVOKED' ? 'rotateRevokedError' : 'rotateExpiredError'
+      }
+      tokens.value = tokens.value.map(t => t.id === id ? { ...t, status } : t)
+      try {
+        const latest = await listApiTokens(workspaceId)
+        if (current !== generation) return
+        tokens.value = latest
+      } catch {
+        // Keep the state reported by the conflict response if refreshing fails.
+      }
+    } else {
+      rotateErrors.value = { ...rotateErrors.value, [id]: 'rotateError' }
+    }
+  } finally {
+    if (current === generation) rotatingId.value = null
   }
 }
 </script>
@@ -191,9 +292,9 @@ async function revoke(id: string) {
       <p v-if="createError" class="tokens__error" role="alert" data-testid="api-token-create-error">{{ createError }}</p>
     </form>
 
-    <div v-if="created" class="tokens__banner" role="status" data-testid="api-token-created">
-      <strong>{{ copy.createdTitle }}</strong>
-      <p class="tokens__warn">{{ copy.createdWarning }}</p>
+    <div v-if="created" class="tokens__banner" :class="{ 'tokens__banner--rotated': revealedByRotation }" role="status" data-testid="api-token-created" :data-rotated="revealedByRotation ? 'true' : undefined">
+      <strong>{{ revealedByRotation ? copy.rotatedTitle : copy.createdTitle }}</strong>
+      <p class="tokens__warn">{{ revealedByRotation ? copy.rotatedWarning : copy.createdWarning }}</p>
       <div class="tokens__secret-row">
         <code class="tokens__secret" data-testid="api-token-raw"><bdi dir="ltr">{{ created.token }}</bdi></code>
         <button type="button" class="tokens__secondary" data-testid="api-token-copy" @click="copyToken">
@@ -209,7 +310,7 @@ async function revoke(id: string) {
     <p v-else-if="loadError" class="tokens__error" role="alert" data-testid="api-token-load-error">{{ loadError }}</p>
     <p v-else-if="tokens.length === 0" class="tokens__empty" data-testid="api-token-empty">{{ copy.empty }}</p>
     <ul v-else class="tokens__list" data-testid="api-token-list">
-      <li v-for="t in tokens" :key="t.id" class="tokens__row" data-testid="api-token-row" :data-status="statusOf(t)">
+      <li v-for="t in tokens" :key="t.id" class="tokens__row" data-testid="api-token-row" :data-token-id="t.id" :data-status="statusOf(t)">
         <div class="tokens__row-head">
           <strong class="tokens__label">{{ t.label }}</strong>
           <code class="tokens__prefix" data-testid="api-token-prefix"><bdi dir="ltr">{{ t.tokenPrefix }}…</bdi></code>
@@ -221,18 +322,41 @@ async function revoke(id: string) {
         <dl class="tokens__meta">
           <div><dt>{{ copy.created }}</dt><dd><bdi>{{ when(t.createdAt) }}</bdi></dd></div>
           <div><dt>{{ copy.expires }}</dt><dd data-testid="api-token-expires"><bdi v-if="t.expiresAt">{{ when(t.expiresAt) }}</bdi><template v-else>{{ copy.noExpiry }}</template></dd></div>
+          <div v-if="t.revokedAt"><dt>{{ copy.statusRevoked }}</dt><dd data-testid="api-token-revoked-at"><bdi>{{ when(t.revokedAt) }}</bdi></dd></div>
           <div><dt>{{ copy.lastUsed }}</dt><dd data-testid="api-token-last-used"><bdi v-if="t.lastUsedAt">{{ when(t.lastUsedAt) }}</bdi><template v-else>{{ copy.neverUsed }}</template></dd></div>
         </dl>
-        <div v-if="statusOf(t) === 'active'" class="tokens__actions">
+        <div v-if="statusOf(t) === 'active' && rotateConfirmId !== t.id" class="tokens__actions">
           <template v-if="confirmingId === t.id">
             <span class="tokens__warn" data-testid="api-token-revoke-confirm">{{ copy.revokeConfirm }}</span>
-            <button type="button" class="tokens__danger" data-testid="api-token-revoke-yes" :disabled="revokingId === t.id" :aria-busy="revokingId === t.id" @click="revoke(t.id)">
+            <button type="button" class="tokens__danger" data-testid="api-token-revoke-yes" :disabled="revokingId === t.id || Boolean(rotatingId)" :aria-busy="revokingId === t.id" @click="revoke(t.id)">
               <InlineSpinner v-if="revokingId === t.id" />{{ revokingId === t.id ? copy.revoking : copy.revokeConfirmButton }}
             </button>
             <button type="button" class="tokens__ghost" data-testid="api-token-revoke-cancel" @click="confirmingId = null">{{ copy.cancel }}</button>
           </template>
-          <button v-else type="button" class="tokens__secondary" data-testid="api-token-revoke" @click="confirmingId = t.id">{{ copy.revoke }}</button>
+          <template v-else>
+            <button v-if="canManage" type="button" class="tokens__secondary tokens__rotate" data-testid="api-token-rotate" :disabled="mutationBusy" @click="openRotate(t.id)">
+              <RefreshCw :size="14" aria-hidden="true" />{{ copy.rotate }}
+            </button>
+            <button type="button" class="tokens__secondary" data-testid="api-token-revoke" :disabled="Boolean(rotatingId)" @click="openRevoke(t.id)">{{ copy.revoke }}</button>
+          </template>
         </div>
+        <div
+          v-if="canManage && rotateConfirmId === t.id"
+          class="tokens__rotate-confirm"
+          role="group"
+          :aria-label="copy.rotate"
+          data-testid="api-token-rotate-confirm"
+          @keydown.esc="!rotatingId && (rotateConfirmId = null)"
+        >
+          <p>{{ copy.rotateConfirm }}</p>
+          <div class="tokens__actions">
+            <button type="button" class="tokens__primary" data-testid="api-token-rotate-yes" :disabled="mutationBusy" :aria-busy="rotatingId === t.id" @click="rotate(t.id)">
+              <InlineSpinner v-if="rotatingId === t.id" />{{ rotatingId === t.id ? copy.rotating : copy.rotateConfirmButton }}
+            </button>
+            <button type="button" class="tokens__ghost" data-testid="api-token-rotate-cancel" :disabled="Boolean(rotatingId)" @click="rotateConfirmId = null">{{ copy.cancel }}</button>
+          </div>
+        </div>
+        <p v-if="rotateErrors[t.id]" class="tokens__error" role="alert" data-testid="api-token-rotate-error">{{ copy[rotateErrors[t.id]] }}</p>
       </li>
     </ul>
     <p v-if="revokeError" class="tokens__error" role="alert" data-testid="api-token-revoke-error">{{ revokeError }}</p>
@@ -312,4 +436,31 @@ async function revoke(id: string) {
 }
 :root:is([lang='hi'], [lang='ur']) .tokens .tokens__scopes .tokens__check { padding-block: 0.375rem; }
 :root:is([lang='hi'], [lang='ur']) .tokens .tokens__pill { border-radius: var(--r-md, 12px); padding-block: 0.25rem; }
+.tokens__rotate { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-primary); }
+.tokens__rotate:not(:disabled):hover { border-color: var(--color-brand-amber-ui); background: var(--surface-brand-soft); }
+.tokens__secondary:disabled, .tokens__ghost:disabled { opacity: 0.55; cursor: not-allowed; }
+.tokens__rotate-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3); border: 1px solid var(--color-brand-amber-ui);
+  border-radius: var(--r-sm); background: var(--surface-brand-soft);
+}
+.tokens__rotate-confirm p { flex: 1 1 20rem; margin: 0; color: var(--color-text-primary); font-size: 0.875rem; line-height: 1.5; }
+.tokens__rotate-confirm .tokens__primary { display: inline-flex; align-items: center; }
+.tokens__banner--rotated { border-color: var(--color-brand-amber-ui); background: var(--surface-brand-soft); }
+.tokens__secret { direction: ltr; unicode-bidi: isolate; text-align: start; }
+:root[data-theme='light'] .tokens :is(.tokens__warn) { color: #8a5300; }
+:root[data-theme='light'] .tokens :is(.tokens__error, .tokens__danger, .tokens__badge--revoked) { color: #b42318; }
+:root[data-theme='light'] .tokens .tokens__badge--active { color: #067647; }
+:root[data-theme='light'] .tokens .tokens__badge--expired { color: #8a5300; }
+:root:is([lang='hi'], [lang='ur']) .tokens,
+:root:is([lang='hi'], [lang='ur']) .tokens :is(.tokens__banner, .tokens__banner *, .tokens__row, .tokens__row *, .tokens__rotate-confirm, .tokens__rotate-confirm *) {
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.85;
+}
+:root:is([lang='hi'], [lang='ur']) .tokens :is(.tokens__primary, .tokens__secondary, .tokens__ghost, .tokens__danger) {
+  padding-block: 0.25rem;
+  line-height: 1.85;
+}
+:root:is([lang='hi'], [lang='ur']) .tokens .tokens__badge { border-radius: var(--r-md, 12px); padding-block: 0.125rem; }
 </style>

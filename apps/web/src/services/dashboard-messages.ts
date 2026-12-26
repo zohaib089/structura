@@ -1,3 +1,4 @@
+import { apiTokenMessages } from './api-token-messages'
 import { webhookMessages } from './webhook-messages'
 import { projectRulesMessages } from './project-rules-messages'
 import type { WebLocale } from './locale'
@@ -246,6 +247,8 @@ export interface DashboardMessages {
   activityWebhookUpdated: (actor: string) => string
   activityWebhookDeleted: (actor: string) => string
   activityWebhookSecretRotated: (actor: string) => string
+  activityApiTokenRotated: (actor: string, name?: string) => string
+  activityActionApiTokenRotated: string
   scanDelete: string
   scanDeleteConfirm: string
   scanDeleted: string
@@ -518,6 +521,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('en').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('en').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('en').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('en').activityApiTokenRotatedNamed : apiTokenMessages('en').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('en').activityActionApiTokenRotated,
     scanDelete: 'Delete',
     scanDeleteConfirm: 'Delete this scan?',
     scanDeleted: 'Scan deleted',
@@ -788,6 +793,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('pt').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('pt').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('pt').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('pt').activityApiTokenRotatedNamed : apiTokenMessages('pt').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('pt').activityActionApiTokenRotated,
     scanDelete: 'Eliminar',
     scanDeleteConfirm: 'Eliminar esta análise?',
     scanDeleted: 'Análise eliminada',
@@ -1058,6 +1065,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('it').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('it').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('it').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('it').activityApiTokenRotatedNamed : apiTokenMessages('it').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('it').activityActionApiTokenRotated,
     scanDelete: 'Elimina',
     scanDeleteConfirm: 'Eliminare questa scansione?',
     scanDeleted: 'Scansione eliminata',
@@ -1328,6 +1337,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('fr').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('fr').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('fr').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('fr').activityApiTokenRotatedNamed : apiTokenMessages('fr').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('fr').activityActionApiTokenRotated,
     scanDelete: 'Supprimer',
     scanDeleteConfirm: 'Supprimer cette analyse ?',
     scanDeleted: 'Analyse supprimée',
@@ -1598,6 +1609,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('nl').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('nl').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('nl').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('nl').activityApiTokenRotatedNamed : apiTokenMessages('nl').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('nl').activityActionApiTokenRotated,
     scanDelete: 'Verwijderen',
     scanDeleteConfirm: 'Deze scan verwijderen?',
     scanDeleted: 'Scan verwijderd',
@@ -1868,6 +1881,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('es').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('es').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('es').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('es').activityApiTokenRotatedNamed : apiTokenMessages('es').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('es').activityActionApiTokenRotated,
     scanDelete: 'Eliminar',
     scanDeleteConfirm: '¿Eliminar este análisis?',
     scanDeleted: 'Análisis eliminado',
@@ -2138,6 +2153,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('ja').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('ja').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('ja').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('ja').activityApiTokenRotatedNamed : apiTokenMessages('ja').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('ja').activityActionApiTokenRotated,
     scanDelete: '削除',
     scanDeleteConfirm: 'このスキャンを削除しますか？',
     scanDeleted: 'スキャンを削除しました',
@@ -2408,6 +2425,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('zh-Hans').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('zh-Hans').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('zh-Hans').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('zh-Hans').activityApiTokenRotatedNamed : apiTokenMessages('zh-Hans').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('zh-Hans').activityActionApiTokenRotated,
     scanDelete: '删除',
     scanDeleteConfirm: '删除此扫描？',
     scanDeleted: '扫描已删除',
@@ -2678,6 +2697,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('hi').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('hi').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('hi').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('hi').activityApiTokenRotatedNamed : apiTokenMessages('hi').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('hi').activityActionApiTokenRotated,
     scanDelete: 'हटाएँ',
     scanDeleteConfirm: 'यह स्कैन हटाएँ?',
     scanDeleted: 'स्कैन हटाया गया',
@@ -2948,6 +2969,8 @@ const messages: Record<WebLocale, DashboardMessages> = {
     activityWebhookUpdated: (actor: string) => webhookMessages('ur').sentUpdated.replace('{actor}', () => actor),
     activityWebhookDeleted: (actor: string) => webhookMessages('ur').sentDeleted.replace('{actor}', () => actor),
     activityWebhookSecretRotated: (actor: string) => webhookMessages('ur').sentRotated.replace('{actor}', () => actor),
+    activityApiTokenRotated: (actor: string, name?: string) => (name ? apiTokenMessages('ur').activityApiTokenRotatedNamed : apiTokenMessages('ur').activityApiTokenRotated).replace(/\{(actor|name)\}/g, (_, key: string) => key === 'actor' ? actor : name ?? ''),
+    activityActionApiTokenRotated: apiTokenMessages('ur').activityActionApiTokenRotated,
     scanDelete: 'حذف کریں',
     scanDeleteConfirm: 'یہ اسکین حذف کریں؟',
     scanDeleted: 'اسکین حذف ہو گیا',
