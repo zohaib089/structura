@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import {
   AlertCircle,
-  AlertTriangle,
+  ArrowDown,
+  OctagonAlert,
   Check,
   CheckCircle2,
   Copy,
@@ -83,7 +84,7 @@ function severityClass(severity: string) {
             class="ws-sev ws-sev--critical"
             data-testid="inspector-critical-pill"
           >
-            <AlertTriangle :size="12" aria-hidden="true" />
+            <OctagonAlert :size="12" aria-hidden="true" />
             <span>{{ copy.criticalCount(counts.critical) }}</span>
           </span>
           <button
@@ -159,7 +160,8 @@ function severityClass(severity: string) {
           class="ws-finding"
           :class="{
             'is-selected': item.id === effectiveSelectedId,
-            'is-fixed': fixedIds.has(item.id)
+            'is-fixed': fixedIds.has(item.id),
+          'is-copied': copiedId === item.id
           }"
           :data-testid="`inspector-finding-${item.id}`"
         >
@@ -170,9 +172,10 @@ function severityClass(severity: string) {
             @click="emit('select', item.id)"
           >
             <span class="ws-sev" :class="severityClass(item.finding.severity)">
-              <AlertTriangle v-if="item.finding.severity === 'critical'" :size="12" aria-hidden="true" />
+              <OctagonAlert v-if="item.finding.severity === 'critical'" :size="12" aria-hidden="true" />
               <ShieldAlert v-else-if="item.finding.severity === 'high'" :size="12" aria-hidden="true" />
               <AlertCircle v-else-if="item.finding.severity === 'medium'" :size="12" aria-hidden="true" />
+              <ArrowDown v-else-if="item.finding.severity === 'low'" :size="12" aria-hidden="true" />
               <Info v-else :size="12" aria-hidden="true" />
               <span>{{ item.severityLabel }}</span>
             </span>
@@ -184,6 +187,7 @@ function severityClass(severity: string) {
                 <span aria-hidden="true"> · </span>
                 <span>{{ item.categoryLabel }}</span>
               </span>
+                <span v-if="fixedIds.has(item.id)" class="ws-sev ws-sev--fixed" data-testid="workspace-fixed-badge"><CheckCircle2 :size="12" aria-hidden="true" /><span>{{ copy.markedFixed }}</span></span>
             </span>
           </button>
 
@@ -193,7 +197,7 @@ function severityClass(severity: string) {
               <p>{{ item.why }}</p>
             </div>
 
-            <div class="ws-fix">
+            <div class="ws-fix" :class="{ 'is-copied': copiedId === item.id, 'is-fixed': fixedIds.has(item.id) }">
               <span class="ws-lbl ws-lbl--amber">{{ copy.suggestedFix }}</span>
               <p class="ws-fix__desc">{{ item.fixSummary }}</p>
               <div class="ws-code" dir="ltr">
@@ -213,7 +217,7 @@ function severityClass(severity: string) {
                 class="ws-btn ws-btn--primary"
                 data-testid="inspector-copy-fix"
                 @click="emit('copy-fix', item)"
-              >
+               :class="{ 'is-copied': copiedId === item.id }">
                 <Check v-if="copiedId === item.id" :size="13" class="am-check-pop" aria-hidden="true" />
                 <Copy v-else :size="13" aria-hidden="true" />
                 <span>{{ copiedId === item.id ? copy.copiedFix : copy.copyFix }}</span>
@@ -234,7 +238,7 @@ function severityClass(severity: string) {
                 class="ws-btn ws-btn--ghost"
                 data-testid="inspector-mark-fixed"
                 @click="emit('toggle-fixed', item.id)"
-              >
+               :class="{ 'is-fixed-action': fixedIds.has(item.id) }" :aria-pressed="fixedIds.has(item.id)">
                 <Check :size="13" aria-hidden="true" />
                 <span>{{ fixedIds.has(item.id) ? copy.unmarkFixed : copy.markAsFixed }}</span>
               </button>
