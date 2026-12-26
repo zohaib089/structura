@@ -8,6 +8,7 @@ import pg from 'pg'
 import { applyMigrations } from '../db/migrations.js'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { registerApiTokenRoutes } from './api-token-routes.js'
+import { registerWorkspaceRulesRoutes } from './workspace-rules-routes.js'
 import { registerWorkspaceScanRoutes } from './scan-routes.js'
 import { registerBrowserScanRoutes, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS } from './browser-scan-routes.js'
 
@@ -70,11 +71,13 @@ async function seeded() {
      VALUES ($1, $2, 'u4', 'browser', $3, 'succeeded', $4::jsonb, $5::jsonb)`, [W2SCAN, W2, P2, GRAPH, REPORT])
   const app = Fastify({ logger: false })
   registerApiTokenRoutes(app, db)
+  registerWorkspaceRulesRoutes(app, db)
   registerWorkspaceScanRoutes(app, db)
   registerBrowserScanRoutes(app, db, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS, undefined, undefined, undefined, { durable: true })
   const auth = (value: string | null) => (value ? { authorization: `Bearer ${value}` } : {})
   return {
     pool,
+    app,
     create: (user: string | null, payload: unknown, ws = W1) =>
       app.inject({ method: 'POST', url: `/api/workspaces/${ws}/api-tokens`, headers: auth(user && `s-${user}`), payload: payload as object }),
     list: (user: string | null, ws = W1) => app.inject({ method: 'GET', url: `/api/workspaces/${ws}/api-tokens`, headers: auth(user && `s-${user}`) }),
@@ -241,6 +244,120 @@ suite('Bearer atm_ tokens: scans:write browser upload and scans:read compare', a
     const orphan = await mk('u2', { label: 'Orphan', scopes: ['scans:write'] })
     await h.pool.query(`UPDATE workspace_api_tokens SET created_by = NULL WHERE label = 'Orphan'`)
     assert.equal((await h.upload(orphan)).statusCode, 403)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('api token rotation: preserves settings, revokes old token, audits, and enforces RBAC', async () => {
+  const h = await seeded()
+  try {
+    const rotate = (user: string | null, id: string, ws = W1) => h.app.inject({
+      method: 'POST',
+      url: `/api/workspaces/${ws}/api-tokens/${id}/rotate`,
+      headers: user ? { authorization: `Bearer s-${user}` } : {}
+    })
+    const rules = `/api/workspaces/${W1}/rules`
+    const latest = `/api/workspaces/${W1}/projects/${P1}/scans/latest`
+    const created = await h.create('u1', { label: 'CI deploy', scopes: ['scans:read', 'rules:read'], expiresInDays: 30 })
+    assert.equal(created.statusCode, 201, created.body)
+    const original = created.json().apiToken
+    // Simulate a token that has already used part of its lifetime.
+    await h.pool.query(
+      `UPDATE workspace_api_tokens SET created_at = created_at - INTERVAL '10 days', expires_at = expires_at - INTERVAL '10 days' WHERE id = $1`,
+      [original.id]
+    )
+    assert.equal((await h.read(original.token, rules)).statusCode, 200)
+
+    assert.equal((await rotate(null, original.id)).statusCode, 401)
+    const member = await rotate('u3', original.id)
+    assert.equal(member.statusCode, 403)
+    assert.equal(member.json().code, 'FORBIDDEN')
+    for (const res of [await rotate('u1', 'nope'), await rotate('u1', original.id, 'nope')]) {
+      assert.equal(res.statusCode, 400)
+      assert.equal(res.json().code, 'INVALID_ID')
+    }
+    assert.equal((await rotate('u4', original.id)).statusCode, 404)
+    assert.equal((await rotate('u1', randomUUID())).statusCode, 404)
+    const foreign = (await h.create('u4', { label: 'Foreign' }, W2)).json().apiToken
+    assert.equal((await rotate('u1', foreign.id)).statusCode, 404)
+
+    const first = await rotate('u1', original.id)
+    assert.equal(first.statusCode, 200, first.body)
+    const a = first.json()
+    assert.deepEqual(Object.keys(a).sort(), ['plaintext', 'rotatedFromTokenId', 'success', 'token'])
+    assert.equal(a.success, true)
+    assert.equal(a.rotatedFromTokenId, original.id)
+    assert.match(a.plaintext, /^atm_[A-Za-z0-9_-]{43}$/)
+    assert.notEqual(a.plaintext, original.token)
+    assert.notEqual(a.token.id, original.id)
+    assert.deepEqual([a.token.label, a.token.scopes, a.token.status], ['CI deploy', ['scans:read', 'rules:read'], 'active'])
+    assert.equal(a.token.tokenPrefix, a.plaintext.slice(0, 12))
+    assert.equal(Date.parse(a.token.expiresAt) - Date.parse(a.token.createdAt), 30 * 86_400_000)
+    assert.ok(Date.parse(a.token.expiresAt) > Date.now() + 29 * 86_400_000)
+
+    assert.equal((await h.read(original.token, rules)).statusCode, 401)
+    assert.equal((await h.read(original.token, latest)).statusCode, 401)
+    assert.equal((await h.read(a.plaintext, rules)).statusCode, 200)
+    assert.equal((await h.read(a.plaintext, latest)).statusCode, 200)
+    const write = await h.app.inject({
+      method: 'PUT', url: rules, headers: { authorization: `Bearer ${a.plaintext}` }, payload: { rulesYaml: 'layers: []' }
+    })
+    assert.equal(write.statusCode, 403, 'rotation does not add scopes')
+
+    const again = await rotate('u1', original.id)
+    assert.equal(again.statusCode, 409)
+    assert.equal(again.json().code, 'TOKEN_REVOKED')
+
+    const second = await rotate('u2', a.token.id)
+    assert.equal(second.statusCode, 200, second.body)
+    const b = second.json()
+    assert.equal(b.rotatedFromTokenId, a.token.id)
+    assert.equal((await h.read(a.plaintext, rules)).statusCode, 401)
+    assert.equal((await h.read(b.plaintext, rules)).statusCode, 200)
+    assert.equal((await h.pool.query('SELECT created_by FROM workspace_api_tokens WHERE id = $1', [b.token.id])).rows[0].created_by, 'u2')
+
+    const forever = (await h.create('u1', { label: 'No expiry', scopes: ['rules:read'], expiresInDays: null })).json().apiToken
+    assert.equal(forever.expiresAt, null)
+    const rotatedForever = await rotate('u2', forever.id)
+    assert.equal(rotatedForever.statusCode, 200, rotatedForever.body)
+    assert.equal(rotatedForever.json().token.expiresAt, null)
+    assert.equal(rotatedForever.json().token.label, 'No expiry')
+
+    const expired = (await h.create('u1', { label: 'Expired', expiresInDays: 30 })).json().apiToken
+    await h.pool.query(
+      `UPDATE workspace_api_tokens SET created_at = NOW() - INTERVAL '31 days', expires_at = NOW() - INTERVAL '1 day' WHERE id = $1`,
+      [expired.id]
+    )
+    const expiredRes = await rotate('u1', expired.id)
+    assert.equal(expiredRes.statusCode, 409)
+    assert.equal(expiredRes.json().code, 'TOKEN_EXPIRED')
+
+    // Concurrent rotations of one token produce exactly one replacement.
+    const concurrent = await Promise.all([rotate('u1', b.token.id), rotate('u2', b.token.id)])
+    assert.deepEqual(concurrent.map(r => r.statusCode).sort(), [200, 409])
+    const winner = concurrent.find(r => r.statusCode === 200)!.json()
+
+    const audit = (await h.pool.query(
+      `SELECT actor_user_id, target_type, target_id, details FROM audit_events
+       WHERE workspace_id = $1 AND action = 'api_token.rotated' ORDER BY created_at, id`, [W1]
+    )).rows
+    assert.equal(audit.length, 4)
+    assert.deepEqual(audit[0], {
+      actor_user_id: 'u1', target_type: 'api_token', target_id: a.token.id,
+      details: {
+        previousTokenId: original.id, newTokenId: a.token.id, name: 'CI deploy',
+        scopes: ['scans:read', 'rules:read'], tokenPrefix: a.plaintext.slice(0, 12)
+      }
+    })
+    assert.equal(audit[1].actor_user_id, 'u2')
+    const auditText = JSON.stringify(audit)
+    const list = await h.list('u1')
+    for (const secret of [original.token, a.plaintext, b.plaintext, rotatedForever.json().plaintext, winner.plaintext]) {
+      assert.ok(!auditText.includes(secret))
+      assert.ok(!auditText.includes(hash(secret)))
+      assert.ok(!list.body.includes(secret))
+    }
   } finally {
     await h.close()
   }
