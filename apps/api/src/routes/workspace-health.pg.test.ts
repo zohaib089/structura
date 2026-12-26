@@ -8,6 +8,7 @@ import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { registerHealthRoutes } from './health-routes.js'
+import { formatWorkspaceHealthCsv } from '../services/workspace-health.js'
 import { registerWorkspaceRoutes } from './workspace-routes.js'
 import { registerApiTokenRoutes } from './api-token-routes.js'
 import { buildBrowserScanReport } from '../services/browser-scan-report.js'
@@ -263,6 +264,126 @@ suite('workspace health: latest completed scans, RBAC and API tokens', async () 
     await add(healthy, 'succeeded', null, { findings: 'bad' })
     const missing = (await get('s-u1')).projects.find((p: { projectId: string }) => p.projectId === healthy)
     assert.deepEqual([missing.ruleBreaks, missing.circularLinks, missing.hotspots, missing.qualityScore], [0, 0, 0, null])
+  } finally {
+    await h.close()
+  }
+})
+
+suite('workspace health export: CSV and JSON downloads, RBAC and API tokens', async () => {
+  const h = await seeded()
+  try {
+    const path = `/api/workspaces/${W1}/health/export`
+    const formula = randomUUID(), quoted = randomUUID()
+    const formulaName = `=cmd|' /C calc'!A0`
+    const quotedName = 'Quoted, "name"\nsecond line'
+    await h.pool.query(
+      `INSERT INTO projects (id, workspace_id, name, created_by) VALUES ($1, $3, $4, 'u1'), ($2, $3, $5, 'u1')`,
+      [formula, quoted, W1, formulaName, quotedName]
+    )
+    const add = async (ws: string, project: string, g: unknown) => {
+      const id = randomUUID()
+      await h.pool.query(
+        `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, upload_payload, project_id, status, graph_json, report_json, created_at)
+         VALUES ($1, $2, 'u1', 'upload', 'x', $3, 'succeeded', $4::jsonb, $5::jsonb, $6)`,
+        [id, ws, project, JSON.stringify(g), JSON.stringify({ findings: [] }), '2026-01-01T00:00:00.000Z']
+      )
+      return id
+    }
+    const scan = await add(W1, P1, graph({ violations: 2, score: 0, hotspots: 1 }))
+    await add(W1, PR, graph({ violations: 5, score: 40 }))
+    await add(W2, P2, graph({ violations: 9, score: 10 }))
+
+    const header = 'projectId,projectName,healthStatus,qualityScore,ruleBreaks,circularLinks,hotspots,scanCount,latestScanId,latestScanAt'
+    for (const query of ['', '?format=csv']) {
+      const res = await h.call('s-u3', path + query)
+      assert.equal(res.statusCode, 200, res.body)
+      assert.equal(res.headers['content-type'], 'text/csv; charset=utf-8')
+      assert.equal(res.headers['content-disposition'], 'attachment; filename="atlasmith-workspace-health.csv"')
+      const rows = [
+        header,
+        `${formula},'${formulaName},unscanned,,0,0,0,0,,`,
+        `${P1},P1,critical,0,2,0,1,1,${scan},2026-01-01T00:00:00.000Z`,
+        `${quoted},"Quoted, ""name""\nsecond line",unscanned,,0,0,0,0,,`
+      ]
+      assert.equal(res.body, rows.join('\r\n') + '\r\n')
+      assert.ok(!res.body.includes(PR))
+      assert.ok(!res.body.includes(P2))
+    }
+
+    const health = (await h.call('s-u3', `/api/workspaces/${W1}/health`)).json()
+    const base = health.projects.find((p: { projectId: string }) => p.projectId === P1)
+    for (const prefix of ['=', '+', '-', '@', '\t', '\r']) {
+      const csv = formatWorkspaceHealthCsv([{ ...base, projectName: `${prefix}x` }])
+      const cell = prefix === '\r' ? `"'${prefix}x"` : `'${prefix}x`
+      assert.equal(csv.split('\r\n')[1], `${P1},${cell},critical,0,2,0,1,1,${scan},2026-01-01T00:00:00.000Z`)
+    }
+    assert.equal(
+      formatWorkspaceHealthCsv([{ ...base, projectName: '', qualityScore: null }]).split('\r\n')[1],
+      `${P1},,critical,,2,0,1,1,${scan},2026-01-01T00:00:00.000Z`
+    )
+
+    const before = Date.now()
+    const json = await h.call('s-u3', path + '?format=json')
+    assert.equal(json.statusCode, 200, json.body)
+    assert.equal(json.headers['content-type'], 'application/json; charset=utf-8')
+    assert.equal(json.headers['content-disposition'], 'attachment; filename="atlasmith-workspace-health.json"')
+    const body = json.json()
+    assert.deepEqual(Object.keys(body).sort(), ['exportedAt', 'projects', 'totals', 'workspaceId'])
+    assert.equal(new Date(body.exportedAt).toISOString(), body.exportedAt)
+    assert.ok(Date.parse(body.exportedAt) >= before && Date.parse(body.exportedAt) <= Date.now())
+    assert.equal(body.workspaceId, W1)
+    assert.deepEqual(body.totals, health.totals)
+    assert.deepEqual(body.projects, health.projects)
+    assert.equal(body.totals.totalProjects, 3)
+    assert.equal(body.totals.totalRuleBreaks, 2)
+    assert.ok(!body.projects.some((p: { projectId: string }) => p.projectId === PR || p.projectId === P2))
+
+    for (const owner of ['s-u1', 's-u2']) {
+      const ownerJson = (await h.call(owner, path + '?format=json')).json()
+      assert.equal(ownerJson.totals.totalProjects, 4)
+      assert.ok(ownerJson.projects.some((p: { projectId: string }) => p.projectId === PR))
+      assert.ok((await h.call(owner, path)).body.includes(PR))
+    }
+    await h.pool.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, 'u3')`, [PR])
+    assert.ok((await h.call('s-u3', path)).body.includes(PR))
+    assert.equal((await h.call('s-u3', path + '?format=json')).json().totals.totalProjects, 4)
+    await h.pool.query(`DELETE FROM project_members WHERE project_id = $1 AND user_id = 'u3'`, [PR])
+
+    for (const bad of ['?format=xml', '?format=', '?format', '?format=CSV', '?format=csv&format=json']) {
+      const res = await h.call('s-u1', path + bad)
+      assert.equal(res.statusCode, 400, `${bad}: ${res.body}`)
+      assert.equal(res.json().success, false)
+      assert.equal(res.json().code, 'INVALID_FORMAT')
+      assert.equal(typeof res.json().message, 'string')
+      assert.equal(res.headers['content-disposition'], undefined)
+    }
+
+    assert.equal((await h.call(null, path)).statusCode, 401)
+    assert.equal((await h.call('s-u4', path)).statusCode, 404)
+    assert.equal((await h.call('s-u4', path + '?format=json')).statusCode, 404)
+    assert.equal((await h.call('s-u1', `/api/workspaces/${randomUUID()}/health/export`)).statusCode, 404)
+    const badId = await h.call('s-u1', '/api/workspaces/nope/health/export')
+    assert.equal(badId.statusCode, 400)
+    assert.equal(badId.json().code, 'INVALID_ID')
+
+    const createToken = async (scopes: string[], ws = W1) => {
+      const res = await h.call(ws === W1 ? 's-u1' : 's-u4', `/api/workspaces/${ws}/api-tokens`, 'POST', { label: 'CI', scopes })
+      assert.equal(res.statusCode, 201, res.body)
+      return res.json().apiToken as { id: string; token: string }
+    }
+    const reader = await createToken(['scans:read'])
+    const writer = await createToken(['scans:write'])
+    const foreign = await createToken(['scans:read'], W2)
+    for (const query of ['', '?format=json']) {
+      const ok = await h.call(reader.token, path + query)
+      assert.equal(ok.statusCode, 200, ok.body)
+      assert.ok(ok.body.includes(PR))
+      assert.ok(!ok.body.includes(P2))
+      assert.equal((await h.call(writer.token, path + query)).statusCode, 403)
+      assert.equal((await h.call(foreign.token, path + query)).statusCode, 403)
+    }
+    await h.pool.query('UPDATE workspace_api_tokens SET revoked_at = NOW() WHERE token_hash = $1', [hashApiToken(reader.token)])
+    assert.equal((await h.call(reader.token, path)).statusCode, 401)
   } finally {
     await h.close()
   }
