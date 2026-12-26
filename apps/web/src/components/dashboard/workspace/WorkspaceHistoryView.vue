@@ -12,6 +12,7 @@ import {
   Upload
 } from '@lucide/vue'
 import type { Scan } from '../../../api/scans'
+import ScanDriftCard from '../report/ScanDriftCard.vue'
 import type { ReportHistoryPayload } from '../../../api/scan-report-types'
 import {
   openProjectPath,
@@ -90,6 +91,14 @@ function compareHref(scanId: string): string | null {
         {{ copy.scanCodebaseCta }}
       </RouterLink>
     </div>
+
+    <ScanDriftCard
+      :locale="locale"
+      :workspace-id="workspaceId"
+      :project-id="projectId"
+      :scan-id="activeScanId"
+      :scans="scans"
+    />
 
     <div v-if="sortedScans.length === 0" class="ws-empty-panel">
       <Clock :size="30" aria-hidden="true" />

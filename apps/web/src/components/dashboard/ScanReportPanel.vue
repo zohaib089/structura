@@ -35,6 +35,7 @@ import ReportHeader from './report/ReportHeader.vue'
 import ReportHistory from './report/ReportHistory.vue'
 import ReportImprovements from './report/ReportImprovements.vue'
 import ReportSummary from './report/ReportSummary.vue'
+import ScanDriftCard from './report/ScanDriftCard.vue'
 import ReportTabs from './report/ReportTabs.vue'
 
 const props = defineProps<{
@@ -48,6 +49,8 @@ const props = defineProps<{
   graphError?: boolean
   /** The scan record, when known, for the branch and date in the header. */
   scan?: Scan | null
+  /** Loaded scans, used to compare this report with the preceding succeeded scan. */
+  scans?: Scan[]
 }>()
 
 const emit = defineEmits<{ retryGraph: [] }>()
@@ -192,6 +195,15 @@ function showAllFindings() {
       :aria-labelledby="`report-tab-${activeTab}`"
       class="report__panel"
     >
+      <ScanDriftCard
+        v-if="activeTab === 'summary' && scans"
+        :locale="locale"
+        :workspace-id="workspaceId"
+        :project-id="projectId"
+        :scan-id="scanId"
+        :scans="scans"
+      />
+
       <ReportSummary
         v-if="activeTab === 'summary'"
         :summary="summary"
