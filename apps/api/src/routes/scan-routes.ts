@@ -20,6 +20,8 @@ import { loadScanFileMeta } from '../services/scan-file-meta.js'
 import { buildModuleGraph, MODULE_DEPTH_DEFAULT } from '../services/module-graph.js'
 import { extractModuleSubgraph, normalizeModuleQuery } from '../services/module-subgraph.js'
 import { compareScans } from '../services/scan-compare.js'
+import { compareScanDrift, driftScan } from '../services/scan-drift-compare.js'
+import { SCAN_HEALTH_METRICS_SQL } from '../services/workspace-health.js'
 import { recordAuditEvent, recordScanCreated, repoLabel } from '../services/workspace-audit.js'
 import { PROJECT_NOT_FOUND, PROJECT_UUID_RE, projectBelongsToWorkspace } from '../services/project-ownership.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
@@ -723,6 +725,7 @@ export function registerWorkspaceScanRoutes(
     return null
   }
 
+  /** Compare two succeeded scans (?base=&head=), or the two latest succeeded scans when both are omitted. */
   app.get<{ Params: { workspaceId: string; projectId: string }; Querystring: { base?: string; head?: string } }>(
     '/api/workspaces/:workspaceId/projects/:projectId/scans/compare',
     async (request, reply) => {
@@ -730,9 +733,11 @@ export function registerWorkspaceScanRoutes(
       const reader = await resolveScanReader(request.headers.authorization, workspaceId, reply)
       if (!reader) return reply
       const { userId } = reader
-      const baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
-      const headId = typeof request.query.head === 'string' ? request.query.head.trim() : ''
-      if (![workspaceId, projectId, baseId, headId].every(value => UUID_RE.test(value))) {
+      const useLatest = request.query.base === undefined && request.query.head === undefined
+      let baseId = typeof request.query.base === 'string' ? request.query.base.trim() : ''
+      let headId = typeof request.query.head === 'string' ? request.query.head.trim() : ''
+      const ids = useLatest ? [workspaceId, projectId] : [workspaceId, projectId, baseId, headId]
+      if (!ids.every(value => UUID_RE.test(value))) {
         return reply.code(400).send({
           success: false,
           message: 'workspaceId, projectId, base and head must be scan UUIDs (?base=<scanId>&head=<scanId>).'
@@ -757,9 +762,28 @@ export function registerWorkspaceScanRoutes(
         return reply.code(404).send({ success: false, message: 'Project not found.' })
       }
 
+      if (useLatest) {
+        const latest = await database.query(
+          `SELECT id FROM workspace_scans
+           WHERE workspace_id = $1 AND project_id = $2 AND status = 'succeeded'
+           ORDER BY created_at DESC, id DESC LIMIT 2`,
+          [workspaceId, projectId]
+        )
+        if (latest.rows.length < 2) {
+          return reply.code(409).send({
+            success: false,
+            code: 'INSUFFICIENT_SCANS',
+            message: 'At least two succeeded scans are required to compare this project.'
+          })
+        }
+        headId = String(latest.rows[0]!.id)
+        baseId = String(latest.rows[1]!.id)
+      }
+
       const scans = await database.query(
         `SELECT id, created_at, graph_json, report_json FROM workspace_scans
-         WHERE workspace_id = $1 AND project_id = $2 AND id = ANY($3::text[]) AND graph_json IS NOT NULL`,
+         WHERE workspace_id = $1 AND project_id = $2 AND id = ANY($3::text[])
+           AND status = 'succeeded' AND graph_json IS NOT NULL`,
         [workspaceId, projectId, [baseId, headId]]
       )
       const base = scans.rows.find(row => row.id === baseId)
@@ -767,11 +791,15 @@ export function registerWorkspaceScanRoutes(
       if (!base || !head || !isGraphLike(base.graph_json) || !isGraphLike(head.graph_json)) {
         return reply.code(404).send({ success: false, message: 'Scan not found.' })
       }
+      const metrics = await database.query(SCAN_HEALTH_METRICS_SQL, [workspaceId, projectId, [baseId, headId]])
+      const baseScan = driftScan(baseId, base, metrics.rows.find(row => row.id === baseId))
+      const headScan = driftScan(headId, head, metrics.rows.find(row => row.id === headId))
       return {
         success: true,
         projectId,
-        base: { scanId: baseId, createdAt: base.created_at ?? null },
-        head: { scanId: headId, createdAt: head.created_at ?? null },
+        base: baseScan,
+        head: headScan,
+        ...compareScanDrift(baseScan, headScan, base, head),
         compare: compareScans(
           { graph: base.graph_json, report: base.report_json ?? null },
           { graph: head.graph_json, report: head.report_json ?? null }
