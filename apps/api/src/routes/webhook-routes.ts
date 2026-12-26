@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import type { WorkspaceDatabase } from '../db/types.js'
+import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
+import { PROJECT_NOT_FOUND } from '../services/project-ownership.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
 import { UserRateLimiter } from './browser-scan-routes.js'
 import {
@@ -16,7 +17,7 @@ import {
 } from '../services/workspace-webhooks.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const COLUMNS = 'id, name, url, events, secret_prefix, enabled, last_triggered_at, last_status_code, created_at, updated_at'
+const COLUMNS = 'id, name, url, events, project_ids, secret_prefix, enabled, last_triggered_at, last_status_code, created_at, updated_at'
 
 export interface WebhookRouteOptions extends DeliveryDeps {
   testLimiter?: UserRateLimiter
@@ -56,6 +57,14 @@ async function manager(database: WorkspaceDatabase, workspaceId: string, authori
   return userId
 }
 
+const MISSING_PROJECT = Symbol('missing project')
+
+async function projectsExist(query: WorkspaceQuery, workspaceId: string, projectIds: string[] | null | undefined): Promise<boolean> {
+  if (!projectIds || projectIds.length === 0) return true
+  const found = await query('SELECT id FROM projects WHERE workspace_id = $1 AND id = ANY($2::text[])', [workspaceId, projectIds])
+  return found.rows.length === projectIds.length
+}
+
 export function registerWebhookRoutes(app: FastifyInstance, database: WorkspaceDatabase, options: WebhookRouteOptions = {}): void {
   const testLimiter = options.testLimiter ?? new UserRateLimiter(10, 60 * 60 * 1000)
 
@@ -77,20 +86,23 @@ export function registerWebhookRoutes(app: FastifyInstance, database: WorkspaceD
     const id = randomUUID()
     const row = await database.transaction(async query => {
       await query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [request.params.workspaceId])
+      if (!(await projectsExist(query, request.params.workspaceId, input.value.projectIds))) return MISSING_PROJECT
       const count = Number((await query('SELECT COUNT(*)::int AS n FROM workspace_webhooks WHERE workspace_id = $1', [request.params.workspaceId])).rows[0]?.n ?? 0)
       if (count >= WEBHOOK_LIMIT_PER_WORKSPACE) return null
       const created = await query(
-        `INSERT INTO workspace_webhooks (id, workspace_id, name, url, events, secret_hash, secret_prefix, secret_ciphertext, enabled, created_by)
-         VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10) RETURNING ${COLUMNS}`,
+        `INSERT INTO workspace_webhooks (id, workspace_id, name, url, events, secret_hash, secret_prefix, secret_ciphertext, enabled, created_by, project_ids)
+         VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10, $11::text[]) RETURNING ${COLUMNS}`,
         [id, request.params.workspaceId, input.value.name, input.value.url, input.value.events, generated.secretHash,
-          generated.secretPrefix, generated.secretCiphertext, input.value.enabled ?? true, userId]
+          generated.secretPrefix, generated.secretCiphertext, input.value.enabled ?? true, userId, input.value.projectIds ?? null]
       )
       await recordAuditEvent(query, {
         workspaceId: request.params.workspaceId, actorUserId: userId, action: 'webhook.created', targetType: 'webhook', targetId: id,
-        details: { name: input.value.name, events: input.value.events, secret_prefix: generated.secretPrefix }
+        details: { name: input.value.name, events: input.value.events, secret_prefix: generated.secretPrefix,
+          ...(input.value.projectIds ? { projectIds: input.value.projectIds } : {}) }
       })
       return created.rows[0]
     })
+    if (row === MISSING_PROJECT) return reply.code(404).send(PROJECT_NOT_FOUND)
     if (!row) {
       return reply.code(409).send({ success: false, code: 'WEBHOOK_LIMIT_REACHED', message: `A workspace can have at most ${WEBHOOK_LIMIT_PER_WORKSPACE} webhooks.` })
     }
@@ -105,11 +117,19 @@ export function registerWebhookRoutes(app: FastifyInstance, database: WorkspaceD
     if (!input.ok) return reply.code(400).send({ success: false, message: input.message })
     const v = input.value
     const row = await database.transaction(async query => {
+      if (v.projectIds) {
+        const exists = await query('SELECT id FROM workspace_webhooks WHERE id = $1 AND workspace_id = $2 FOR UPDATE', [request.params.webhookId, request.params.workspaceId])
+        if (!exists.rows[0]) return null
+        if (!(await projectsExist(query, request.params.workspaceId, v.projectIds))) return MISSING_PROJECT
+      }
       const updated = await query(
         `UPDATE workspace_webhooks SET name = COALESCE($3, name), url = COALESCE($4, url), events = COALESCE($5::text[], events),
-           enabled = COALESCE($6, enabled), updated_at = NOW()
+           enabled = COALESCE($6, enabled),
+           project_ids = CASE WHEN $7::boolean THEN $8::text[] ELSE project_ids END,
+           updated_at = NOW()
          WHERE id = $1 AND workspace_id = $2 RETURNING ${COLUMNS}`,
-        [request.params.webhookId, request.params.workspaceId, v.name ?? null, v.url ?? null, v.events ?? null, v.enabled ?? null]
+        [request.params.webhookId, request.params.workspaceId, v.name ?? null, v.url ?? null, v.events ?? null, v.enabled ?? null,
+          v.projectIds !== undefined, v.projectIds ?? null]
       )
       if (!updated.rows[0]) return null
       await recordAuditEvent(query, {
@@ -118,8 +138,34 @@ export function registerWebhookRoutes(app: FastifyInstance, database: WorkspaceD
       })
       return updated.rows[0]
     })
+    if (row === MISSING_PROJECT) return reply.code(404).send(PROJECT_NOT_FOUND)
     if (!row) return reply.code(404).send({ success: false, message: 'Webhook not found.' })
     return { success: true, webhook: toWebhookSummary(row) }
+  })
+
+  /** Replaces the signing secret immediately; the new secret is returned only in this response. */
+  app.post<{ Params: { workspaceId: string; webhookId: string } }>('/api/workspaces/:workspaceId/webhooks/:webhookId/rotate-secret', async (request, reply) => {
+    const userId = await manager(database, request.params.workspaceId, request.headers.authorization, reply)
+    if (!userId) return reply
+    const { workspaceId, webhookId } = request.params
+    if (!UUID_RE.test(webhookId)) return reply.code(400).send({ success: false, message: 'webhookId must be a UUID.' })
+    const generated = generateWebhookSecret()
+    const row = await database.transaction(async query => {
+      const updated = await query(
+        `UPDATE workspace_webhooks SET secret_hash = $3, secret_prefix = $4, secret_ciphertext = $5, updated_at = NOW()
+         WHERE id = $1 AND workspace_id = $2 RETURNING ${COLUMNS}`,
+        [webhookId, workspaceId, generated.secretHash, generated.secretPrefix, generated.secretCiphertext]
+      )
+      if (!updated.rows[0]) return null
+      await recordAuditEvent(query, {
+        workspaceId, actorUserId: userId, action: 'webhook.secret_rotated', targetType: 'webhook', targetId: webhookId,
+        details: { secret_prefix: generated.secretPrefix }
+      })
+      return updated.rows[0]
+    })
+    if (!row) return reply.code(404).send({ success: false, message: 'Webhook not found.' })
+    void reply.header('cache-control', 'no-store')
+    return { success: true, webhook: toWebhookSummary(row), signingSecret: generated.secret }
   })
 
   app.delete<{ Params: { workspaceId: string; webhookId: string } }>('/api/workspaces/:workspaceId/webhooks/:webhookId', async (request, reply) => {

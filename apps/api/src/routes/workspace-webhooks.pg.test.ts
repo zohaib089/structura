@@ -14,7 +14,7 @@ import { stopScanQueuePolling } from '../workers/scan-worker.js'
 import { registerWorkspaceScanRoutes } from './scan-routes.js'
 import { registerWebhookRoutes } from './webhook-routes.js'
 import { UserRateLimiter } from './browser-scan-routes.js'
-import { deliverWebhookEvent } from '../services/workspace-webhooks.js'
+import { decryptWebhookSecret, deliverWebhookEvent, dispatchWorkspaceWebhooks } from '../services/workspace-webhooks.js'
 import { createHmac } from 'node:crypto'
 import { registerBrowserScanRoutes, DEFAULT_BROWSER_SCAN_UPLOAD_LIMITS } from './browser-scan-routes.js'
 
@@ -94,6 +94,8 @@ async function seeded() {
   const auth = (value: string | null) => (value ? { authorization: `Bearer ${value}` } : {})
   return {
     pool,
+    query,
+    transport,
     create: (user: string | null, payload: unknown, ws = W1) =>
       app.inject({ method: 'POST', url: `/api/workspaces/${ws}/api-tokens`, headers: auth(user && `s-${user}`), payload: payload as object }),
     list: (user: string | null, ws = W1) => app.inject({ method: 'GET', url: `/api/workspaces/${ws}/api-tokens`, headers: auth(user && `s-${user}`) }),
@@ -367,6 +369,202 @@ suite('browser scan completion delivers scan.completed and rules.violation once;
     await new Promise(resolve => setTimeout(resolve, 100))
     assert.equal(h.deliveries.length, 2)
     assert.equal((await rows()).length, 2)
+  } finally {
+    await h.close()
+  }
+})
+
+function driftGraph(): string {
+  const graph = JSON.parse(GRAPH)
+  graph.architecture = {
+    config: 'atlasmith.yml',
+    modules: [{ name: 'app', paths: ['**'] }],
+    unassigned: [],
+    summary: { violations: 1, unassignedFiles: 0 }
+  }
+  return JSON.stringify(graph)
+}
+
+suite('workspace webhooks: project filter CRUD, validation and scan dispatch', async () => {
+  const h = await seeded()
+  try {
+    const base = `/api/workspaces/${W1}/webhooks`
+    const good = { name: 'Scoped', url: 'https://hooks.example.com/scoped', events: ['scan.completed', 'rules.violation'] }
+    const stored = async (id: string) => (await h.pool.query('SELECT project_ids FROM workspace_webhooks WHERE id = $1', [id])).rows[0].project_ids
+
+    const created = await h.call('u1', 'POST', base, { ...good, projectIds: [PR, P1, PR, P1] })
+    assert.equal(created.statusCode, 201, created.body)
+    const scoped = created.json().webhook
+    assert.deepEqual(scoped.projectIds, [PR, P1])
+    assert.deepEqual(await stored(scoped.id), [PR, P1])
+
+    const patch = async (payload: unknown) => {
+      const res = await h.call('u2', 'PATCH', `${base}/${scoped.id}`, payload)
+      assert.equal(res.statusCode, 200, res.body)
+      return res.json().webhook.projectIds
+    }
+    assert.deepEqual(await patch({ name: 'Still scoped' }), [PR, P1])
+    assert.deepEqual(await patch({ projectIds: [] }), [])
+    assert.equal(await stored(scoped.id), null)
+    assert.deepEqual(await patch({ projectIds: [P1, P1] }), [P1])
+    assert.deepEqual(await patch({ projectIds: null }), [])
+    assert.equal(await stored(scoped.id), null)
+
+    for (const projectIds of [undefined, null, []]) {
+      const res = await h.call('u1', 'POST', base, { ...good, name: 'Unfiltered', ...(projectIds !== undefined ? { projectIds } : {}) })
+      assert.equal(res.statusCode, 201, res.body)
+      assert.deepEqual(res.json().webhook.projectIds, [])
+      assert.equal(await stored(res.json().webhook.id), null)
+      assert.equal((await h.call('u1', 'DELETE', `${base}/${res.json().webhook.id}`)).statusCode, 200)
+    }
+
+    assert.deepEqual(await patch({ projectIds: [P1] }), [P1])
+    for (const projectIds of ['x', P1, {}, 1, true, [1], [null], ['nope'], [P1, 'nope']]) {
+      assert.equal((await h.call('u1', 'POST', base, { ...good, projectIds })).statusCode, 400, JSON.stringify(projectIds))
+      assert.equal((await h.call('u1', 'PATCH', `${base}/${scoped.id}`, { projectIds })).statusCode, 400, JSON.stringify(projectIds))
+    }
+    for (const missing of [P2, randomUUID()]) {
+      for (const res of [
+        await h.call('u1', 'POST', base, { ...good, projectIds: [P1, missing] }),
+        await h.call('u1', 'PATCH', `${base}/${scoped.id}`, { name: 'Should not change', projectIds: [missing] })
+      ]) {
+        assert.equal(res.statusCode, 404, res.body)
+        assert.deepEqual(res.json(), { success: false, code: 'PROJECT_NOT_FOUND', message: 'Project not found.' })
+      }
+    }
+    assert.deepEqual(await stored(scoped.id), [P1])
+
+    const all = (await h.call('u1', 'POST', base, { ...good, name: 'All', url: 'https://hooks.example.com/all' })).json().webhook
+    const empty = (await h.call('u1', 'POST', base, { ...good, name: 'Empty', url: 'https://hooks.example.com/empty' })).json().webhook
+    await h.pool.query(`UPDATE workspace_webhooks SET project_ids = '{}' WHERE id = $1`, [empty.id])
+    const listed = (await h.call('u1', 'GET', base)).json().webhooks as Array<{ id: string; name: string; projectIds: string[] }>
+    assert.equal(listed.length, 3)
+    assert.deepEqual(listed.find(w => w.id === scoped.id)?.projectIds, [P1])
+    assert.equal(listed.find(w => w.id === scoped.id)?.name, 'Still scoped')
+    assert.deepEqual(listed.find(w => w.id === all.id)?.projectIds, [])
+    assert.deepEqual(listed.find(w => w.id === empty.id)?.projectIds, [])
+
+    // Free the seeded scans so the three uploads fit within the plan limit.
+    await h.pool.query('DELETE FROM workspace_scans WHERE workspace_id = $1', [W1])
+    const run = async (project: string | null, expectedHooks: string[]) => {
+      const res = await h.app.inject({
+        method: 'POST',
+        url: `/api/workspaces/${W1}/scans/browser${project ? `?project_id=${project}` : ''}`,
+        headers: { authorization: 'Bearer s-u1', 'content-type': 'application/json' },
+        payload: driftGraph()
+      })
+      assert.equal(res.statusCode, 201, res.body)
+      const scanId = res.json().scan.id
+      const rows = async () => (await h.pool.query(
+        `SELECT webhook_id, event FROM workspace_webhook_deliveries WHERE payload_json->>'scanId' = $1`, [scanId]
+      )).rows.map(r => `${r.webhook_id}:${r.event}`).sort()
+      const expected = expectedHooks.flatMap(id => [`${id}:rules.violation`, `${id}:scan.completed`]).sort()
+      for (let i = 0; i < 100 && (await rows()).length < expected.length; i++) await new Promise(resolve => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      assert.deepEqual(await rows(), expected, `project ${project}`)
+    }
+    await run(P1, [scoped.id, all.id, empty.id])
+    await run(PR, [all.id, empty.id])
+    await run(null, [all.id, empty.id])
+
+    // Manual test deliveries are not scan events and still reach a scoped webhook.
+    const manual = await h.call('u1', 'POST', `${base}/${scoped.id}/test`)
+    assert.equal(manual.statusCode, 200, manual.body)
+    assert.equal(manual.json().delivered, true)
+  } finally {
+    await h.close()
+  }
+})
+
+suite('workspace webhooks: rotate signing secret with RBAC, audit and preserved history', async () => {
+  const h = await seeded()
+  try {
+    const base = `/api/workspaces/${W1}/webhooks`
+    const w = (await h.call('u1', 'POST', base, {
+      name: 'Rotate', url: 'https://hooks.example.com/rotate', events: ['scan.completed', 'rules.violation'], projectIds: [P1]
+    })).json().webhook
+    const foreign = (await h.call('u4', 'POST', `/api/workspaces/${W2}/webhooks`, {
+      name: 'Foreign', url: 'https://hooks.example.com/foreign', events: ['scan.completed']
+    })).json().webhook
+    const rotate = `${base}/${w.id}/rotate-secret`
+    const signature = (secret: string, body: string) => `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+
+    assert.equal((await h.call('u1', 'POST', `${base}/${w.id}/test`)).statusCode, 200)
+    const history = async () => (await h.pool.query('SELECT * FROM workspace_webhook_deliveries WHERE webhook_id = $1 ORDER BY created_at, id', [w.id])).rows
+    const before = await history()
+    assert.equal(before.length, 1)
+    await h.pool.query(`UPDATE workspace_webhooks SET updated_at = NOW() - INTERVAL '1 day' WHERE id = $1`, [w.id])
+    const original = (await h.pool.query('SELECT * FROM workspace_webhooks WHERE id = $1', [w.id])).rows[0]
+
+    assert.equal((await h.call(null, 'POST', rotate)).statusCode, 401)
+    assert.equal((await h.call('u1', 'POST', `${base}/nope/rotate-secret`)).statusCode, 400)
+    assert.equal((await h.call('u1', 'POST', `/api/workspaces/nope/webhooks/${w.id}/rotate-secret`)).statusCode, 400)
+    const member = await h.call('u3', 'POST', rotate)
+    assert.equal(member.statusCode, 403)
+    assert.equal(member.json().code, 'FORBIDDEN')
+    for (const [user, path] of [
+      ['u4', rotate],
+      ['u1', `${base}/${foreign.id}/rotate-secret`],
+      ['u1', `${base}/${randomUUID()}/rotate-secret`],
+      ['u1', `/api/workspaces/${randomUUID()}/webhooks/${w.id}/rotate-secret`]
+    ]) assert.equal((await h.call(user!, 'POST', path!)).statusCode, 404)
+    assert.equal((await h.pool.query('SELECT secret_hash FROM workspace_webhooks WHERE id = $1', [w.id])).rows[0].secret_hash, original.secret_hash)
+
+    const rotated = await h.call('u1', 'POST', rotate)
+    assert.equal(rotated.statusCode, 200, rotated.body)
+    const body = rotated.json()
+    const secret: string = body.signingSecret
+    assert.deepEqual(Object.keys(body).sort(), ['signingSecret', 'success', 'webhook'])
+    assert.equal(body.success, true)
+    assert.match(secret, /^whsec_[A-Za-z0-9_-]{43}$/)
+    assert.notEqual(secret, w.secret)
+    assert.equal(body.webhook.id, w.id)
+    assert.equal(body.webhook.secretPrefix, secret.slice(0, 12))
+    assert.deepEqual(body.webhook.projectIds, [P1])
+    assert.ok(!('secret' in body.webhook))
+    assert.equal(rotated.body.split(secret).length - 1, 1)
+
+    const current = (await h.pool.query('SELECT * FROM workspace_webhooks WHERE id = $1', [w.id])).rows[0]
+    assert.equal(current.secret_hash, hash(secret))
+    assert.equal(current.secret_prefix, secret.slice(0, 12))
+    assert.equal(decryptWebhookSecret(current.secret_ciphertext), secret)
+    assert.notEqual(current.secret_ciphertext, original.secret_ciphertext)
+    assert.ok(new Date(current.updated_at).getTime() > new Date(original.updated_at).getTime())
+    assert.deepEqual(await history(), before)
+
+    h.deliveries.length = 0
+    const t = await h.call('u1', 'POST', `${base}/${w.id}/test`)
+    assert.equal(t.statusCode, 200, t.body)
+    const payload = { workspaceId: W1, scanId: SCAN, projectId: P1, source: 'upload', driftCount: 1, completedAt: new Date().toISOString() }
+    await dispatchWorkspaceWebhooks(h.query, W1, 'scan.completed', { event: 'scan.completed', ...payload }, h.transport)
+    const redelivery = await h.call('u2', 'POST', `${base}/${w.id}/deliveries/${before[0].id}/redeliver`)
+    assert.equal(redelivery.statusCode, 200, redelivery.body)
+    assert.deepEqual(h.deliveries.map(d => d.headers['x-atlasmith-event']), ['webhook.test', 'scan.completed', 'webhook.test'])
+    for (const d of h.deliveries) {
+      assert.equal(d.headers['x-atlasmith-signature'], signature(secret, d.body))
+      assert.notEqual(d.headers['x-atlasmith-signature'], signature(w.secret, d.body))
+    }
+
+    const admin = await h.call('u2', 'POST', rotate)
+    assert.equal(admin.statusCode, 200, admin.body)
+    const adminSecret: string = admin.json().signingSecret
+    assert.match(adminSecret, /^whsec_/)
+    assert.ok(adminSecret !== secret && adminSecret !== w.secret)
+    assert.equal(admin.json().webhook.secretPrefix, adminSecret.slice(0, 12))
+
+    const list = await h.call('u1', 'GET', base)
+    for (const value of [w.secret, secret, adminSecret, 'signingSecret']) assert.ok(!list.body.includes(value))
+
+    const audit = (await h.pool.query(
+      `SELECT actor_user_id, target_type, target_id, details FROM audit_events WHERE workspace_id = $1 AND action = 'webhook.secret_rotated' ORDER BY created_at, id`,
+      [W1]
+    )).rows
+    assert.equal(audit.length, 2)
+    assert.deepEqual(audit.map(a => [a.actor_user_id, a.target_type, a.target_id]), [['u1', 'webhook', w.id], ['u2', 'webhook', w.id]])
+    assert.deepEqual(audit[0].details, { secret_prefix: secret.slice(0, 12) })
+    for (const value of [w.secret, secret, adminSecret, current.secret_hash, current.secret_ciphertext]) {
+      assert.ok(!JSON.stringify(audit).includes(value))
+    }
   } finally {
     await h.close()
   }

@@ -128,7 +128,8 @@ export function signWebhookBody(secret: string, body: string): string {
 
 // ---------- validation ----------
 
-export interface WebhookInput { name?: string; url?: string; events?: string[]; enabled?: boolean }
+export interface WebhookInput { name?: string; url?: string; events?: string[]; enabled?: boolean; projectIds?: string[] | null }
+const PROJECT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export type WebhookInputResult = { ok: true; value: WebhookInput } | { ok: false; message: string }
 
 export function parseWebhookInput(body: unknown, partial: boolean): WebhookInputResult {
@@ -154,7 +155,18 @@ export function parseWebhookInput(body: unknown, partial: boolean): WebhookInput
     if (typeof b.enabled !== 'boolean') return { ok: false, message: 'enabled must be a boolean.' }
     value.enabled = b.enabled
   }
-  if (partial && Object.keys(value).length === 0) return { ok: false, message: 'Provide at least one of name, url, events, enabled.' }
+  if (b.projectIds !== undefined) {
+    if (b.projectIds === null) {
+      value.projectIds = null
+    } else {
+      if (!Array.isArray(b.projectIds) || !b.projectIds.every(id => typeof id === 'string' && PROJECT_UUID_RE.test(id))) {
+        return { ok: false, message: 'projectIds must be an array of project UUIDs or null.' }
+      }
+      const ids = [...new Set(b.projectIds as string[])]
+      value.projectIds = ids.length > 0 ? ids : null
+    }
+  }
+  if (partial && Object.keys(value).length === 0) return { ok: false, message: 'Provide at least one of name, url, events, enabled, projectIds.' }
   return { ok: true, value }
 }
 
@@ -167,6 +179,7 @@ export function toWebhookSummary(row: Record<string, unknown>) {
     name: String(row.name ?? ''),
     url: String(row.url ?? ''),
     events: Array.isArray(row.events) ? row.events.map(String) : [],
+    projectIds: Array.isArray(row.project_ids) ? row.project_ids.map(String) : [],
     secretPrefix: String(row.secret_prefix ?? ''),
     enabled: row.enabled === true,
     lastTriggeredAt: iso(row.last_triggered_at),
@@ -313,10 +326,14 @@ export async function dispatchWorkspaceWebhooks(
   deps: DeliveryDeps = {}
 ): Promise<void> {
   try {
+    const candidate = payload && typeof payload === 'object' ? (payload as { projectId?: unknown }).projectId : null
+    const projectId = typeof candidate === 'string' ? candidate : null
     const rows = (await query(
       `SELECT id, url, secret_ciphertext FROM workspace_webhooks
-       WHERE workspace_id = $1 AND enabled = TRUE AND $2 = ANY(events)`,
-      [workspaceId, event]
+       WHERE workspace_id = $1 AND enabled = TRUE AND $2 = ANY(events)
+         AND (project_ids IS NULL OR cardinality(project_ids) = 0
+              OR ($3::text IS NOT NULL AND $3::text = ANY(project_ids)))`,
+      [workspaceId, event, projectId]
     )).rows
     await Promise.allSettled(rows.map(row =>
       deliverWebhookEvent(query, { id: String(row.id), url: String(row.url), secret_ciphertext: String(row.secret_ciphertext) }, event, payload, deps)
