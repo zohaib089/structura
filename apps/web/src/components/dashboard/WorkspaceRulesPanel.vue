@@ -2,9 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
+  AlertTriangle,
   ArrowRight,
   Ban,
   Check,
+  Code2,
+  SlidersHorizontal,
   Copy,
   Download,
   GitBranch,
@@ -19,6 +22,8 @@ import type { WebLocale } from '../../services/locale'
 import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { rulesBuilderMessages } from '../../services/rules-builder-messages'
 import { rulesPersistenceMessages } from '../../services/rules-persistence-messages'
+import { rulesRawYamlMessages } from '../../services/rules-raw-yaml-messages'
+import { canRepresentInVisualBuilder, validateRulesYaml } from '../../services/rules-yaml-validator'
 import {
   WorkspaceRulesApiError,
   clearWorkspaceRules,
@@ -62,7 +67,13 @@ const draftAction = ref<RuleAction>('allow')
 const formError = ref('')
 
 const p = computed(() => rulesPersistenceMessages(props.locale))
+const ry = computed(() => rulesRawYamlMessages(props.locale))
 const canWrite = computed(() => props.currentRole === 'owner' || props.currentRole === 'admin')
+
+type EditorMode = 'visual' | 'raw'
+const editorMode = ref<EditorMode>('visual')
+const rawYaml = ref(generateAtlasmithYaml(state.value))
+const customYamlPreserved = ref(false)
 
 const saved = ref<WorkspaceRulesRecord | null>(null)
 /** Raw saved YAML shown verbatim when it cannot be mapped onto the builder's layers. */
@@ -76,9 +87,22 @@ const saveError = ref('')
 let loadSequence = 0
 
 const generatedYaml = computed(() => generateAtlasmithYaml(state.value))
-const yaml = computed(() =>
-  showingSaved.value && saved.value?.rulesYaml ? (savedRawYaml.value ?? saved.value.rulesYaml) : generatedYaml.value
-)
+const yaml = computed(() => {
+  if (editorMode.value === 'raw' || customYamlPreserved.value) return rawYaml.value
+  return showingSaved.value && saved.value?.rulesYaml ? (savedRawYaml.value ?? saved.value.rulesYaml) : generatedYaml.value
+})
+const rawValidation = computed(() => validateRulesYaml(rawYaml.value))
+const rawValidationErrorText = computed(() => {
+  const result = rawValidation.value
+  if (result.valid) return ''
+  const template = ry.value.validationMessages[result.code] ?? ry.value.validationMessages.schema
+  return template.replace('{detail}', result.detail)
+})
+const canSaveCurrentYaml = computed(() => {
+  if (editorMode.value === 'raw') return rawValidation.value.valid
+  if (customYamlPreserved.value) return rawValidation.value.valid
+  return true
+})
 const hasSaved = computed(() => Boolean(saved.value?.rulesYaml))
 const dirty = computed(() => hasSaved.value && yaml.value !== saved.value?.rulesYaml)
 const savedUpdatedLabel = computed(() => {
@@ -99,7 +123,66 @@ const savedUpdatedLabel = computed(() => {
 function markEdited() {
   showingSaved.value = false
   savedRawYaml.value = null
+  customYamlPreserved.value = false
   saveError.value = ''
+}
+
+function switchToRawMode() {
+  if (editorMode.value === 'raw') return
+  if (!customYamlPreserved.value) {
+    rawYaml.value = yaml.value
+  }
+  saveError.value = ''
+  editorMode.value = 'raw'
+}
+
+function switchToVisualMode() {
+  if (editorMode.value === 'visual') return
+  if (canRepresentInVisualBuilder(rawYaml.value)) {
+    const hydrated = stateFromYaml(rawYaml.value)
+    if (hydrated) {
+      state.value = hydrated
+      draftFrom.value = hydrated.layers[0]?.name ?? ''
+      draftTo.value = hydrated.layers[1]?.name ?? ''
+      customYamlPreserved.value = false
+      savedRawYaml.value = null
+      showingSaved.value = Boolean(saved.value?.rulesYaml && rawYaml.value === saved.value.rulesYaml)
+      editorMode.value = 'visual'
+      return
+    }
+  }
+  // Preserve custom or unrepresentable YAML without silent data loss.
+  customYamlPreserved.value = true
+  showingSaved.value = false
+  editorMode.value = 'visual'
+}
+
+function replaceCustomWithVisual() {
+  customYamlPreserved.value = false
+  savedRawYaml.value = null
+  showingSaved.value = false
+  rawYaml.value = generatedYaml.value
+  saveError.value = ''
+}
+
+function onRawInput() {
+  showingSaved.value = false
+  savedRawYaml.value = null
+  saveError.value = ''
+}
+
+function onRawKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Tab' || event.shiftKey) return
+  event.preventDefault()
+  const target = event.target as HTMLTextAreaElement
+  const start = target.selectionStart
+  const end = target.selectionEnd
+  const value = rawYaml.value
+  rawYaml.value = value.slice(0, start) + '  ' + value.slice(end)
+  onRawInput()
+  window.requestAnimationFrame(() => {
+    target.selectionStart = target.selectionEnd = start + 2
+  })
 }
 
 async function loadSavedRules() {
@@ -113,7 +196,9 @@ async function loadSavedRules() {
     if (sequence !== loadSequence) return
     saved.value = record.rulesYaml ? record : null
     if (record.rulesYaml) {
-      const hydrated = stateFromYaml(record.rulesYaml)
+      rawYaml.value = record.rulesYaml
+      customYamlPreserved.value = false
+      const hydrated = canRepresentInVisualBuilder(record.rulesYaml) ? stateFromYaml(record.rulesYaml) : null
       if (hydrated) {
         state.value = hydrated
         draftFrom.value = hydrated.layers[0]?.name ?? ''
@@ -126,6 +211,8 @@ async function loadSavedRules() {
     } else {
       showingSaved.value = false
       savedRawYaml.value = null
+      customYamlPreserved.value = false
+      rawYaml.value = generatedYaml.value
     }
   } catch (error) {
     if (sequence !== loadSequence) return
@@ -146,15 +233,27 @@ function describeSaveError(error: unknown): string {
 }
 
 async function saveToWorkspace() {
-  if (!canWrite.value || saving.value) return
+  if (!canWrite.value || saving.value || !canSaveCurrentYaml.value) return
   saving.value = true
   saveError.value = ''
   const payload = yaml.value
   try {
     const record = await saveWorkspaceRules(props.workspaceId, payload)
-    saved.value = { ...record, rulesYaml: record.rulesYaml ?? payload }
+    const stored = record.rulesYaml ?? payload
+    saved.value = { ...record, rulesYaml: stored }
+    rawYaml.value = stored
     showingSaved.value = true
-    savedRawYaml.value = stateFromYaml(payload) ? null : payload
+    const representable = canRepresentInVisualBuilder(stored)
+    savedRawYaml.value = representable ? null : stored
+    if (representable) {
+      const hydrated = stateFromYaml(stored)
+      if (hydrated) {
+        state.value = hydrated
+        draftFrom.value = hydrated.layers[0]?.name ?? ''
+        draftTo.value = hydrated.layers[1]?.name ?? ''
+      }
+      customYamlPreserved.value = false
+    }
     toast.success(p.value.savedToast)
   } catch (error) {
     saveError.value = describeSaveError(error)
@@ -172,6 +271,7 @@ async function clearSaved() {
     saved.value = null
     showingSaved.value = false
     savedRawYaml.value = null
+    customYamlPreserved.value = false
     confirmClear.value = false
     toast.success(p.value.clearedToast)
   } catch (error) {
@@ -325,7 +425,7 @@ function downloadYaml() {
           type="button"
           class="rules-btn rules-btn--primary am-cta-sheen"
           data-testid="rules-save-workspace"
-          :disabled="saving || clearing"
+          :disabled="saving || clearing || !canSaveCurrentYaml"
           :aria-busy="saving"
           @click="saveToWorkspace"
         >
@@ -363,6 +463,143 @@ function downloadYaml() {
       <p v-else-if="loadFailed" class="rp-alert" role="status" data-testid="rules-load-error">{{ p.loadFailedBody }}</p>
     </section>
 
+    <div class="ry-mode-bar">
+      <div class="ry-mode-toggle" role="tablist" :aria-label="ry.modeGroupLabel" data-testid="rules-mode-toggle">
+        <button
+          type="button"
+          role="tab"
+          class="ry-mode-btn"
+          :class="{ 'ry-mode-btn--active': editorMode === 'visual' }"
+          :aria-selected="editorMode === 'visual'"
+          data-testid="rules-mode-visual"
+          @click="switchToVisualMode"
+        >
+          <SlidersHorizontal :size="14" aria-hidden="true" />
+          <span>{{ ry.visualMode }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ry-mode-btn"
+          :class="{ 'ry-mode-btn--active': editorMode === 'raw' }"
+          :aria-selected="editorMode === 'raw'"
+          data-testid="rules-mode-raw"
+          @click="switchToRawMode"
+        >
+          <Code2 :size="14" aria-hidden="true" />
+          <span>{{ ry.rawMode }}</span>
+        </button>
+      </div>
+    </div>
+
+    <section
+      v-if="editorMode === 'visual' && customYamlPreserved"
+      class="ry-preserved"
+      role="status"
+      data-testid="rules-custom-preserved-notice"
+    >
+      <div class="ry-preserved__text">
+        <strong>{{ ry.customPreservedTitle }}</strong>
+        <span>{{ ry.customPreservedBody }}</span>
+      </div>
+      <div class="ry-preserved__actions">
+        <button
+          type="button"
+          class="rules-btn rules-btn--primary"
+          data-testid="rules-keep-raw-yaml"
+          @click="switchToRawMode"
+        >
+          <Code2 :size="14" aria-hidden="true" />
+          <span>{{ ry.keepEditingRaw }}</span>
+        </button>
+        <button
+          type="button"
+          class="rules-btn rules-btn--ghost"
+          data-testid="rules-replace-with-visual"
+          @click="replaceCustomWithVisual"
+        >
+          <span>{{ ry.replaceWithVisual }}</span>
+        </button>
+      </div>
+    </section>
+
+    <section
+      v-if="editorMode === 'raw'"
+      class="rb-card ry-editor-card"
+      role="tabpanel"
+      aria-labelledby="ry-editor-heading"
+      data-testid="rules-raw-editor-panel"
+    >
+      <div class="ry-editor__head">
+        <div class="ry-editor__title-group">
+          <div class="ry-editor__title-row">
+            <h2 id="ry-editor-heading"><bdi dir="ltr">{{ t.yamlTitle }}</bdi></h2>
+            <span
+              v-if="rawValidation.valid"
+              class="ry-valid-pill ry-valid-pill--ok"
+              data-testid="rules-yaml-valid-badge"
+            >
+              <Check :size="13" aria-hidden="true" />
+              <span>{{ ry.validBadge }}</span>
+            </span>
+            <span
+              v-else
+              class="ry-valid-pill ry-valid-pill--err"
+              data-testid="rules-yaml-invalid-badge"
+            >
+              <AlertTriangle :size="13" aria-hidden="true" />
+              <span>{{ ry.invalidBadge }}</span>
+            </span>
+          </div>
+          <p class="ry-editor__hint">{{ ry.editorHint }}</p>
+        </div>
+        <div class="rb-yaml__actions">
+          <button type="button" class="rules-btn rules-btn--ghost" data-testid="rules-copy-yaml" @click="copyYaml">
+            <Check v-if="copied" :size="14" class="am-check-pop" aria-hidden="true" />
+            <Copy v-else :size="14" aria-hidden="true" />
+            <span>{{ copied ? t.copied : t.copyYaml }}</span>
+          </button>
+          <button type="button" class="rules-btn rules-btn--primary am-cta-sheen" data-testid="rules-download-yaml" @click="downloadYaml">
+            <Download :size="14" aria-hidden="true" />
+            <span><bdi dir="ltr">{{ t.downloadYaml }}</bdi></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ry-editor__body">
+        <textarea
+          v-model="rawYaml"
+          class="ry-textarea"
+          dir="ltr"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          rows="18"
+          :aria-label="ry.editorLabel"
+          :aria-invalid="!rawValidation.valid"
+          data-testid="rules-raw-textarea"
+          @input="onRawInput"
+          @keydown="onRawKeydown"
+        />
+      </div>
+
+      <div
+        v-if="!rawValidation.valid"
+        class="ry-validation-alert"
+        role="alert"
+        data-testid="rules-yaml-validation-error"
+      >
+        <AlertTriangle :size="15" class="ry-validation-alert__icon" aria-hidden="true" />
+        <div class="ry-validation-alert__copy">
+          <strong>{{ ry.validationErrorTitle }}</strong>
+          <span><bdi dir="ltr">{{ rawValidationErrorText }}</bdi></span>
+        </div>
+      </div>
+      <p v-else class="rb-yaml__note">{{ t.validNote }}</p>
+    </section>
+
+    <template v-if="editorMode === 'visual'">
     <section class="rb-presets" aria-labelledby="rb-presets-heading" data-testid="rules-presets">
       <div class="rb-section-head">
         <h2 id="rb-presets-heading">{{ t.presetsTitle }}</h2>
@@ -513,6 +750,7 @@ function downloadYaml() {
         <p class="rb-yaml__note">{{ t.validNote }}</p>
       </section>
     </div>
+    </template>
   </section>
 </template>
 
@@ -1290,4 +1528,225 @@ function downloadYaml() {
     display: none;
   }
 }
+
+.ry-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.ry-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--surface-glass-border, var(--color-border));
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-glass-sm);
+}
+
+.ry-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.ry-mode-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.ry-mode-btn--active {
+  background: color-mix(in srgb, #d4a853 16%, var(--color-surface-raised));
+  border-color: color-mix(in srgb, #d4a853 55%, transparent);
+  color: var(--color-text-primary);
+}
+
+.ry-mode-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ry-preserved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #d4a853 48%, transparent);
+  background: color-mix(in srgb, #d4a853 10%, var(--surface-glass));
+}
+
+.ry-preserved__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.ry-preserved__text strong {
+  color: var(--color-text-primary);
+}
+
+.ry-preserved__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ry-editor-card {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.ry-editor__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ry-editor__title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ry-editor__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ry-editor__title-row h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+}
+
+.ry-editor__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.ry-valid-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.ry-valid-pill--ok {
+  color: var(--color-success, #10b981);
+  border-color: color-mix(in srgb, var(--color-success, #10b981) 42%, transparent);
+  background: color-mix(in srgb, var(--color-success, #10b981) 12%, transparent);
+}
+
+.ry-valid-pill--err {
+  color: var(--color-danger, #e11d48);
+  border-color: color-mix(in srgb, var(--color-danger, #e11d48) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger, #e11d48) 12%, transparent);
+}
+
+.ry-editor__body {
+  padding: 16px 18px;
+  background: var(--color-surface-raised);
+}
+
+.ry-textarea {
+  display: block;
+  width: 100%;
+  min-height: 360px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: left;
+  direction: ltr;
+  resize: vertical;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ry-textarea:focus {
+  outline: none;
+  border-color: #d4a853;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #d4a853 24%, transparent);
+}
+
+.ry-textarea[aria-invalid='true'] {
+  border-color: color-mix(in srgb, var(--color-danger, #e11d48) 65%, transparent);
+}
+
+.ry-validation-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid color-mix(in srgb, var(--color-danger, #e11d48) 40%, transparent);
+  background: color-mix(in srgb, var(--color-danger, #e11d48) 10%, transparent);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ry-validation-alert__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-danger, #e11d48);
+}
+
+.ry-validation-alert__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ry-validation-alert__copy strong {
+  color: inherit;
+}
+
+.rules-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
 </style>

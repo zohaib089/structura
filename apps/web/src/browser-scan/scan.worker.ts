@@ -11,6 +11,7 @@ import type { ScanInput } from './input'
 import { browserScanLimits } from './limits'
 import type { ScanReply, ScanRequest } from './protocol'
 import { createFileSourceFs } from './source-fs'
+import { resolveBrowserScanFilesWithRules } from './workspace-rules-inject'
 import { readZip, zipProjectName } from './zip'
 
 interface WorkerScope {
@@ -37,10 +38,11 @@ async function run(request: ScanRequest): Promise<void> {
   const started = performance.now()
   send({ type: 'progress', phase: 'listing', read: 0, total: 0 })
   const input = await listInput(request)
-  const total = input.files.length
+  const { files: scanFiles, rulesSource } = resolveBrowserScanFilesWithRules(input.files, request.workspaceRulesYaml)
+  const total = scanFiles.length
   let read = 0
   let lastSent = 0
-  const fs = createFileSourceFs(input.files, input.name, () => {
+  const fs = createFileSourceFs(scanFiles, input.name, () => {
     read += 1
     const now = performance.now()
     if (now - lastSent > 80) {
@@ -68,7 +70,8 @@ async function run(request: ScanRequest): Promise<void> {
       bytes: input.files.reduce((sum, file) => sum + file.size, 0),
       skipped: input.skipped.total + Math.max(total - read, 0),
       sensitive: input.skipped.sensitive,
-      elapsedMs: Math.round(performance.now() - started)
+      elapsedMs: Math.round(performance.now() - started),
+      rulesSource
     }
   }, [graphBytes.buffer])
 }
