@@ -13,6 +13,7 @@ import {
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { recordScanCreated } from '../services/workspace-audit.js'
 import { PROJECT_NOT_FOUND, projectBelongsToWorkspace } from '../services/project-ownership.js'
+import { driftCountOf, notifyScanCompleted } from '../services/workspace-webhooks.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
@@ -387,6 +388,18 @@ export function registerBrowserScanRoutes(
       if (!inserted) return fail(reply, 404, 'Project not found.')
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       const scan = serializeScan(inserted.rows[0] as never)
+      // Only newly saved scans notify; durable idempotent replays return the earlier scan id.
+      const savedRow = inserted.rows[0] as Record<string, unknown>
+      if (String(savedRow.id) === id) {
+        notifyScanCompleted(database.query, {
+          workspaceId,
+          scanId: id,
+          projectId: typeof savedRow.project_id === 'string' ? savedRow.project_id : null,
+          source: 'browser',
+          driftCount: driftCountOf(parsed.stored),
+          completedAt: finishedAt.toISOString()
+        })
+      }
       if (idempotencyKey) idempotencyCache.set(idempotencyKey, scan)
       return reply.code(201).send({ success: true, scan })
     }
