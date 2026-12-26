@@ -1,4 +1,5 @@
 import type { WorkspaceQuery } from '../db/types.js'
+import { driftTrend } from './scan-drift-compare.js'
 
 export type HealthStatus = 'unscanned' | 'critical' | 'attention' | 'healthy'
 
@@ -86,6 +87,13 @@ ${HEALTH_METRIC_LATERALS}  WHERE p.workspace_id = $1
     )
   ORDER BY p.name, p.id`
 
+export function healthStatusOf(scanned: boolean, ruleBreaks: number, circularLinks: number, hotspots: number): HealthStatus {
+  if (!scanned) return 'unscanned'
+  if (ruleBreaks > 0) return 'critical'
+  if (circularLinks > 0 || hotspots > 0) return 'attention'
+  return 'healthy'
+}
+
 const iso = (value: unknown): string | null =>
   value instanceof Date ? value.toISOString() : typeof value === 'string' ? new Date(value).toISOString() : null
 
@@ -96,13 +104,7 @@ export async function loadWorkspaceHealth(query: WorkspaceQuery, workspaceId: st
     const ruleBreaks = Number(row.rule_breaks ?? 0)
     const circularLinks = Number(row.circular_links ?? 0)
     const hotspots = Number(row.hotspots ?? 0)
-    const healthStatus: HealthStatus = !latestScanId
-      ? 'unscanned'
-      : ruleBreaks > 0
-        ? 'critical'
-        : circularLinks > 0 || hotspots > 0
-          ? 'attention'
-          : 'healthy'
+    const healthStatus = healthStatusOf(latestScanId !== null, ruleBreaks, circularLinks, hotspots)
     return {
       projectId: String(row.project_id),
       projectName: String(row.project_name ?? ''),
@@ -134,4 +136,56 @@ export async function loadWorkspaceHealth(query: WorkspaceQuery, workspaceId: st
     },
     projects
   }
+}
+
+/** Most recent succeeded scans of one project. workspace_scans stores no commit SHA. */
+export const PROJECT_HEALTH_HISTORY_SQL = `
+  SELECT s.id, s.created_at, s.source_branch,
+${HEALTH_METRIC_COLUMNS}
+  FROM (
+    SELECT w.id, w.created_at, w.source_branch, w.graph_json, w.report_json
+    FROM workspace_scans w
+    WHERE w.workspace_id = $1 AND w.project_id = $2 AND w.status = 'succeeded'
+    ORDER BY w.created_at DESC, w.id DESC
+    LIMIT $3
+  ) s
+${HEALTH_METRIC_LATERALS}
+  ORDER BY s.created_at DESC, s.id DESC`
+
+export type HealthHistoryDirection = 'insufficient_data' | 'improving' | 'worsening' | 'stable'
+
+export async function loadProjectHealthHistory(query: WorkspaceQuery, workspaceId: string, projectId: string, limit: number) {
+  const rows = (await query(PROJECT_HEALTH_HISTORY_SQL, [workspaceId, projectId, limit])).rows
+  const points = rows.map(row => {
+    const ruleBreaks = Number(row.rule_breaks ?? 0)
+    const circularLinks = Number(row.circular_links ?? 0)
+    const hotspots = Number(row.hotspots ?? 0)
+    return {
+      scanId: String(row.id),
+      createdAt: iso(row.created_at),
+      branch: typeof row.source_branch === 'string' && row.source_branch ? row.source_branch : null,
+      commitSha: null as string | null,
+      ruleBreaks,
+      circularLinks,
+      hotspots,
+      qualityScore: row.quality_score == null ? null : Number(row.quality_score),
+      healthStatus: healthStatusOf(true, ruleBreaks, circularLinks, hotspots)
+    }
+  }).reverse()
+
+  let direction: HealthHistoryDirection = 'insufficient_data'
+  if (points.length >= 2) {
+    const oldest = points[0]!
+    const newest = points[points.length - 1]!
+    const trend = driftTrend({
+      ruleBreaks: newest.ruleBreaks - oldest.ruleBreaks,
+      circularLinks: newest.circularLinks - oldest.circularLinks,
+      hotspots: newest.hotspots - oldest.hotspots,
+      qualityScore: oldest.qualityScore === null || newest.qualityScore === null
+        ? null
+        : Math.round((newest.qualityScore - oldest.qualityScore) * 10) / 10
+    })
+    direction = trend === 'improved' ? 'improving' : trend === 'regressed' ? 'worsening' : 'stable'
+  }
+  return { points, direction }
 }

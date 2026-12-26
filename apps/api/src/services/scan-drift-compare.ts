@@ -152,6 +152,14 @@ export function driftScan(scanId: string, row: Rec, metrics: Rec | undefined): D
  * Trend priority: a change in rule breaks decides the trend. Otherwise any increase in cycles or hotspots,
  * or a decrease in quality, is a regression; any remaining improvement is improved; else unchanged.
  */
+export function driftTrend(delta: { ruleBreaks: number; circularLinks: number; hotspots: number; qualityScore: number | null }): DriftTrend {
+  if (delta.ruleBreaks > 0) return 'regressed'
+  if (delta.ruleBreaks < 0) return 'improved'
+  if (delta.circularLinks > 0 || delta.hotspots > 0 || (delta.qualityScore !== null && delta.qualityScore < 0)) return 'regressed'
+  if (delta.circularLinks < 0 || delta.hotspots < 0 || (delta.qualityScore !== null && delta.qualityScore > 0)) return 'improved'
+  return 'unchanged'
+}
+
 export function compareScanDrift(
   base: DriftScan, head: DriftScan,
   baseRow: Rec, headRow: Rec
@@ -166,11 +174,7 @@ export function compareScanDrift(
     nodeCount: head.nodeCount - base.nodeCount,
     edgeCount: head.edgeCount - base.edgeCount
   }
-  let trend: DriftTrend = 'unchanged'
-  if (delta.ruleBreaks > 0) trend = 'regressed'
-  else if (delta.ruleBreaks < 0) trend = 'improved'
-  else if (delta.circularLinks > 0 || delta.hotspots > 0 || (delta.qualityScore !== null && delta.qualityScore < 0)) trend = 'regressed'
-  else if (delta.circularLinks < 0 || delta.hotspots < 0 || (delta.qualityScore !== null && delta.qualityScore > 0)) trend = 'improved'
+  const trend = driftTrend(delta)
 
   const bg = rec(baseRow.graph_json), hg = rec(headRow.graph_json)
   const br = rec(baseRow.report_json), hr = rec(headRow.report_json)
