@@ -1,0 +1,123 @@
+import type { WorkspaceQuery } from '../db/types.js'
+
+export type HealthStatus = 'unscanned' | 'critical' | 'attention' | 'healthy'
+
+const array = (expr: string) => `(CASE WHEN jsonb_typeof(${expr}) = 'array' THEN ${expr} ELSE '[]'::jsonb END)`
+/** Numeric JSONB value within [0, max], or NULL. Nested CASE prevents unsafe casts. */
+const numeric = (expr: string, max: number) =>
+  `(CASE WHEN jsonb_typeof(${expr}) = 'number'
+         THEN (CASE WHEN (${expr})::numeric BETWEEN 0 AND ${max} THEN (${expr})::numeric END)
+    END)`
+
+/**
+ * One row per accessible project. Completed scans are stored with status 'succeeded'.
+ * scan_count counts all scans of the project, as GET /projects does.
+ * Architecture violations, quality and graph hotspots are stored in graph_json for both server and browser scans;
+ * cycles and git-history hotspots are stored in report_json. Only scalar summaries leave Postgres.
+ */
+export const WORKSPACE_HEALTH_SQL = `
+  SELECT p.id AS project_id, p.name AS project_name,
+         s.id AS latest_scan_id, s.created_at AS latest_scan_at,
+         c.scan_count,
+         COALESCE(
+           floor(${numeric("s.graph_json #> '{architecture,summary,violations}'", 1000000000)}),
+           CASE WHEN jsonb_typeof(s.graph_json #> '{architecture,findings}') = 'array'
+                THEN jsonb_array_length(s.graph_json #> '{architecture,findings}') END,
+           f.rule_breaks, 0
+         ) AS rule_breaks,
+         GREATEST(COALESCE(f.cycles, 0), COALESCE(q.cycles, 0)) AS circular_links,
+         CASE
+           WHEN jsonb_typeof(s.graph_json->'hotspots') = 'array' THEN (
+             SELECT COUNT(*) FROM jsonb_array_elements(s.graph_json->'hotspots') h
+             WHERE ${numeric("h->'score'", 1000000000)} >= 80
+           )
+           WHEN jsonb_array_length(${array("s.report_json #> '{history,hotspots}'")}) > 0
+             THEN jsonb_array_length(${array("s.report_json #> '{history,hotspots}'")})
+           ELSE COALESCE(f.hotspots, 0)
+         END AS hotspots,
+         COALESCE(
+           ${numeric("s.graph_json #> '{quality,project,score}'", 100)},
+           ${numeric("s.report_json->'qualityScore'", 100)}
+         ) AS quality_score
+  FROM projects p
+  LEFT JOIN LATERAL (
+    SELECT w.id, w.created_at, w.graph_json, w.report_json
+    FROM workspace_scans w
+    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id AND w.status = 'succeeded'
+    ORDER BY w.created_at DESC, w.id DESC
+    LIMIT 1
+  ) s ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*)::int AS scan_count
+    FROM workspace_scans w
+    WHERE w.workspace_id = p.workspace_id AND w.project_id = p.id
+  ) c ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*) FILTER (WHERE COALESCE(x->>'rule', '') ~* '^(architecture|drift)([/:.-]|$)') AS rule_breaks,
+           COUNT(*) FILTER (WHERE (COALESCE(x->>'rule', '') || ' ' || COALESCE(x->>'section', '')) ~* 'cycle') AS cycles,
+           COUNT(*) FILTER (WHERE COALESCE(x->>'rule', '') IN ('history/hotspot', 'graph/high-fan-in', 'graph/god-module')) AS hotspots
+    FROM jsonb_array_elements(${array("s.report_json->'findings'")}) x
+    WHERE jsonb_typeof(x) = 'object'
+  ) f ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT MAX(floor(${numeric("b #> '{params,count}'", 1000000000)})) AS cycles
+    FROM jsonb_array_elements(${array("s.graph_json #> '{quality,project,breakdown}'")}) b
+    WHERE b->>'category' = 'cycles'
+  ) q ON TRUE
+  WHERE p.workspace_id = $1
+    AND (
+      $3::text IN ('owner', 'admin')
+      OR p.access_restricted IS NOT TRUE
+      OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $2)
+    )
+  ORDER BY p.name, p.id`
+
+const iso = (value: unknown): string | null =>
+  value instanceof Date ? value.toISOString() : typeof value === 'string' ? new Date(value).toISOString() : null
+
+export async function loadWorkspaceHealth(query: WorkspaceQuery, workspaceId: string, viewer: { userId: string; role: string }) {
+  const rows = (await query(WORKSPACE_HEALTH_SQL, [workspaceId, viewer.userId, viewer.role])).rows
+  const projects = rows.map(row => {
+    const latestScanId = typeof row.latest_scan_id === 'string' ? row.latest_scan_id : null
+    const ruleBreaks = Number(row.rule_breaks ?? 0)
+    const circularLinks = Number(row.circular_links ?? 0)
+    const hotspots = Number(row.hotspots ?? 0)
+    const healthStatus: HealthStatus = !latestScanId
+      ? 'unscanned'
+      : ruleBreaks > 0
+        ? 'critical'
+        : circularLinks > 0 || hotspots > 0
+          ? 'attention'
+          : 'healthy'
+    return {
+      projectId: String(row.project_id),
+      projectName: String(row.project_name ?? ''),
+      latestScanId,
+      latestScanAt: iso(row.latest_scan_at),
+      scanCount: Number(row.scan_count ?? 0),
+      ruleBreaks,
+      circularLinks,
+      hotspots,
+      qualityScore: row.quality_score == null ? null : Number(row.quality_score),
+      healthStatus
+    }
+  })
+  const scores = projects.flatMap(p => p.qualityScore === null ? [] : [p.qualityScore])
+  const dates = projects.flatMap(p => p.latestScanAt ? [p.latestScanAt] : []).sort()
+  const sum = (key: 'scanCount' | 'ruleBreaks' | 'circularLinks' | 'hotspots') => projects.reduce((n, p) => n + p[key], 0)
+  return {
+    totals: {
+      totalProjects: projects.length,
+      projectsWithScans: projects.filter(p => p.latestScanId !== null).length,
+      totalScans: sum('scanCount'),
+      latestScanAt: dates.length > 0 ? dates[dates.length - 1]! : null,
+      totalRuleBreaks: sum('ruleBreaks'),
+      totalCircularLinks: sum('circularLinks'),
+      totalHotspots: sum('hotspots'),
+      averageQualityScore: scores.length > 0
+        ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
+        : null
+    },
+    projects
+  }
+}
