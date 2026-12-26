@@ -8,6 +8,7 @@ import { BRAND } from '../../../../../packages/brand/src/brand'
 import { authRedesignMessages } from '../../services/auth-redesign-messages'
 import { localizedPath, type WebLocale } from '../../services/locale'
 import BrandMark from '../brand/BrandMark.vue'
+import NucleusOrbits from '../brand/NucleusOrbits.vue'
 
 const props = defineProps<{
   eyebrow?: string
@@ -37,72 +38,22 @@ interface ConstellationNode {
   fill: string
 }
 
-const CX = 410
-const CY = 250
+const CX = 340
+const CY = 180
 
 const constellationNodes: ConstellationNode[] = [
-  { x: 410, y: 155, r: 4.5, fill: '#ff9a5c' },
-  { x: 484, y: 184, r: 4, fill: '#e9e45c' },
-  { x: 506, y: 266, r: 5, fill: '#ff6b6b' },
-  { x: 460, y: 334, r: 4.5, fill: '#6cb6ff' },
-  { x: 372, y: 342, r: 4, fill: '#e9e45c' },
-  { x: 320, y: 274, r: 4, fill: '#a1a8b3' },
-  { x: 338, y: 192, r: 4.5, fill: '#6cb6ff' },
-  { x: 368, y: 82, r: 4, fill: '#ff9a5c' },
-  { x: 468, y: 92, r: 4, fill: '#e9e45c' },
-  { x: 554, y: 146, r: 3.5, fill: '#6cb6ff' },
-  { x: 572, y: 230, r: 4, fill: '#e9e45c' },
-  { x: 544, y: 334, r: 4, fill: '#a1a8b3' },
-  { x: 430, y: 414, r: 4.5, fill: '#6cb6ff' },
-  { x: 304, y: 390, r: 4, fill: '#ff9a5c' }
-]
+  [250, 92, 4.5, '#6cb6ff'], [425, 88, 4, '#e0a040'], [500, 155, 5, '#55dfb0'],
+  [458, 260, 4.5, '#6cb6ff'], [340, 300, 4, '#e0a040'], [220, 258, 4, '#8fa8c9'],
+  [180, 174, 4.5, '#6cb6ff'], [300, 35, 3.5, '#8fa8c9'], [535, 65, 3.5, '#e0a040'],
+  [590, 215, 3.5, '#6cb6ff'], [520, 310, 3.5, '#55dfb0'], [150, 315, 3.5, '#8fa8c9'],
+  [90, 110, 3.5, '#e0a040'], [145, 60, 3.5, '#55dfb0']
+].map(([x, y, r, fill]) => ({ x: Number(x), y: Number(y), r: Number(r), fill: String(fill) }))
 </script>
 
 <template>
   <div class="auth-shell" data-testid="auth-split-shell">
     <!-- Left brand & value panel -->
     <aside class="brand-panel">
-      <div class="brand-constellation" aria-hidden="true">
-        <svg viewBox="0 0 640 520" fill="none">
-          <defs>
-            <radialGradient id="authGlow" cx="64%" cy="48%" r="55%">
-              <stop offset="0%" stop-color="#1b3a6b" stop-opacity="0.65" />
-              <stop offset="55%" stop-color="#12264a" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="#0b0d10" stop-opacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="640" height="520" fill="url(#authGlow)" />
-          <circle :cx="CX" :cy="CY" r="95" stroke="#2a4a80" stroke-opacity="0.45" />
-          <circle class="constellation-ring" :cx="CX" :cy="CY" r="175" stroke="#2a4a80" stroke-opacity="0.34" stroke-dasharray="3 5" />
-          <circle :cx="CX" :cy="CY" r="245" stroke="#2a4a80" stroke-opacity="0.18" />
-
-          <line
-            v-for="(node, idx) in constellationNodes"
-            :key="`edge-${idx}`"
-            :x1="CX"
-            :y1="CY"
-            :x2="node.x"
-            :y2="node.y"
-            stroke="#8fa8c9"
-            :stroke-opacity="idx < 7 ? 0.34 : 0.2"
-            :stroke-dasharray="idx % 3 === 1 ? '5 4' : undefined"
-          />
-          <circle
-            v-for="(node, idx) in constellationNodes"
-            :key="`node-${idx}`"
-            :cx="node.x"
-            :cy="node.y"
-            :r="node.r"
-            :fill="node.fill"
-            fill-opacity="0.9"
-          />
-          <circle :cx="CX" :cy="CY" r="26" fill="#12264a" stroke="#4a6fa8" stroke-width="1.8" />
-          <circle :cx="CX" :cy="CY" r="15" fill="#0e1d38" stroke="#4a6fa8" stroke-opacity="0.65" />
-          <circle class="am-nucleus-pulse" :cx="CX" :cy="CY" r="6.5" fill="#e0a040" />
-        </svg>
-      </div>
-      <div class="brand-panel__fade" aria-hidden="true" />
-
       <div class="brand-panel__inner">
         <div class="brand-panel__top">
           <div class="brand-lockup">
@@ -125,6 +76,44 @@ const constellationNodes: ConstellationNode[] = [
           </p>
           <p class="brand-subtitle">{{ copy.leftSubtitle }}</p>
           <span class="tagline sr-only">{{ navCopy.brandTagline }}</span>
+        </div>
+
+        <div class="brand-constellation" aria-hidden="true" data-testid="auth-nucleus">
+          <svg viewBox="0 0 680 360" fill="none">
+            <defs>
+              <radialGradient id="authCore" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fff8ec" />
+                <stop offset="28%" stop-color="#f5c878" />
+                <stop offset="68%" stop-color="#d99b38" />
+                <stop offset="100%" stop-color="#80500f" />
+              </radialGradient>
+            </defs>
+            <NucleusOrbits :cx="CX" :cy="CY" />
+            <line
+              v-for="(node, idx) in constellationNodes"
+              :key="`edge-${idx}`"
+              :x1="CX"
+              :y1="CY"
+              :x2="node.x"
+              :y2="node.y"
+              class="v2-auth-edge"
+              :stroke-opacity="idx < 7 ? 0.5 : 0.25"
+              :stroke-dasharray="idx % 3 === 1 ? '5 4' : undefined"
+            />
+            <g v-for="(node, idx) in constellationNodes" :key="`node-${idx}`">
+              <circle :cx="node.x" :cy="node.y" :r="node.r + 5" :fill="node.fill" fill-opacity="0.12" />
+              <circle :cx="node.x" :cy="node.y" :r="node.r" :fill="node.fill" />
+            </g>
+            <circle :cx="CX" :cy="CY" r="62" class="v2-core-plate" stroke="#4a6fa8" stroke-width="1.5" />
+            <g transform="translate(340 180)">
+              <g class="v2-orbit v2-orbit--reverse">
+                <circle r="62" fill="none" stroke="#e0a040" stroke-width="2.5" stroke-dasharray="100 290" stroke-linecap="round" />
+              </g>
+            </g>
+            <path d="M340 132 L382 156 V204 L340 228 L298 204 V156 Z" class="v2-core-plate" stroke="#6c91ca" stroke-width="1.5" />
+            <path d="M340 143 L372 162 V198 L340 217 L308 198 V162 Z" fill="none" stroke="#4a6fa8" />
+            <circle :cx="CX" :cy="CY" r="25" fill="url(#authCore)" class="v2-core" />
+          </svg>
         </div>
 
         <ul class="value-list">
