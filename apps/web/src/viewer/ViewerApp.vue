@@ -48,6 +48,8 @@ import {
 import { parseGraphFile, type ParseHandle } from './parse-client'
 import './graph-surface.css'
 import { resolveGraphNodeId } from '../services/graph-node-focus'
+import { prioritizeEdges } from './edge-budget'
+import { largeGraphMessages } from './large-graph-messages'
 import type { ViewerReportFinding } from './report-types'
 import { scanReportMessages } from '../services/scan-report-messages'
 import { localizeFindingMessage } from '../services/engine-text'
@@ -104,6 +106,8 @@ const props = withDefaults(
     shellTheme?: 'light' | 'dark' | null
     graphDocument?: GraphDocument | null
     focusPath?: string | null
+    /** Explicit finding navigation; each click carries a new token, including repeated clicks. */
+    findingFocus?: { path: string; token: number } | null
     pathSeverityCounts?: Map<string, SeverityCounts>
     scanFindings?: ViewerReportFinding[]
     loadFileSummary?: (path: string) => Promise<string | null>
@@ -139,6 +143,7 @@ const props = withDefaults(
     shellTheme: null,
     graphDocument: null,
     focusPath: null,
+    findingFocus: null,
     pathSeverityCounts: undefined,
     scanFindings: () => [],
     loadFileSummary: undefined,
@@ -392,6 +397,7 @@ function freshViewState(): ViewState {
 /** Switch layout; the same file stays the centre and selection, and Back can undo it. */
 function setLayout(next: GraphLayout) {
   if (next === layout.value) return
+  centerRequest.value = null
   remember()
   viewState.value = { ...viewState.value, layout: next }
   preferredLayout.value = next
@@ -593,6 +599,7 @@ function onExpandChildDetail(id: string) {
 }
 
 function triggerFit() {
+  centerRequest.value = null
   fitSignature.value += 1
 }
 
@@ -686,7 +693,10 @@ async function loadGraphDocument(document: GraphDocument, opts: { preserveView?:
     if (start) viewState.value = setNucleus(viewState.value, start)
   }
   if (document.nodes.length === 0) ready.value = true
+  centerRequest.value = null
+  findingFocusNotice.value = ''
   applyFocusPath(props.focusPath)
+  if (props.findingFocus) applyFindingFocus()
   if (preserved) {
     const restored = restorePreservedView(preserved, indexed, viewState.value)
     viewState.value = restored.viewState
@@ -701,6 +711,66 @@ async function loadGraphDocument(document: GraphDocument, opts: { preserveView?:
     if (restored.viewport) restoreView.value = { token: ++viewToken, viewport: restored.viewport }
   }
 }
+
+const centerRequest = ref<{ token: number; id: string } | null>(null)
+const findingFocusNotice = ref('')
+const largeGraphCopy = largeGraphMessages(locale)
+let centerToken = 0
+
+function applyFindingFocus() {
+  const request = props.findingFocus
+  if (!request || !index.value) return
+  const id = resolveGraphNodeId(index.value, request.path)
+  if (!id) {
+    findingFocusNotice.value = largeGraphCopy.missing
+    return
+  }
+  focus.value = null
+  const visible = () => overview.value?.nodes.some(node => node.id === id) ?? false
+  if (!visible()) {
+    filters.value = defaultFilters()
+    viewState.value = pinPath(index.value, viewState.value, id)
+  }
+  if (!visible()) {
+    const currentLayout = viewState.value.layout
+    viewState.value = {
+      ...setNucleus(pinPath(index.value, viewState.value, id), id),
+      ringWalk: 'both',
+      ...(currentLayout ? { layout: currentLayout } : {})
+    }
+  }
+  if (!visible()) {
+    findingFocusNotice.value = largeGraphCopy.missing
+    return
+  }
+  // The workspace already has a Findings inspector; keep the map unobstructed.
+  inspectorOpen.value = false
+  selectNode(id, false, false)
+  activeId.value = id
+  const node = overview.value?.nodes.find(item => item.id === id)
+  findingFocusNotice.value = node?.path || node?.label || id
+  centerRequest.value = { token: ++centerToken, id }
+}
+
+const displayEdges = computed(() => {
+  const model = overview.value
+  if (!model) return []
+  let edges = model.edges
+  if (model.allBudgetEdges && selection.value?.kind === 'node') {
+    edges = prioritizeEdges(model.allBudgetEdges, {
+      nucleusId: nucleusId.value,
+      selectedId: selection.value.id,
+      focusIds: focusMembers.value,
+      linear: layout.value === 'linear'
+    }).edges
+  }
+  // If every retained link is a hidden cross-link, paint a bounded set so the map stays connected.
+  if (edges.length > 0 && layout.value === 'radial' && !showAllCross.value &&
+      !edges.some(edge => edge.role === 'spoke') && !selection.value) {
+    return edges.map((edge, i) => i < 160 ? { ...edge, emphasized: true } : edge)
+  }
+  return edges
+})
 
 function applyFocusPath(path: string | null) {
   if (!path || !index.value) return
@@ -738,6 +808,14 @@ watch(
     applyFocusPath(path)
   }
 )
+
+watch(() => props.findingFocus, request => {
+  if (request) applyFindingFocus()
+  else {
+    centerRequest.value = null
+    findingFocusNotice.value = ''
+  }
+})
 
 async function openBlob(file: File, asSample: boolean) {
   const token = ++requestId
@@ -872,6 +950,8 @@ function filePathForNode(id: string): string | null {
 
 /** User click on the canvas. Optional openFile is a no-op when nothing listens (web app). */
 function onCanvasSelect(id: string) {
+  centerRequest.value = null
+  findingFocusNotice.value = ''
   // Linear group / "+N more" pills expand in place; they are not files.
   if (isLinearControlId(id)) {
     toggleNode(id)
@@ -1591,7 +1671,8 @@ const snippet = 'layers: []\nrules: []\n'
         :restore-view="restoreView"
         :keep-view="keepView"
         :nodes="displayNodes"
-        :edges="overview.edges"
+        :edges="displayEdges"
+        :center-request="centerRequest"
         :positions="overview.positions"
         :total-nodes="graph.summary.nodes"
         :total-edges="graph.summary.edges"
@@ -1640,6 +1721,18 @@ const snippet = 'layers: []\nrules: []\n'
       />
       <p v-else-if="graph && graph.nodes.length === 0" class="empty-graph">{{ messages.detailsEmpty }}</p>
       <p v-if="overview && overview.nodes.length === 0 && graph" class="empty-graph">{{ messages.filterEmpty }}</p>
+      <div
+        v-if="(overview && overview.edgesOmittedByCap > 0) || findingFocusNotice"
+        class="large-graph-notices"
+      >
+        <p v-if="overview && overview.edgesOmittedByCap > 0" role="status" data-testid="graph-edge-cap-notice">
+          {{ largeGraphCopy.capped(numbers.format(displayEdges.length), numbers.format(displayEdges.length + overview.edgesOmittedByCap)) }}
+        </p>
+        <p v-if="findingFocusNotice" role="status" data-testid="graph-finding-focus-notice">
+          <template v-if="centerRequest">{{ largeGraphCopy.focused }} <bdi dir="ltr">{{ findingFocusNotice }}</bdi></template>
+          <template v-else>{{ findingFocusNotice }}</template>
+        </p>
+      </div>
       <GraphLegend class="stage-legend" :title="messages.legendTitle" :rows="legendRows" @toggle="legendToggle" />
       <div v-if="showHotspots && hasHotspots" class="hotspot-legend-wrap">
         <HotspotLegend
@@ -2571,6 +2664,34 @@ button:disabled { opacity: var(--alpha-40); }
 .tour-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 640px) {
   .tour-chip { display: inline-flex; }
+}
+
+.large-graph-notices {
+  position: absolute;
+  inset-block-end: calc(var(--viewer-statusbar-height, 40px) + 48px);
+  inset-inline-start: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-inline-size: calc(100% - 100px);
+  pointer-events: none;
+}
+.large-graph-notices p {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border, rgb(148 163 184 / 0.35));
+  border-radius: 10px;
+  background: var(--color-surface, #101827);
+  color: var(--color-text-primary, #f1f5f9);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.large-graph-notices [data-testid='graph-finding-focus-notice'] {
+  border-color: var(--color-brand-amber-ui, #d4a853);
 }
 </style>
 

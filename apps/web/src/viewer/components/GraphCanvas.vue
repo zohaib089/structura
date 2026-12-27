@@ -73,6 +73,7 @@ const props = defineProps<{
   /** File node ids to highlight as change-impact dependents (and the target file). */
   impactIds?: string[]
   /** Tint and size file marks by hotspot score. Off unless the host turns this on. */
+  centerRequest?: { token: number; id: string } | null
   showHotspots?: boolean
   hotspotScores?: Map<string, number>
   hotspotBandLabels?: { low: string; medium: string; high: string }
@@ -167,8 +168,17 @@ function getViewport() {
 function zoomBy(factor: number) {
   zoomPad.value?.zoomBy(factor)
 }
+const centerCamera = computed(() => {
+  const request = props.centerRequest
+  if (!request) return null
+  const node = props.nodes.find(item => item.id === request.id)
+  const at = props.positions.get(request.id)
+  if (!node || !at) return null
+  const centre = props.layout === 'linear' ? at : discCentre(at)
+  return { token: request.token, id: request.id, x: centre.x, y: centre.y }
+})
 function fitNow() {
-  void fitFrame.value?.fit()
+  void fitFrame.value?.fit({ resetCenter: true })
 }
 const entering = ref<Set<string>>(new Set())
 const delays = ref<Map<string, number>>(new Map())
@@ -525,6 +535,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       <FitFrame
         ref="fitFrame"
         :restore="restoreView ?? null"
+        :center-request="centerCamera"
         :keep-view="keepView ?? null"
         :signature="`${layout ?? 'radial'}|${fitBump ?? 0}|${nodes.map((node) => node.id).join('\n')}|${(focusIds ?? []).join(',')}`"
         :duration="fitDuration ?? 0"
