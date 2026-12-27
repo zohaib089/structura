@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Handle, Position } from '@vue-flow/core'
-import { computed, ref, useId } from 'vue'
+import { computed, inject, ref, useId } from 'vue'
+import { CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
 import { middleEllipsis, pillCharBudget } from '../pill-label'
 import { LINEAR_PILL_WIDTH, LINEAR_PILL_WIDTH_PHONE } from '../linear'
 import BrandMark from '../../components/brand/BrandMark.vue'
@@ -28,6 +29,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: []; toggle: [] }>()
 
+const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
 const control = computed(() => props.cluster || props.more)
 const fileHotspotBand = computed(() => {
   if (!props.showHotspots || props.hotspotScore == null) return null
@@ -64,7 +66,10 @@ function activate() {
       'is-external': kind === 'external',
       'is-unresolved': kind === 'unresolved',
       'is-group': cluster,
-      'is-more': more
+      'is-more': more,
+      'is-highlight-path': highlights?.nodes.value.has(id),
+      'is-highlight-active': highlights?.nodes.value.has(id) && highlights?.active.value === id,
+      'is-highlight-impact': highlights?.impact.value.has(id)
     }"
     :data-node-id="id"
     :data-hotspot-band="fileHotspotBand ?? undefined"

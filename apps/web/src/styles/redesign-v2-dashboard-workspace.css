@@ -570,10 +570,6 @@ html .dash-shell .dash-home .dash-drop__scan-status::after {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html .dash-shell .ws-page .edge-signal path {
-    animation: ws-signal-travel 2.4s linear infinite;
-    animation-delay: var(--signal-delay, 0s);
-  }
   html .dash-shell .ws-page .edge-heal {
     animation: ws-edge-heal 1.1s var(--v2-ease) both;
   }
@@ -618,13 +614,9 @@ html .dash-shell .dash-home .dash-drop__scan-status::after {
     animation: ws-scan-spin 1s linear infinite;
   }
 }
-@keyframes ws-signal-travel {
-  from { stroke-dashoffset: 12; }
-  to { stroke-dashoffset: -38; }
-}
 @keyframes ws-edge-heal {
-  from { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0.4; }
-  to { stroke-dasharray: 100; stroke-dashoffset: 0; opacity: 1; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes ws-scan-spin { to { transform: rotate(360deg); } }
 @keyframes ws-scan-core {

@@ -3,6 +3,9 @@ import { ChartNoAxesGantt, Compass, Flame, ListFilter, Maximize, Orbit, RefreshC
 import { computed } from 'vue'
 import { middleEllipsis } from '../pill-label'
 import Tip from './Tip.vue'
+import GraphStylePicker from './GraphStylePicker.vue'
+import type { GraphLayout } from '../overview'
+import type { GraphStyleMessages } from '../graph-style-messages'
 const props = defineProps<{
   filtersLabel: string
   filtersTooltip: string
@@ -20,7 +23,9 @@ const props = defineProps<{
   showAllCross?: boolean
   crossLinkCount?: number
   /** Linear / Radial switch; hidden when the host does not pass labels. */
-  layout?: 'radial' | 'linear'
+  layout?: GraphLayout
+  styleMessages?: GraphStyleMessages
+  rtl?: boolean
   layoutLabel?: string
   radialLabel?: string
   linearLabel?: string
@@ -55,7 +60,7 @@ const emit = defineEmits<{
   fit: []
   'update:entryId': [id: string]
   toggleShowAllCross: []
-  'update:layout': [layout: 'radial' | 'linear']
+  'update:layout': [layout: GraphLayout]
   rescan: []
   toggleShowHotspots: []
   tour: []
@@ -85,7 +90,16 @@ const entryTitle = computed(() => {
         <ListFilter :size="18" aria-hidden="true" />
       </button>
     </Tip>
-    <div v-if="layoutLabel" class="layout-switch" role="group" :aria-label="layoutLabel" data-testid="layout-switch">
+    <GraphStylePicker
+      v-if="layoutLabel && styleMessages"
+      :layout="layout ?? 'radial'"
+      :messages="styleMessages"
+      :radial-label="radialLabel ?? ''"
+      :linear-label="linearLabel ?? ''"
+      :rtl="rtl"
+      @update:layout="emit('update:layout', $event)"
+    />
+    <div v-else-if="layoutLabel" class="layout-switch" role="group" :aria-label="layoutLabel" data-testid="layout-switch">
       <button
         v-for="option in (['radial', 'linear'] as const)"
         :key="option"

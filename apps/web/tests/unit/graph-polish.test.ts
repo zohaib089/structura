@@ -14,11 +14,13 @@ describe('graph polish: node-hover keeps edge markers', () => {
     expect(css).not.toMatch(/\.canvas :deep\(\.vue-flow__edge\) \{\s*transition: opacity/)
   })
 
-  it('keeps the unresolved end marker bound to its edge and defined per edge', () => {
+  it('draws the unresolved endpoint as a circle at the end of its edge', () => {
     const edge = src('components/OverviewEdge.vue')
-    expect(edge).toContain('<marker :id="markerId"')
-    expect(edge).toContain(':marker-end="visual === \'unresolved\' ?')
-    expect(edge).toContain('markerId')
+    expect(edge).toContain('class="edge-unresolved-end"')
+    expect(edge).toContain('v-if="path && visual === \'unresolved\'"')
+    expect(edge).toContain(':cx="endPoint.x"')
+    expect(edge).toContain(':cy="endPoint.y"')
+    expect(edge).not.toContain('marker-end')
   })
 })
 

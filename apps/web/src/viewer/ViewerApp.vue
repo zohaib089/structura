@@ -22,6 +22,8 @@ import { GraphHistory, type GraphSnapshot } from './graph-history'
 import { buildLinearOverview, isLinearControlId, toggleLinear } from './linear'
 import { restorePreservedView, type PreservedView } from './preserve-view'
 import { readLayoutPreference, writeLayoutPreference } from './layout-preference'
+import { buildFolderTreeOverview, buildLayeredOverview } from './layout/graph-styles'
+import { graphStyleMessages } from './graph-style-messages'
 import {
   buildOverview,
   collapseView,
@@ -96,6 +98,8 @@ const props = withDefaults(
     embedded?: boolean
     /** Host-provided memory for the collapsed panel (dashboard: browser storage, extension: webview state). */
     panelPrefs?: { read: () => boolean | null; write: (collapsed: boolean) => void } | null
+    /** Host persistence for the graph style selector. */
+    layoutPrefs?: { read: () => GraphLayout | null; write: (layout: GraphLayout) => void } | null
     /** Narrow hosts (VS Code webview): below this viewer width the panel starts as the rail unless the user saved a choice. */
     autoCollapseBelow?: number
     bootSample?: boolean
@@ -384,7 +388,8 @@ watch(selection, (s) => emit('selectNode', s?.kind === 'node' ? s.id : null))
 const announce = ref('')
 const viewState = ref<ViewState>(emptyViewState())
 /** Linear / Radial choice, remembered across loads in this browser. */
-const preferredLayout = ref<GraphLayout>(readLayoutPreference())
+const preferredLayout = ref<GraphLayout>(props.layoutPrefs?.read() ?? readLayoutPreference())
+const styleMessages = graphStyleMessages(locale)
 const layout = computed<GraphLayout>(() => viewState.value.layout ?? 'radial')
 function freshViewState(): ViewState {
   return { ...emptyViewState(), layout: preferredLayout.value }
@@ -396,6 +401,7 @@ function setLayout(next: GraphLayout) {
   viewState.value = { ...viewState.value, layout: next }
   preferredLayout.value = next
   writeLayoutPreference(next)
+  props.layoutPrefs?.write(next)
   fitSignature.value += 1
 }
 const graphCanvas = ref<InstanceType<typeof GraphCanvas> | null>(null)
@@ -460,6 +466,13 @@ const focusMembers = computed(() => {
 })
 const overview = computed(() => {
   if (!index.value) return null
+  if (layout.value === 'layered' || layout.value === 'tree') {
+    const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
+    const options = { phone, rtl: direction === 'rtl' }
+    return layout.value === 'layered'
+      ? buildLayeredOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+      : buildFolderTreeOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+  }
   if (layout.value === 'linear') {
     const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
     return buildLinearOverview(index.value, viewState.value, filters.value, focusMembers.value, phone)
@@ -488,7 +501,7 @@ const severityLegend = computed(() => {
 })
 
 const ringCount = computed(() => {
-  if (!overview.value || layout.value === 'linear') return 0
+  if (!overview.value || layout.value !== 'radial') return 0
   let max = 0
   for (const node of overview.value.nodes) max = Math.max(max, node.depth)
   return max
@@ -500,7 +513,12 @@ const nucleusLabel = computed(() => {
 /** The centre's visible name ("Repository", not the raw "." path) for the status line. */
 const nucleusShownLabel = computed(() => overview.value?.nodes.find((n) => n.id === nucleusId.value)?.label || nucleusLabel.value)
 const radialStatus = computed(() =>
-  layout.value === 'linear' ? format(index.value?.nodesById.get(nucleusId.value)?.kind === 'directory' ? messages.statusLinearFolder : messages.statusLinear, { name: nucleusShownLabel.value }) : format(messages.statusRadial, { rings: ringCount.value === 1 ? messages.ringOne : format(messages.ringMany, { n: numbers.format(ringCount.value) }), name: nucleusShownLabel.value })
+  layout.value === 'layered' || layout.value === 'tree'
+    ? format(styleMessages.status, {
+        style: layout.value === 'layered' ? styleMessages.layered : styleMessages.tree,
+        groups: format(styleMessages.files, { n: numbers.format(overview.value?.nodes.filter((n) => !n.styleFolder && !n.more).length ?? 0) })
+      })
+    : layout.value === 'linear' ? format(index.value?.nodesById.get(nucleusId.value)?.kind === 'directory' ? messages.statusLinearFolder : messages.statusLinear, { name: nucleusShownLabel.value }) : format(messages.statusRadial, { rings: ringCount.value === 1 ? messages.ringOne : format(messages.ringMany, { n: numbers.format(ringCount.value) }), name: nucleusShownLabel.value })
 )
 const panStatus = computed(() =>
   format(messages.statusPanZoom, { nodes: numbers.format(overview.value?.nodes.length ?? 0) })
@@ -811,6 +829,14 @@ function toggleNode(id: string) {
   remember()
   // Keep the toggled node where it is on screen when the person has zoomed or panned.
   keepView.value = { token: ++viewToken, id }
+  if (id.startsWith('lmore:style:')) {
+    viewState.value = {
+      ...viewState.value,
+      revealed: { ...viewState.value.revealed, [id]: (viewState.value.revealed[id] ?? 0) + 50 }
+    }
+    announce.value = format(messages.moreNext, { n: numbers.format(Math.min(node.remainder, 50)) })
+    return
+  }
   if (isLinearControlId(id)) {
     viewState.value = toggleLinear(viewState.value, id)
     announce.value = node.more
@@ -840,8 +866,11 @@ function toggleNode(id: string) {
 }
 
 function selectNode(id: string, fromClick: boolean, record = fromClick) {
+  if (id.startsWith('gtree-folder:')) return
   if (record) remember()
-  if (fromClick && !props.fileNeighborhood && props.overviewLayout !== 'folders') recenterOnNode(id, true)
+  if ((layout.value === 'layered' || layout.value === 'tree') && fromClick) {
+    // Keep the whole project layout stable while inspecting a file.
+  } else if (fromClick && !props.fileNeighborhood && props.overviewLayout !== 'folders') recenterOnNode(id, true)
   // Project graph in Linear: a folder click opens that folder's contents (Back returns).
   else if (fromClick && props.overviewLayout === 'folders' && layout.value === 'linear' && id !== nucleusId.value && index.value?.nodesById.get(id)?.kind === 'directory') {
     // Keep the folder-overview walk so switching to Radial shows the same folder's contents.
@@ -1469,6 +1498,8 @@ const snippet = 'layers: []\nrules: []\n'
         :layout="layout"
         :density="barDensity"
         :layout-label="messages.layoutLabel"
+        :style-messages="layoutPrefs ? styleMessages : undefined"
+        :rtl="direction === 'rtl'"
         :radial-label="messages.layoutRadial"
         :linear-label="messages.layoutLinear"
         @update:layout="setLayout"
@@ -1632,6 +1663,9 @@ const snippet = 'layers: []\nrules: []\n'
         :inside-open-caption="embedded && overviewLayout === 'folders' ? messages.insideOpenCaption : undefined"
         :inside-close-caption="embedded && overviewLayout === 'folders' ? messages.insideCloseCaption : undefined"
         :layout="layout"
+        :decoration="overview.decoration"
+        :style-messages="styleMessages"
+        :locale="locale"
         :group-label="(count) => format(messages.linearGroupFiles, { n: numbers.format(count) })"
         @select="onCanvasSelect"
         @toggle="toggleNode"
@@ -2573,22 +2607,3 @@ button:disabled { opacity: var(--alpha-40); }
   .tour-chip { display: inline-flex; }
 }
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

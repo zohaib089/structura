@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Handle, Position } from '@vue-flow/core'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
 import BrandMark from '../../components/brand/BrandMark.vue'
 import { middleTruncate } from '../label-truncate'
 import SeverityChip from '../../components/ui/SeverityChip.vue'
@@ -57,6 +58,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ select: []; toggle: [] }>()
+const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
 
 /** Compact landing-style mark: a disc with a glyph, label beside it (files, externals, unresolved). */
 const disc = computed(() => {
@@ -173,7 +175,10 @@ function onSpace(event: KeyboardEvent) {
       'is-unresolved': kind === 'unresolved',
       'is-expanded': expanded,
       'is-entering': entering,
-      'is-plain': plainMarks
+      'is-plain': plainMarks,
+      'is-highlight-path': highlights?.nodes.value.has(id),
+      'is-highlight-active': highlights?.nodes.value.has(id) && highlights?.active.value === id,
+      'is-highlight-impact': highlights?.impact.value.has(id)
     }"
     :style="{ '--node-layer': discColor, '--hotspot-t': hotspotT, animationDelay: `${enterDelay ?? 0}ms` }"
     :data-node-id="id"
@@ -307,7 +312,7 @@ function onSpace(event: KeyboardEvent) {
 .count, .kind-mark { color: var(--color-text-secondary); }
 .tnum { font-feature-settings: var(--font-feature-ui); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
-  .overview-node { transition: box-shadow var(--duration-fast) var(--easing-standard), border-color var(--duration-fast) var(--easing-standard); }
+  .overview-node { transition: border-color var(--duration-fast) var(--easing-standard); }
   .is-entering { animation: node-in var(--duration-slow) var(--easing-emphasized) both; }
 }
 @keyframes node-in {
@@ -679,8 +684,3 @@ function onSpace(event: KeyboardEvent) {
 .overview-node.is-plain[data-nbh-group='true'][data-label-flip='below']:has(.kind-mark--disc) > .aside { justify-content: center; text-align: center; flex-direction: row; }
 }
 </style>
-
-
-
-
-

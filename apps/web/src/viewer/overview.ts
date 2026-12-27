@@ -103,7 +103,7 @@ export interface ViewState {
 /** Walk direction for dependencyRingTree. */
 export type RingWalk = 'out' | 'in' | 'both' | 'contains'
 
-export type GraphLayout = 'radial' | 'linear'
+export type GraphLayout = 'radial' | 'linear' | 'layered' | 'tree'
 
 /** Direct neighbours only: imports and importers of a focused file. */
 export const FILE_NEIGHBORHOOD_MAX_RING = 1
@@ -134,6 +134,8 @@ export interface OverviewNodeModel {
   expandCaption?: string
   /** Files: imports plus importers (used to keep the best-connected names visible in narrow panes). */
   links?: number
+  styleFolder?: boolean
+  styleFolderKind?: 'folder' | 'root' | 'external'
 }
 
 export type EdgeVisual = 'extracted' | 'inferred' | 'unresolved' | 'mixed'
@@ -172,6 +174,7 @@ export interface OverviewEdgeModel {
   showAllCross?: boolean
   /** Linear layout routing: next column = bezier; skip / back / same column = quiet route around the pills. */
   linear?: { route: 'adjacent' | 'around'; top: number; bottom: number; gutter: number; lane: number }
+  styleRoute?: import('./layout/graph-styles').StyleRoute
 }
 
 export interface OverviewModel {
@@ -187,6 +190,7 @@ export interface OverviewModel {
   labelPlacements: Map<string, LabelPlacement>
   /** File-neighbourhood half-ring titles ("Uses", "Used by") with counts. */
   halfCaptions?: HalfRingCaption[]
+  decoration?: import('./layout/graph-styles').StyleDecoration
 }
 
 export const LAYOUT_COLUMN = 280
@@ -1892,7 +1896,3 @@ export function entryLabelForNode(node: GraphNode | undefined, fallbackId: strin
   }
   return fallbackId
 }
-
-
-
-

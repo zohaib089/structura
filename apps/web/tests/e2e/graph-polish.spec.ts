@@ -126,22 +126,23 @@ test('initial framing and Fit to view keep radial nodes between the floating too
   expect(fitted.bottom).toBeLessThanOrEqual(Math.min(fitted.canvasBottom, fitted.statusTop))
 })
 
-test('hovering a node keeps SVG end markers on unrelated edges', async ({ page }) => {
+test('hovering a node keeps unresolved endpoints on unrelated edges', async ({ page }) => {
   await openGraph(page)
-  const markers = () => page.evaluate(() => [...document.querySelectorAll('.vue-flow__edge-path[marker-end]')].map((p) => {
-    const ref = p.getAttribute('marker-end') ?? ''
-    const id = ref.replace(/^url\(["']?#/, '').replace(/["']?\)$/, '')
-    const edge = p.closest('.vue-flow__edge')!
+  const markers = () => page.evaluate(() => [...document.querySelectorAll('.vue-flow__edge .edge-unresolved-end')].map((c) => {
+    const edge = c.closest('.vue-flow__edge')!
+    const p = edge.querySelector<SVGPathElement>('.vue-flow__edge-path')!
+    const end = p.getPointAtLength(p.getTotalLength())
     return {
       id: p.id,
-      markerEnd: ref,
-      defined: Boolean(document.getElementById(id)),
+      markerEnd: c.getAttribute('cx') + ',' + c.getAttribute('cy'),
+      defined: Math.abs(Number(c.getAttribute('cx')) - end.x) < 1 && Math.abs(Number(c.getAttribute('cy')) - end.y) < 1,
       edgeOpacity: Number(getComputedStyle(edge).opacity),
       pathOpacity: Number(getComputedStyle(p).opacity)
     }
   }))
   const before = await markers()
   expect(before.length).toBeGreaterThanOrEqual(3)
+  await expect(page.locator('.vue-flow__edge [marker-end]')).toHaveCount(0)
   for (const m of before) {
     expect(m.defined).toBe(true)
     expect(m.edgeOpacity).toBe(1)
@@ -154,7 +155,6 @@ test('hovering a node keeps SVG end markers on unrelated edges', async ({ page }
   expect(during.map((m) => m.markerEnd).sort()).toEqual(before.map((m) => m.markerEnd).sort())
   for (const m of during) {
     expect(m.defined).toBe(true)
-    // The edge group (and so its marker) is not faded; only the stroke of unrelated edges dims.
     expect(m.edgeOpacity).toBe(1)
     expect(m.pathOpacity).toBe(1)
   }

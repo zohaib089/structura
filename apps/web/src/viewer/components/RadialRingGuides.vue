@@ -72,37 +72,19 @@ function observe() {
 onMounted(() => nextTick(() => { measure(); observe() }))
 onUpdated(() => nextTick(() => { measure(); observe() }))
 onBeforeUnmount(() => observer?.disconnect())
+function layerStyle(rx: number, ry: number) {
+  const pad = 16
+  return { left: (-rx - pad) + 'px', top: (-ry - pad) + 'px', width: (2 * (rx + pad)) + 'px', height: (2 * (ry + pad)) + 'px' }
+}
+function viewBox(rx: number, ry: number) {
+  const pad = 16
+  return [-rx - pad, -ry - pad, 2 * (rx + pad), 2 * (ry + pad)].join(' ')
+}
 </script>
 
 <template>
   <svg class="ring-guides" aria-hidden="true" :data-radii="rings.join(',')">
     <circle v-for="radius in rings" :key="radius" :r="radius" cx="0" cy="0" class="ring" />
-    <g v-if="living" class="living-nucleus" aria-hidden="true" data-testid="workspace-living-nucleus">
-      <defs>
-        <radialGradient :id="haloId">
-          <stop offset="0%" class="living-nucleus__amber" />
-          <stop offset="30%" class="living-nucleus__sapphire" />
-          <stop offset="100%" class="living-nucleus__fade" />
-        </radialGradient>
-      </defs>
-      <ellipse class="living-nucleus__halo" :rx="coreRadius" :ry="coreRadius" :fill="`url(#${haloId})`" />
-      <g class="living-nucleus__orbit">
-        <ellipse class="living-nucleus__guide" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="0.4 1.6" />
-        <ellipse class="living-nucleus__arc living-nucleus__arc--amber" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="13 87" />
-        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="11 89" stroke-dashoffset="-50" />
-        <g class="living-nucleus__drift">
-          <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="outerOrbit" cy="0" />
-          <ellipse class="living-nucleus__dot living-nucleus__dot--sapphire" :cx="-outerOrbit" cy="0" />
-          <ellipse class="living-nucleus__dot living-nucleus__dot--mint" cx="0" :cy="-outerOrbit * 0.78" />
-        </g>
-      </g>
-      <g class="living-nucleus__orbit living-nucleus__orbit--reverse">
-        <ellipse class="living-nucleus__guide" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="0.6 1.8" />
-        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="18 82" stroke-dashoffset="-70" />
-        <ellipse class="living-nucleus__dot living-nucleus__dot--mint" :cx="-innerOrbit" cy="0" />
-        <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="innerOrbit" cy="0" />
-      </g>
-    </g>
     <template v-for="mark in captionMarks" :key="mark.side">
     <rect
       v-if="plates[mark.side]"
@@ -121,9 +103,44 @@ onBeforeUnmount(() => observer?.disconnect())
       :y="mark.y"
       :text-anchor="mark.anchor"
       dominant-baseline="middle"
-    ><template v-if="stackedCaptions"><tspan :x="mark.x" dy="-1.15em">{{ mark.title }}</tspan><tspan :x="mark.x" dy="1.1em">{{ mark.count }}</tspan></template><template v-else>{{ mark.text }}</template></text>
+    ><template v-if="stackedCaptions"><tspan :x="mark.x" dy="-1.15em">{{ mark.title }}</tspan><tspan :x="mark.x" dy="1.1em">{{ mark.count }}</tspan>
+</template><template v-else>{{ mark.text }}</template></text>
     </template>
   </svg>
+  <div v-if="living" class="living-nucleus living-nucleus--layers" aria-hidden="true" data-testid="workspace-living-nucleus">
+    <div class="living-layer living-nucleus__halo" :style="layerStyle(coreRadius, coreRadius)">
+      <svg :viewBox="viewBox(coreRadius, coreRadius)" aria-hidden="true">
+        <defs>
+          <radialGradient :id="haloId">
+            <stop offset="0%" class="living-nucleus__amber" />
+            <stop offset="30%" class="living-nucleus__sapphire" />
+            <stop offset="100%" class="living-nucleus__fade" />
+          </radialGradient>
+        </defs>
+        <ellipse :rx="coreRadius" :ry="coreRadius" :fill="'url(#' + haloId + ')'" />
+      </svg>
+    </div>
+    <div class="living-layer living-nucleus__orbit" :style="layerStyle(outerOrbit, outerOrbit)">
+      <svg :viewBox="viewBox(outerOrbit, outerOrbit)" aria-hidden="true">
+        <ellipse class="living-nucleus__guide" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="0.4 1.6" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--amber" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="13 87" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="outerOrbit" :ry="outerOrbit * 0.78" pathLength="100" stroke-dasharray="11 89" stroke-dashoffset="-50" />
+        <g class="living-nucleus__drift">
+          <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="outerOrbit" cy="0" />
+          <ellipse class="living-nucleus__dot living-nucleus__dot--sapphire" :cx="-outerOrbit" cy="0" />
+          <ellipse class="living-nucleus__dot living-nucleus__dot--mint" cx="0" :cy="-outerOrbit * 0.78" />
+        </g>
+      </svg>
+    </div>
+    <div class="living-layer living-nucleus__orbit living-nucleus__orbit--reverse" :style="layerStyle(innerOrbit, innerOrbit)">
+      <svg :viewBox="viewBox(innerOrbit, innerOrbit)" aria-hidden="true">
+        <ellipse class="living-nucleus__guide" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="0.6 1.8" />
+        <ellipse class="living-nucleus__arc living-nucleus__arc--sapphire" :rx="innerOrbit" :ry="innerOrbit * 0.78" pathLength="100" stroke-dasharray="18 82" stroke-dashoffset="-70" />
+        <ellipse class="living-nucleus__dot living-nucleus__dot--mint" :cx="-innerOrbit" cy="0" />
+        <ellipse class="living-nucleus__dot living-nucleus__dot--amber" :cx="innerOrbit" cy="0" />
+      </svg>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -209,10 +226,13 @@ onBeforeUnmount(() => observer?.disconnect())
 .living-nucleus__dot--sapphire { fill: var(--living-sapphire); }
 .living-nucleus__dot--mint { fill: var(--living-mint); }
 
-@keyframes living-nucleus-orbit { to { transform: rotate(360deg); } }
+@keyframes living-nucleus-orbit {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(0, 0, 0) rotate(360deg); }
+}
 @keyframes living-nucleus-core {
-  0%, 100% { opacity: 0.65; transform: scale(0.94); }
-  50% { opacity: 1; transform: scale(1.06); }
+  0%, 100% { opacity: 0.65; transform: translate3d(0, 0, 0) scale(0.94); }
+  50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.06); }
 }
 @keyframes living-nucleus-drift {
   0%, 100% { opacity: 0.65; }
@@ -221,8 +241,7 @@ onBeforeUnmount(() => observer?.disconnect())
 @media (prefers-reduced-motion: no-preference) {
   .living-nucleus__orbit,
   .living-nucleus__halo {
-    transform-box: view-box;
-    transform-origin: 0 0;
+    transform-origin: center center;
   }
   .living-nucleus__orbit {
     animation: living-nucleus-orbit 70s linear infinite;
@@ -245,5 +264,27 @@ onBeforeUnmount(() => observer?.disconnect())
     transition: none !important;
     will-change: auto !important;
   }
+}
+.living-nucleus--layers {
+  position: absolute;
+  left: calc(0.75rem * var(--graph-disc-scale, 1));
+  top: calc(0.75rem * var(--graph-disc-scale, 1));
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.living-layer {
+  position: absolute;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  contain: layout style;
+  pointer-events: none;
+}
+.living-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 </style>

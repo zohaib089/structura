@@ -47,6 +47,7 @@ import {
   generateStarterArchitectureYaml
 } from '../../services/starter-architecture-config'
 import { localViewerPanelPrefs } from '../../services/viewer-panel-pref'
+import { localGraphStylePrefs } from '../../services/graph-style-pref'
 import { buildWorkspaceFindings, type WorkspaceFindingItem } from '../../services/workspace-findings'
 import { workspaceRedesignMessages } from '../../services/workspace-redesign-messages'
 import { useToast } from '../../composables/useToast'
@@ -697,6 +698,7 @@ onMounted(() => {
               v-if="graphDocument"
               embedded
               :panel-prefs="localViewerPanelPrefs"
+              :layout-prefs="localGraphStylePrefs"
               :locale="locale"
               :shell-theme="shellTheme"
               :key="`${activeScanId}:${graphLevel}:${graphLevel === 'module' ? moduleDepth : graphLevel === 'subgraph' ? activeModule?.module : 'full'}`"
