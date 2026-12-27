@@ -218,3 +218,38 @@ test('dashboard home and project workspace show only the sidebar brand', async (
   await expect(page.getByTestId('topbar-brand-link')).toBeVisible()
   expect(await visibleBrands(page)).toHaveLength(1)
 })
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`landing hero Nucleus animates and remains interactive in ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('atlasmith-theme', t), theme)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/en')
+    const graph = page.getByTestId('landing-radial')
+    await expect(graph).toBeVisible()
+    await expect(page.getByTestId('hero-nucleus-halo')).toHaveCSS('animation-name', /hero-nucleus-core/)
+    await expect(page.getByTestId('hero-nucleus-orbit')).toHaveCSS('animation-direction', 'normal')
+    await expect(page.getByTestId('hero-nucleus-orbit-reverse')).toHaveCSS('animation-direction', 'reverse')
+    await expect.poll(() => page.getByTestId('hero-edge-pulse').first().evaluate(el => el.getAnimations().length)).toBe(1)
+    const properties = await graph.evaluate(el => [...new Set(
+      Array.from(el.querySelectorAll('.hero-effects')).flatMap(layer => layer.getAnimations({ subtree: true }))
+        .flatMap(animation => (animation.effect as KeyframeEffect).getKeyframes())
+        .flatMap(frame => Object.keys(frame))
+        .filter(key => !['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+    )].sort())
+    expect(properties).toEqual(['opacity', 'transform'])
+
+    const node = graph.locator('[data-node-id="12"]')
+    await node.focus()
+    await expect(graph).toHaveClass(/radial--dim/)
+    await expect(page.getByTestId('landing-inspector')).toContainText('ScanReport')
+    await node.press('Enter')
+    await expect(node).toHaveAttribute('aria-pressed', 'true')
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.getByTestId('hero-edge-pulse')).toHaveCount(0)
+    await expect.poll(() => graph.evaluate(el =>
+      Array.from(el.querySelectorAll('.hero-effects')).flatMap(layer => layer.getAnimations({ subtree: true })).length
+    )).toBe(0)
+    await expect(page.getByTestId('hero-nucleus-orbit')).toBeVisible()
+  })
+}

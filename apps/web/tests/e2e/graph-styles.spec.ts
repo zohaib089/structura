@@ -350,3 +350,35 @@ test('Graph style picker supports Urdu RTL and narrow panes', async ({ page }) =
   await page.getByTestId('layout-layered').click()
   await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', 'layered')
 });
+
+test('Graph style options remain clickable above the footer in narrow and short Urdu panes', async ({ page }) => {
+  await openWorkspace(page, 'ur', 'dark')
+  await choose(page, 'tree')
+  for (const size of [{ width: 800, height: 900 }, { width: 800, height: 560 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size)
+    await page.getByTestId('graph-style-trigger').click()
+    const menu = page.getByTestId('graph-style-menu')
+    await expect(menu).toBeVisible()
+    await expect.poll(async () => menu.evaluate(el => {
+      const viewer = el.closest('.viewer')!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return box.bottom <= Math.min(viewer.bottom, window.innerHeight) + 1
+    })).toBe(true)
+    for (const style of ['radial', 'linear', 'layered', 'tree']) {
+      const option = page.getByTestId('layout-' + style)
+      await option.scrollIntoViewIfNeeded()
+      await expect.poll(() => option.evaluate(el => {
+        const box = el.getBoundingClientRect()
+        const menuBox = el.closest('[role="menu"]')!.getBoundingClientRect()
+        const top = Math.max(box.top, menuBox.top)
+        const bottom = Math.min(box.bottom, menuBox.bottom)
+        if (bottom <= top) return false
+        const hit = document.elementFromPoint(box.left + box.width / 2, (top + bottom) / 2)
+        return !!hit && el.contains(hit)
+      })).toBe(true)
+      await option.click({ trial: true })
+    }
+    await page.getByTestId('layout-layered').click()
+    await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', 'layered')
+  }
+});

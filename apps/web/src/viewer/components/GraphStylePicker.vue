@@ -17,6 +17,15 @@ const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
 const id = useId()
+const availableHeight = ref<number | null>(null)
+let observer: ResizeObserver | null = null
+
+function updateAvailableHeight() {
+  if (!menu.value || !root.value) return
+  const viewer = root.value.closest<HTMLElement>('.viewer')
+  const bottom = Math.min(window.innerHeight, viewer ? viewer.getBoundingClientRect().bottom : window.innerHeight)
+  availableHeight.value = Math.max(0, Math.floor(bottom - menu.value.getBoundingClientRect().top - 8))
+}
 
 const options = computed(() => [
   { id: 'radial' as const, label: props.radialLabel, description: props.messages.radialDesc },
@@ -33,6 +42,14 @@ async function show() {
   if (open.value) return
   open.value = true
   await nextTick()
+  updateAvailableHeight()
+  const viewer = root.value?.closest('.viewer')
+  if (viewer && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(updateAvailableHeight)
+    observer.observe(viewer)
+    const bar = root.value?.closest('.floating-bar')
+    if (bar) observer.observe(bar)
+  }
   const list = items()
   ;(list[options.value.findIndex((o) => o.id === props.layout)] ?? list[0])?.focus()
 }
@@ -76,7 +93,15 @@ onMounted(() => {
   document.addEventListener('pointerdown', outside)
   window.addEventListener('resize', onResize)
 })
+watch(open, (isOpen) => {
+  if (!isOpen) {
+    observer?.disconnect()
+    observer = null
+    availableHeight.value = null
+  }
+})
 onBeforeUnmount(() => {
+  observer?.disconnect()
   document.removeEventListener('pointerdown', outside)
   window.removeEventListener('resize', onResize)
 })
@@ -104,7 +129,8 @@ watch(() => props.layout, () => { open.value = false })
       <span class="style-current">{{ current.label }}</span>
       <ChevronDown class="style-chevron" :size="13" aria-hidden="true" />
     </button>
-    <div v-if="open" :id="id" ref="menu" class="style-menu" role="menu" :aria-label="messages.title" data-testid="graph-style-menu">
+    <div v-if="open" :id="id" ref="menu" class="style-menu" role="menu" :aria-label="messages.title" data-testid="graph-style-menu"
+      :style="availableHeight === null ? undefined : { maxBlockSize: `min(480px, ${availableHeight}px)` }">
       <div class="style-heading" aria-hidden="true">{{ messages.title }}</div>
       <button
         v-for="option in options"
@@ -158,6 +184,7 @@ watch(() => props.layout, () => { open.value = false })
   z-index: 100;
   box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--picker-border);
   border-radius: 12px;

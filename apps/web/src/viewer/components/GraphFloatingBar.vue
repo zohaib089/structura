@@ -372,6 +372,8 @@ select {
 .floating-bar:has(.below) { flex-wrap: wrap; }
 /* An open focus-options popover sits above the file panel (it overlaps the sheet on phones). */
 .floating-bar:has([data-testid='focus-options-panel']) { z-index: calc(var(--z-viewer-drawer) + 1); }
+/* The toolbar is its own stacking context; lift it while the graph style menu is open. */
+.floating-bar:has([data-testid='graph-style-menu']) { z-index: calc(var(--z-viewer-drawer) + 1); }
 .below { flex-basis: 100%; display: flex; justify-content: center; min-inline-size: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .floating-bar { transition: none; }

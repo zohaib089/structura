@@ -22,6 +22,7 @@ import {
   type SampleNode
 } from '../../services/landing-sample-graph'
 import BrandMark from '../brand/BrandMark.vue'
+import HeroNucleusEffects from './HeroNucleusEffects.vue'
 
 const copy = useLandingCopy()
 
@@ -122,6 +123,10 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
   >
     <title id="landing-graph-title">{{ copy.hero.graphTitle }}</title>
 
+<foreignObject x="55" y="55" width="890" height="890" class="radial__effects" aria-hidden="true">
+      <HeroNucleusEffects layer="orbits" />
+    </foreignObject>
+
     <g>
       <circle
         v-for="(radius, i) in RING_RADII.slice(1)"
@@ -159,6 +164,10 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
       />
     </g>
 
+<foreignObject x="55" y="55" width="890" height="890" class="radial__effects" aria-hidden="true">
+      <HeroNucleusEffects layer="pulses" :active="activeId !== null" :hot="hotEdges" />
+    </foreignObject>
+
     <g>
       <g
         v-for="node in SAMPLE_NODES"
@@ -189,6 +198,7 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
         <template v-if="node.entry">
           <circle r="56" class="radial__halo" />
           <!-- Nucleus with its idle loader: slow ring sweep + core pulse; static under reduced motion. -->
+          <path d="M0 -60 L52 -30 V30 L0 60 L-52 30 V-30 Z" class="radial__core-hex" aria-hidden="true" />
           <BrandMark class="radial__nucleus" :size="88" animated x="-44" y="-44" />
           <text y="74" text-anchor="middle" class="radial__entry-name">{{ node.label }}</text>
           <text y="92" text-anchor="middle" class="radial__entry-tag">{{ copy.hero.entryTag }}</text>
@@ -222,9 +232,20 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
   overflow: visible;
 }
 
+.radial__effects {
+  overflow: visible;
+  pointer-events: none;
+}
+.radial__core-hex {
+  fill: none;
+  stroke: var(--hero-core-ring, #6c91ca);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
 .radial__ring {
   fill: none;
-  stroke: var(--gray-4);
+  stroke: #3b5683;
   stroke-width: 1;
   transform-box: fill-box;
   transform-origin: center;
@@ -244,7 +265,7 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
 
 .radial__edge {
   fill: none;
-  stroke: #5a6270;
+  stroke: #6f8dbb;
   stroke-width: 1.3;
   animation: radial-fade 0.7s var(--easing-product) both;
   transition:
@@ -363,6 +384,31 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
   .radial__ring-label {
     display: none;
   }
+}
+
+.radial__body {
+  fill: #101d34;
+}
+[data-theme='light'] .radial__ring {
+  stroke: #8ba6cc;
+}
+[data-theme='light'] .radial__edge {
+  stroke: #5276aa;
+}
+[data-theme='light'] .radial__edge--unresolved {
+  stroke: var(--gray-7);
+}
+[data-theme='light'] .radial__edge.is-hot {
+  stroke: var(--color-brand-amber-ui);
+}
+[data-theme='light'] .radial__body {
+  fill: #fffdf8;
+}
+[data-theme='light'] .radial__node--unresolved .radial__body {
+  fill: #f7f3eb;
+}
+[data-theme='light'] .radial__core-hex {
+  stroke: #35568f;
 }
 
 /* Reduced motion: everything is drawn at once; the nucleus is a static mark. */
