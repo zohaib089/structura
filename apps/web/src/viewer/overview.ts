@@ -4,6 +4,7 @@ import {
   HARD_NODE_CAP,
   INITIAL_NODE_CAP
 } from './caps'
+import { prioritizeEdges } from './edge-budget'
 import { rankEntryCandidates, selectDefaultEntryPoint } from '../services/entry-ranking'
 import type { GraphDocument, GraphEdge, GraphNode, Provenance } from './graph-types'
 import {
@@ -183,6 +184,8 @@ export interface OverviewModel {
   hiddenNodes: number
   hiddenEdges: number
   edgesOmittedByCap: number
+  /** Retained only above the render budget so selecting a file can reveal its links. */
+  allBudgetEdges?: OverviewEdgeModel[]
   positions: Map<string, { x: number; y: number }>
   /** Shared disc-centre radius per BFS depth; ring guides must use these exact values. */
   ringRadii: number[]
@@ -658,8 +661,10 @@ export function buildOverview(
 
   let edgeModels = [...bundles.values()].map((b) => toEdgeModel(b, ringDepths, treeParent, walk === 'contains' || fileSplit))
   edgeModels.sort((a, b) => b.weight - a.weight || compareUtf16(a.id, b.id))
-  const edgesOmittedByCap = Math.max(0, edgeModels.length - HARD_EDGE_CAP)
-  edgeModels = edgeModels.slice(0, HARD_EDGE_CAP)
+  const allBudgetEdges = edgeModels.length > HARD_EDGE_CAP ? edgeModels : undefined
+  const budget = prioritizeEdges(edgeModels, { nucleusId, focusIds })
+  const edgesOmittedByCap = budget.omitted
+  edgeModels = budget.edges
 
   const laid = layoutRadialTree(nodes, nucleusId, treeParent, {
     topGap: walk === 'contains',
@@ -677,6 +682,7 @@ export function buildOverview(
     hiddenNodes: hiddenNodeIds.size,
     hiddenEdges,
     edgesOmittedByCap,
+    ...(allBudgetEdges ? { allBudgetEdges } : {}),
     positions: laid.positions,
     ringRadii,
     labelPlacements: laid.labelPlacements,

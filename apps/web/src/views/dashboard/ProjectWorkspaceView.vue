@@ -29,6 +29,7 @@ import {
 } from '../../services/dashboard-routes'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { resolveGraphFocusQuery } from '../../services/graph-node-focus'
+import { largeGraphMessages } from '../../viewer/large-graph-messages'
 import {
   isSupportedWebLocale,
   readLocalePreference,
@@ -106,6 +107,8 @@ const selectedFindingId = ref<string | null>(null)
 const fixedIds = ref<Set<string>>(new Set())
 const copiedId = ref<string | null>(null)
 const focusedFilePath = ref<string | null>(null)
+const findingFocus = ref<{ path: string; token: number } | null>(null)
+let findingFocusToken = 0
 const rescanning = ref(false)
 provide(EDGE_SIGNALS_KEY, {
   fixedFiles: computed(() => new Set(
@@ -328,6 +331,7 @@ async function handleSelectScan(scanId: string) {
   fellBack.value = false
   moduleNotice.value = ''
   focusedFilePath.value = null
+  findingFocus.value = null
   await loadGraphForScan(scanId)
   toast.info(copy.value.snapshotSwitchedToast)
 }
@@ -362,6 +366,7 @@ async function loadFileSummary(path: string): Promise<string | null> {
 
 function setLevel(level: 'full' | 'module') {
   if (graphLevel.value === level || loading.value || !activeScanId.value) return
+  findingFocus.value = null
   graphLevel.value = level
   fellBack.value = false
   moduleNotice.value = ''
@@ -455,11 +460,22 @@ async function handleCopyFix(item: WorkspaceFindingItem) {
   }, 2000)
 }
 
-function handleShowOnMap(item: WorkspaceFindingItem) {
+async function handleShowOnMap(item: WorkspaceFindingItem) {
   selectedFindingId.value = item.id
-  focusedFilePath.value = item.finding.file
-  if (activeTab.value !== 'map') {
-    setActiveTab('map')
+  const path = item.finding.file?.trim() || item.suggestion?.affectedFiles?.[0] || ''
+  if (!path) {
+    toast.info(largeGraphMessages(locale.value).missing)
+    return
+  }
+  focusedFilePath.value = null
+  findingFocus.value = { path, token: ++findingFocusToken }
+  if (activeTab.value !== 'map') setActiveTab('map')
+  window.scrollTo({ top: 0, left: 0 })
+  if (graphLevel.value !== 'full' && activeScanId.value && !loading.value) {
+    graphLevel.value = 'full'
+    fellBack.value = false
+    moduleNotice.value = ''
+    await loadGraphForScan(activeScanId.value)
   }
 }
 
@@ -493,6 +509,7 @@ watch(
     fellBack.value = false
     moduleNotice.value = ''
     focusedFilePath.value = null
+    findingFocus.value = null
     void loadProjectName()
     void loadWorkspace()
   },
@@ -507,7 +524,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="ws-page" data-testid="project-workspace-view">
+  <div class="ws-page" :class="{ 'ws-page--map': activeTab === 'map' && !emptyState && !loadError }" data-testid="project-workspace-view">
     <WorkspaceTopBar
       :locale="locale"
       :home-to="homeTo"
@@ -704,6 +721,7 @@ onMounted(() => {
               :key="`${activeScanId}:${graphLevel}:${graphLevel === 'module' ? moduleDepth : graphLevel === 'subgraph' ? activeModule?.module : 'full'}`"
               :graph-document="graphDocument"
               :focus-path="effectiveFocusPath"
+              :finding-focus="findingFocus"
               :path-severity-counts="severityCounts"
               :scan-findings="findings"
               :load-file-summary="loadFileSummary"
@@ -1165,4 +1183,66 @@ onMounted(() => {
     transition: none;
   }
 }
+
+.ws-page--map {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  overflow: clip;
+}
+
+.ws-page--map :deep(.ws-topbar),
+.ws-page--map .graph-level-bar,
+.ws-page--map .ws-inline-notice {
+  flex-shrink: 0;
+}
+
+.ws-page--map .ws-map-shell {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.ws-page--map .ws-canvas-pane {
+  flex: 1 1 0;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow: clip;
+}
+
+.ws-page--map .ws-viewer-host {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+@media (max-width: 1024px) {
+  .ws-page--map .ws-canvas-pane {
+    height: 0;
+  }
+}
+
+.ws-page--map .ws-viewer-host :deep(.viewer.viewer-embedded) {
+  height: 100%;
+  min-height: 0;
+}
+
+.ws-page--map :deep(.ws-inspector) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 1024px) {
+  .ws-page--map :deep(.ws-inspector) {
+    flex: 0 0 auto;
+    height: 45%;
+    max-height: 45%;
+  }
+}
+
 </style>

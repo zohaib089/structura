@@ -412,6 +412,15 @@ onMounted(loadWorkspaces)
   min-height: 100vh;
 }
 
+.dash-shell:has(.ws-page--map),
+.dash-shell__body:has(.ws-page--map),
+.dash-shell__main:has(.ws-page--map) {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+}
+
 .dash-shell__loading {
   display: grid;
   place-items: center;

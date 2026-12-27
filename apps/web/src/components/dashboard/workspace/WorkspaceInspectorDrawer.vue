@@ -275,6 +275,7 @@ function severityClass(severity: string) {
 }
 
 .ws-inspector__head {
+  flex-shrink: 0;
   padding: 16px 18px 12px;
   border-bottom: 1px solid var(--color-border);
   display: grid;
@@ -367,8 +368,11 @@ function severityClass(severity: string) {
 }
 
 .ws-inspector__body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px 14px;
 }
 
@@ -658,6 +662,7 @@ function severityClass(severity: string) {
 }
 
 .ws-inspector__steps {
+  flex-shrink: 0;
   margin-top: auto;
   padding: 11px 16px;
   border-top: 1px solid var(--color-border);
