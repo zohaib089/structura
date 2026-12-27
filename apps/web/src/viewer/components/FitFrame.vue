@@ -39,6 +39,7 @@ const props = defineProps<{
   panelInset?: number
   /** Phone bottom sheet height covering the canvas (0 when closed / desktop). */
   panelBottomInset?: number
+  centerRequest?: { token: number; id: string; x: number; y: number } | null
 }>()
 const flow = useVueFlow()
 const discScaleRef = inject(GRAPH_DISC_SCALE_KEY, null)
@@ -1232,7 +1233,89 @@ watch(
   { flush: 'sync' }
 )
 
-async function fit(opts: { duration?: number } = {}) {
+let centeredToken = 0
+let dismissedCenterToken = 0
+
+async function centerOnRequest(request: { token: number; id: string; x: number; y: number }) {
+  cancelPendingSettle()
+  isFitting = true
+  const gen = ++fitGen
+  try {
+    let canvas = flow.vueFlowRef.value
+    let mark: Element | null = null
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await frame()
+      if (gen !== fitGen) return
+      canvas = flow.vueFlowRef.value
+      if (canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0) {
+        const node = Array.from(canvas.querySelectorAll<HTMLElement>('.vue-flow__node')).find(el => el.dataset.id === request.id)
+        mark = node?.querySelector('.kind-mark') ?? node?.querySelector('.linear-pill') ?? node ?? null
+        if (mark && mark.getBoundingClientRect().width > 0) break
+      }
+    }
+    if (!canvas || gen !== fitGen) return
+    const current = flow.viewport.value
+    let x = request.x
+    let y = request.y
+    if (mark) {
+      const box = canvas.getBoundingClientRect()
+      const rect = mark.getBoundingClientRect()
+      if (rect.width > 0 && current.zoom > 0) {
+        x = ((rect.left + rect.right) / 2 - box.left - current.x) / current.zoom
+        y = ((rect.top + rect.bottom) / 2 - box.top - current.y) / current.zoom
+      }
+    }
+    const measured = overlays(canvas)
+    const inset = panelInsetPx(canvas)
+    const width = Math.max(1, canvas.clientWidth - inset)
+    const top = Math.min(measured.top, canvas.clientHeight * 0.35)
+    const bottom = Math.min(56, canvas.clientHeight * 0.15)
+    const zoom = Math.min(1.15, Math.max(current.zoom, props.layout === 'linear' ? 0.85 : 0.65))
+    const viewport = {
+      zoom,
+      x: width / 2 - x * zoom,
+      y: top + (canvas.clientHeight - top - bottom) / 2 - y * zoom
+    }
+    const duration = centeredToken === request.token ? 0 : motionMs('--duration-slow', 400)
+    centeredToken = request.token
+    settledSignature = props.signature
+    lastFit = null
+    await flow.setViewport(viewport, { duration })
+    if (duration > 0) await new Promise(done => window.setTimeout(done, duration))
+    if (gen !== fitGen) return
+    // The node mark can change size with zoom; correct the final position once.
+    const node = Array.from(canvas.querySelectorAll<HTMLElement>('.vue-flow__node')).find(el => el.dataset.id === request.id)
+    const finalMark = node?.querySelector('.kind-mark') ?? node?.querySelector('.linear-pill') ?? node
+    applyMarkScaleNow(canvas, zoom)
+    await frame()
+    if (gen !== fitGen) return
+    if (finalMark) {
+      const box = canvas.getBoundingClientRect()
+      const rect = finalMark.getBoundingClientRect()
+      const dx = width / 2 - ((rect.left + rect.right) / 2 - box.left)
+      const dy = top + (canvas.clientHeight - top - bottom) / 2 - ((rect.top + rect.bottom) / 2 - box.top)
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        const vp = flow.viewport.value
+        await flow.setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 0 })
+      }
+    }
+    rememberFitSize(canvas)
+    attachCanvasObserver()
+    declutter()
+  } finally {
+    if (gen === fitGen) isFitting = false
+  }
+}
+
+async function fit(opts: { duration?: number; resetCenter?: boolean } = {}) {
+  const center = props.centerRequest
+  if (center && opts.resetCenter) dismissedCenterToken = center.token
+  if (center && center.token !== dismissedCenterToken) {
+    // A repeated automatic fit must not pull the camera back after the person pans.
+    if (centeredToken === center.token && settledSignature === props.signature) return
+    await centerOnRequest(center)
+    return
+  }
   cancelPendingSettle()
   isFitting = true
   try {
@@ -1390,6 +1473,12 @@ watch(
 )
 
 watch(() => props.signature, () => queueFit())
+watch(() => props.centerRequest?.token, token => {
+  if (token) void fit()
+}, { flush: 'post' })
+onMounted(() => {
+  if (props.centerRequest) void fit()
+})
 // Side panel opens / closes: refit into the free area with the panel's slide timing (instant under
 // reduced motion), but only while the view is still the automatic fit. A view the person zoomed or
 // panned by hand is left exactly as it is; Fit to view (or the zoom pad's fit) then uses the free area.

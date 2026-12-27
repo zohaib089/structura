@@ -4,6 +4,7 @@
  * matching the radial split. Crowded columns group by folder ("N files", expandable) and cap at
  * LINEAR_COLUMN_CAP visible pills with a "+N more" pill that reveals the rest.
  */
+import { prioritizeEdges } from './edge-budget'
 import type { GraphEdge } from './graph-types'
 import {
   addBundle,
@@ -258,12 +259,14 @@ export function buildLinearOverview(
   })
   edges.sort((a, b) => b.weight - a.weight || compareUtf16(a.id, b.id))
 
+  const budget = prioritizeEdges(edges, { nucleusId, focusIds, linear: true })
   return {
     nodes,
-    edges,
+    edges: budget.edges,
     hiddenNodes: 0,
     hiddenEdges,
-    edgesOmittedByCap: 0,
+    edgesOmittedByCap: budget.omitted,
+    ...(budget.omitted > 0 ? { allBudgetEdges: edges } : {}),
     positions,
     ringRadii: [],
     labelPlacements: new Map(),
