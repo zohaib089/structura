@@ -5,6 +5,10 @@ import { CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
 import { middleEllipsis, pillCharBudget } from '../pill-label'
 import { LINEAR_PILL_WIDTH, LINEAR_PILL_WIDTH_PHONE } from '../linear'
 import BrandMark from '../../components/brand/BrandMark.vue'
+import FileLangIcon from './FileLangIcon.vue'
+import type { SeverityCounts } from '../../services/scan-report-tree'
+import { fileSeverityChips } from '../../services/scan-report-tree-display'
+import { SEVERITY_LABELS } from '../../services/severity-display'
 import { hotspotBand } from '../hotspot-band'
 
 const props = defineProps<{
@@ -25,12 +29,21 @@ const props = defineProps<{
   groupLabel: string
   showHotspots?: boolean
   hotspotScore?: number | null
+  severityCounts?: SeverityCounts | null
 }>()
 
 const emit = defineEmits<{ select: []; toggle: [] }>()
 
 const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
 const control = computed(() => props.cluster || props.more)
+const showLanguageIcon = computed(() =>
+  !props.more && ['file', 'external', 'unresolved', 'missing'].includes(props.kind) &&
+  (!props.cluster || props.kind === 'file')
+)
+const severity = computed(() =>
+  props.kind === 'file' && props.severityCounts ? fileSeverityChips(props.severityCounts).chips[0]?.severity ?? null : null
+)
+const languageIconId = useId()
 const fileHotspotBand = computed(() => {
   if (!props.showHotspots || props.hotspotScore == null) return null
   return hotspotBand(props.hotspotScore)
@@ -44,7 +57,7 @@ const full = computed(() => {
 const text = computed(() => (props.more ? props.moreLabel : props.label))
 /** Middle-ellipsis names for the desktop and phone pill widths (CSS picks one); the extension and the
  * distinguishing tail stay visible instead of a plain end-cut. The tooltip carries the full name. */
-const budget = (width: number) => pillCharBudget(width, { mark: props.nucleus || props.cluster || props.more, count: props.cluster, bold: props.nucleus })
+const budget = (width: number) => pillCharBudget(width, { mark: props.nucleus || props.cluster || props.more || showLanguageIcon.value, count: props.cluster, bold: props.nucleus })
 const wide = computed(() => (props.more ? text.value : middleEllipsis(text.value, budget(LINEAR_PILL_WIDTH))))
 const narrow = computed(() => (props.more ? text.value : middleEllipsis(text.value, budget(LINEAR_PILL_WIDTH_PHONE))))
 const tipId = useId()
@@ -80,7 +93,9 @@ function activate() {
     :aria-selected="selected"
     :aria-expanded="cluster ? expanded : undefined"
     :aria-label="full"
-    :aria-describedby="tipId"
+    :aria-describedby="showLanguageIcon ? tipId + ' ' + languageIconId : tipId"
+    :style="severity ? { '--linear-severity': 'var(--sev-' + severity + '-fg)' } : undefined"
+    :data-severity="severity ?? undefined"
     @keydown.esc="tipDismissed = true"
     @blur="tipDismissed = false"
     @mouseleave="tipDismissed = false"
@@ -89,12 +104,21 @@ function activate() {
     @keydown.space.prevent="emit('toggle')"
   >
     <Handle type="target" :position="Position.Left" />
-    <BrandMark v-if="nucleus" class="mark" size="18px" />
+    <FileLangIcon v-if="showLanguageIcon" :id="languageIconId" class="mark language-mark" :path="path" :label="label" :kind="kind" :nucleus="nucleus" />
+    <BrandMark v-else-if="nucleus" class="mark" size="18px" />
     <span v-else-if="cluster" class="mark" aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span>
     <span v-else-if="more" class="mark" aria-hidden="true">+</span>
     <span class="text text-wide" dir="ltr" aria-hidden="true">{{ wide }}</span>
     <span class="text text-narrow" dir="ltr" aria-hidden="true">{{ narrow }}</span>
     <span v-if="cluster" class="count">{{ groupLabel }}</span>
+    <span v-if="severity" class="linear-severity" role="img" :aria-label="SEVERITY_LABELS[severity]">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+        <path v-if="severity === 'critical'" d="M5 1h6l4 4v6l-4 4H5l-4-4V5Z" />
+        <path v-else-if="severity === 'high'" d="M8 1 15 14H1Z" />
+        <circle v-else cx="8" cy="8" r="6.5" />
+        <path d="M8 5v4m0 2v.2" />
+      </svg>
+    </span>
     <span :id="tipId" class="full" :class="{ 'is-dismissed': tipDismissed }" role="tooltip" dir="ltr">{{ full }}</span>
     <Handle type="source" :position="Position.Right" />
   </div>
@@ -128,6 +152,16 @@ function activate() {
 .linear-pill:focus-visible { outline: 2px solid var(--color-focus, #f1b24a); outline-offset: 2px; }
 .text { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { display: inline-flex; flex: none; color: #9fb6ea; }
+.linear-pill .language-mark { display: block; inline-size: 20px; block-size: 20px; }
+.linear-pill[data-severity] { border-color: var(--linear-severity); }
+.linear-severity { display: inline-flex; flex: none; color: var(--linear-severity); }
+.linear-severity svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.linear-pill[data-severity='critical'] .linear-severity { color: #ff6b6b; }
+.linear-pill[data-severity='high'] .linear-severity { color: #ff9a5c; }
+.linear-pill[data-severity='medium'] .linear-severity { color: #e9e45c; }
+.linear-pill[data-severity='low'] .linear-severity { color: #6cb6ff; }
+.linear-pill[data-severity='info'] .linear-severity { color: #a1a8b3; }
+.linear-pill.is-nucleus .linear-severity { color: #10172a; }
 .count { flex: none; color: #9fb6ea; font-size: 11px; white-space: nowrap; }
 .is-external, .is-unresolved { border-style: dashed; background: #18233d; }
 .is-group { background: #172a4f; font-family: var(--font-sans, system-ui, sans-serif); }

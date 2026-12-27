@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Handle, Position } from '@vue-flow/core'
-import { computed, inject } from 'vue'
+import { computed, inject, useId } from 'vue'
 import { CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
+import FileLangIcon from './FileLangIcon.vue'
 import BrandMark from '../../components/brand/BrandMark.vue'
 import { middleTruncate } from '../label-truncate'
 import SeverityChip from '../../components/ui/SeverityChip.vue'
-import { CircleAlert, CircleDot, HelpCircle, Info, OctagonAlert, Package, TriangleAlert } from '@lucide/vue'
+import { CircleAlert, CircleDot, Info, OctagonAlert, TriangleAlert } from '@lucide/vue'
 import { SEVERITY_LABELS } from '../../services/severity-display'
 import type { SeverityCounts } from '../../services/scan-report-tree'
 import { fileSeverityChips, folderSeverityChip } from '../../services/scan-report-tree-display'
@@ -99,6 +100,12 @@ const discGlyphKind = computed(() => {
   if (sev === 'critical' || sev === 'high' || sev === 'medium' || sev === 'low' || sev === 'info') return sev
   return 'file'
 })
+
+const showLanguageIcon = computed(() =>
+  !props.more && ['file', 'external', 'unresolved', 'missing'].includes(props.kind)
+)
+const languageIconId = useId()
+const fileSeverity = computed(() => props.kind === 'file' ? (fileChips.value?.chips[0]?.severity ?? null) : null)
 
 const accessible = computed(() => {
   const name = props.more ? props.moreLabel : props.label
@@ -196,17 +203,17 @@ function onSpace(event: KeyboardEvent) {
     :aria-selected="selected"
     :aria-expanded="cluster ? expanded : undefined"
     :aria-label="accessible"
+    :aria-describedby="showLanguageIcon ? languageIconId : undefined"
     :title="path || label || moreLabel"
     @click.stop="emit('select')"
     @dblclick.stop.prevent="emit('toggle')"
     @keydown.enter.prevent="onEnter"
     @keydown.space.prevent="onSpace"
   >
-    <span class="kind-mark" :class="{ 'kind-mark--disc': disc }" aria-hidden="true">
+    <span class="kind-mark" :class="{ 'kind-mark--disc': disc }" :aria-hidden="showLanguageIcon ? undefined : 'true'">
       <Handle type="target" :position="Position.Left" />
-      <BrandMark v-if="nucleus" class="nucleus-mark" size="calc(26px * var(--graph-disc-scale, 1))" />
-      <!-- G12: a file disc with findings keeps its severity icon even when it can expand (symbols),
-           so severity never relies on ring colour alone. -->
+      <FileLangIcon v-if="showLanguageIcon" :id="languageIconId" :path="path" :label="label" :kind="kind" :nucleus="nucleus" />
+      <BrandMark v-else-if="nucleus" class="nucleus-mark" size="calc(26px * var(--graph-disc-scale, 1))" />
       <template v-else-if="cluster && !(disc && topSeverity)">{{ expanded ? '▾' : '▸' }}</template>
       <template v-else-if="more">+</template>
       <OctagonAlert v-else-if="discGlyphKind === 'critical'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
@@ -214,9 +221,15 @@ function onSpace(event: KeyboardEvent) {
       <CircleAlert v-else-if="discGlyphKind === 'medium'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
       <Info v-else-if="discGlyphKind === 'low'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
       <CircleDot v-else-if="discGlyphKind === 'info'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
-      <HelpCircle v-else-if="discGlyphKind === 'unresolved'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
-      <Package v-else-if="discGlyphKind === 'external'" class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
       <CircleDot v-else class="sev-glyph" :size="16" :stroke-width="2.25" aria-hidden="true" />
+      <!-- Severity stays visible as a corner badge and a coloured ring; the centre identifies the file type. -->
+      <span v-if="showLanguageIcon && fileSeverity" class="language-severity" :data-severity="fileSeverity" role="img" :aria-label="SEVERITY_LABELS[fileSeverity]">
+        <OctagonAlert v-if="fileSeverity === 'critical'" :size="12" :stroke-width="3" aria-hidden="true" />
+        <TriangleAlert v-else-if="fileSeverity === 'high'" :size="12" :stroke-width="3" aria-hidden="true" />
+        <CircleAlert v-else-if="fileSeverity === 'medium'" :size="12" :stroke-width="3" aria-hidden="true" />
+        <Info v-else-if="fileSeverity === 'low'" :size="12" :stroke-width="3" aria-hidden="true" />
+        <CircleDot v-else :size="12" :stroke-width="3" aria-hidden="true" />
+      </span>
       <Handle type="source" :position="Position.Right" />
     </span>
     <span class="aside" :class="{ 'aside--start': disc && labelSide === 'start', 'aside--nucleus': disc && nucleus }">
@@ -683,4 +696,39 @@ function onSpace(event: KeyboardEvent) {
 .overview-node.is-plain[data-nbh-group='true'][data-label-flip='above']:has(.kind-mark--disc) > .aside,
 .overview-node.is-plain[data-nbh-group='true'][data-label-flip='below']:has(.kind-mark--disc) > .aside { justify-content: center; text-align: center; flex-direction: row; }
 }
+.kind-mark:not(.kind-mark--disc) {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.kind-mark:not(.kind-mark--disc) > :deep(.file-lang-icon) {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.kind-mark > :deep(.file-lang-icon) { grid-area: 1 / 1; }
+.language-severity {
+  position: absolute;
+  inset-block-start: calc(-5px * var(--graph-disc-scale, 1));
+  inset-inline-end: calc(-5px * var(--graph-disc-scale, 1));
+  display: grid;
+  place-items: center;
+  inline-size: calc(11px * var(--graph-disc-scale, 1));
+  block-size: calc(11px * var(--graph-disc-scale, 1));
+  box-sizing: border-box;
+  border: 1px solid var(--sev-badge, var(--node-layer));
+  border-radius: 50%;
+  background: #101a2e;
+  color: var(--sev-badge, var(--node-layer));
+  pointer-events: none;
+  z-index: 1;
+}
+.language-severity svg { display: block; inline-size: 82%; block-size: 82%; }
+.language-severity[data-severity='critical'] { --sev-badge: var(--sev-critical-fg); }
+.language-severity[data-severity='high'] { --sev-badge: var(--sev-high-fg); }
+.language-severity[data-severity='medium'] { --sev-badge: var(--sev-medium-fg); }
+.language-severity[data-severity='low'] { --sev-badge: var(--sev-low-fg); }
+.language-severity[data-severity='info'] { --sev-badge: var(--sev-info-fg); }
 </style>
+
+<style>
+[data-theme='light'] .overview-node .language-severity { background: #fff; }
