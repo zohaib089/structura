@@ -113,7 +113,7 @@ const ringLabel = (entry: (typeof SAMPLE_RING_LABELS)[number]) => {
   <svg
     class="radial"
     :class="{ 'radial--dim': activeId !== null }"
-    :viewBox="`0 0 ${GRAPH_VIEWBOX} ${GRAPH_VIEWBOX}`"
+    :viewBox="`55 55 ${GRAPH_VIEWBOX - 110} ${GRAPH_VIEWBOX - 110}`"
     preserveAspectRatio="xMidYMid meet"
     role="group"
     aria-labelledby="landing-graph-title"

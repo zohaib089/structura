@@ -75,7 +75,7 @@ async function shot(page: Page, name: string, target?: Locator) {
 test('logo in the signed-in graph viewer stays inside the workspace', async ({ page }) => {
   await mockApi(page, 'owner')
   await page.goto('/en/w/workspace-1/projects/project-1/graph')
-  const logo = page.getByTestId('topbar-brand-link')
+  const logo = page.getByTestId('sidebar-brand-link')
   await expect(logo).toHaveAttribute('href', '/en/w/workspace-1')
   await logo.click()
   await expect(page).toHaveURL(/\/en\/w\/workspace-1\/?$/)

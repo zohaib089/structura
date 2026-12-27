@@ -344,6 +344,16 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+@media (min-width: 960px) {
+  .ws-topbar__brand {
+    display: none;
+  }
+  .ws-topbar__crumb {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
 .ws-topbar__crumb-link {
   color: var(--color-text-secondary);
   text-decoration: none;
