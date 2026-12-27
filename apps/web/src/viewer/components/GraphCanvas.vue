@@ -3,8 +3,8 @@ import { hotPathBetween } from '../hot-path'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
 import { VueFlow, type Edge, type Node } from '@vue-flow/core'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
-import { CANVAS_EDGE_SIGNALS_KEY, EDGE_SIGNALS_KEY } from '../edge-signals'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowReactive, watch } from 'vue'
+import { CANVAS_EDGE_SIGNALS_KEY, CANVAS_HIGHLIGHTS_KEY, EDGE_SIGNALS_KEY, type PulsePath } from '../edge-signals'
 import { GRAPH_DISC_SCALE_KEY, GRAPH_ZOOM_KEY } from '../edge-trim'
 import { FLOW_EDGE_TYPE, FLOW_NODE_TYPE } from '../caps'
 import { motionMs, prefersReducedMotion } from '../motion'
@@ -16,6 +16,13 @@ import OverviewEdge from './OverviewEdge.vue'
 import LinearPill from './LinearPill.vue'
 import OverviewNode from './OverviewNode.vue'
 import RadialRingGuides from './RadialRingGuides.vue'
+import StyleGraphGuides from './StyleGraphGuides.vue'
+import StyleGraphNode from './StyleGraphNode.vue'
+import GraphPulseLayer from './GraphPulseLayer.vue'
+import type { GraphLayout } from '../overview'
+import type { StyleDecoration } from '../layout/graph-styles'
+import type { GraphStyleMessages } from '../graph-style-messages'
+import { hotspotBand } from '../hotspot-band'
 import ZoomPad from './ZoomPad.vue'
 import '../graph-surface.css'
 import { isPhoneCanvas } from '../graph-mark-scale'
@@ -58,7 +65,10 @@ const props = defineProps<{
   /** Expand / collapse: node to keep in place when the person had zoomed or panned. */
   keepView?: { token: number; id: string } | null
   /** Linear = two-sided columns; radial (default) = rings. */
-  layout?: 'radial' | 'linear'
+  layout?: GraphLayout
+  decoration?: StyleDecoration
+  styleMessages?: GraphStyleMessages
+  locale?: string
   /** Linear group pill caption, e.g. "{n} files". */
   groupLabel?: (count: number) => string
   plainMarks?: boolean
@@ -134,17 +144,30 @@ provide(GRAPH_DISC_SCALE_KEY, ref(1))
 provide(GRAPH_ZOOM_KEY, ref(1))
 const zoomPad = ref<InstanceType<typeof ZoomPad> | null>(null)
 const workspaceSignals = inject(EDGE_SIGNALS_KEY, null)
+const motionPaused = ref(false)
+let motionTimer = 0
+function pauseMotion() {
+  motionPaused.value = true
+  window.clearTimeout(motionTimer)
+  motionTimer = window.setTimeout(() => { motionPaused.value = false }, 180)
+}
+function resumeMotion() {
+  window.clearTimeout(motionTimer)
+  motionTimer = window.setTimeout(() => { motionPaused.value = false }, 80)
+}
+onBeforeUnmount(() => window.clearTimeout(motionTimer))
 if (workspaceSignals) {
-  // Bound continuous animation work on large maps while keeping selected links animated.
+  // Stable base set: hovering or selecting only adds links beyond the animation budget.
   const pulses = computed<ReadonlySet<string>>(() => {
     const ids = new Set<string>()
     for (const edge of props.edges) {
       if (edge.visual === 'unresolved') continue
+      if (ids.size < 160) { ids.add(edge.id); continue }
       const active = Boolean(
         (props.selectedId && (edge.source === props.selectedId || edge.target === props.selectedId)) ||
         (hoverId.value && (edge.source === hoverId.value || edge.target === hoverId.value))
       )
-      if (ids.size < 160 || active) ids.add(edge.id)
+      if (active) ids.add(edge.id)
     }
     return ids
   })
@@ -158,7 +181,8 @@ if (workspaceSignals) {
     }
     return ids
   })
-  provide(CANVAS_EDGE_SIGNALS_KEY, { pulses, healed })
+  const paths = shallowReactive(new Map<string, PulsePath>())
+  provide(CANVAS_EDGE_SIGNALS_KEY, { pulses, healed, paths, paused: motionPaused })
 }
 
 function getViewport() {
@@ -186,7 +210,7 @@ const displayReady = computed(
 
 /** Matches Vue Flow DOM node count (overview nodes + optional ring guide). */
 const visibleFlowNodeCount = computed(() => {
-  const guide = props.ringCount && props.ringCount > 0 ? 1 : 0
+  const guide = props.decoration || (props.ringCount && props.ringCount > 0) ? 1 : 0
   return props.nodes.length + guide
 })
 
@@ -242,7 +266,7 @@ const ringRadii = computed(() => {
 // the hover title and the inspector there.
 const fileListOpen = ref(false)
 const listedFiles = computed(() =>
-  props.layout === 'linear'
+  props.layout && props.layout !== 'radial'
     ? []
     : props.nodes
       .filter((n) => !n.more)
@@ -255,7 +279,19 @@ const labelOverrides = computed(() => (isPhoneCanvas(rootWidth.value) ? new Map<
 
 const flowNodes = computed(() => {
   const guide =
-    props.ringCount && props.ringCount > 0
+    props.decoration
+      ? [{
+          id: GUIDES_NODE_ID,
+          type: 'style-guides',
+          position: { x: 0, y: 0 },
+          draggable: false,
+          selectable: false,
+          connectable: false,
+          focusable: false,
+          deletable: false,
+          data: { decoration: props.decoration }
+        } satisfies Node]
+      : props.ringCount && props.ringCount > 0
       ? [{
           id: GUIDES_NODE_ID,
           type: 'radial-guides',
@@ -272,7 +308,7 @@ const flowNodes = computed(() => {
     ...guide,
     ...props.nodes.filter((node) => !foldedIds.value.has(node.id)).map((node): Node<OverviewNodeModel> => ({
   id: node.id,
-  type: props.layout === 'linear' ? 'linear' : FLOW_NODE_TYPE,
+  type: props.decoration ? 'style-node' : props.layout === 'linear' ? 'linear' : FLOW_NODE_TYPE,
   position: props.positions.get(node.id) ?? { x: 0, y: 0 },
   draggable: false,
   selectable: true,
@@ -280,7 +316,6 @@ const flowNodes = computed(() => {
   focusable: false,
   deletable: false,
   data: labelOverrides.value.has(node.id) ? { ...node, label: labelOverrides.value.get(node.id)! } : node,
-  class: nodeHighlightClass(node.id),
       ariaLabel: node.more ? props.moreLabel(node.remainder) : node.label,
       domAttributes: {
         'data-node-id': node.id,
@@ -308,21 +343,22 @@ const activeId = computed(() => hoverId.value ?? focusedId.value ?? props.select
 const hotPath = computed(() => hotPathBetween(props.edges, props.nucleusId ?? null, activeId.value))
 const pathActive = computed(() => hotPath.value.nodes.size > 0)
 const impactIdSet = computed(() => new Set(props.impactIds ?? []))
-function nodeHighlightClass(id: string): string | undefined {
-  const classes: string[] = []
-  if (hotPath.value.nodes.has(id)) {
-    classes.push('is-path')
-    if (id === activeId.value) classes.push('is-path-active')
+provide(CANVAS_HIGHLIGHTS_KEY, {
+  nodes: computed(() => hotPath.value.nodes),
+  edges: computed(() => hotPath.value.edges),
+  active: activeId,
+  selected: computed(() => props.selectedId),
+  hovered: hoverId,
+  hoveredEdge: hoverEdgeId,
+  impact: impactIdSet
+})
+const violationNodes = computed(() => {
+  const ids = new Set<string>()
+  for (const edge of props.edges) {
+    if (edge.styleRoute?.violation) { ids.add(edge.source); ids.add(edge.target) }
   }
-  if (impactIdSet.value.has(id)) classes.push('is-impact')
-  return classes.length ? classes.join(' ') : undefined
-}
-function edgeHighlightClass(id: string, source: string, target: string): string | undefined {
-  const classes: string[] = []
-  if (hotPath.value.edges.has(id)) classes.push('is-path')
-  if (impactIdSet.value.has(source) && impactIdSet.value.has(target)) classes.push('is-impact')
-  return classes.length ? classes.join(' ') : undefined
-}
+  return ids
+})
 function onFocusIn(event: FocusEvent) {
   const el = (event.target as HTMLElement | null)?.closest<HTMLElement>('.vue-flow__node')
   const id = el?.dataset.id
@@ -340,18 +376,12 @@ const flowEdges = computed(() => props.edges.filter((edge) => !foldedIds.value.h
   selectable: true,
   deletable: false,
   focusable: false,
-  class: edgeHighlightClass(edge.id, edge.source, edge.target),
   data: {
     ...edge,
     flowing: flowing(edge),
     sourceDisc: discCentre(props.positions.get(edge.source)),
     targetDisc: discCentre(props.positions.get(edge.target)),
     radialCentre: radialCentre.value,
-    emphasized: Boolean(
-      (props.selectedId && (edge.source === props.selectedId || edge.target === props.selectedId)) ||
-      (hoverId.value && (edge.source === hoverId.value || edge.target === hoverId.value))
-    ),
-    hovered: hoverEdgeId.value === edge.id,
     showAllCross: Boolean(props.showAllCross)
   },
   label: edge.label,
@@ -408,6 +438,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
     ref="root"
     class="canvas graph-surface"
     :data-path-active="pathActive ? 'true' : undefined"
+    :data-moving="motionPaused ? 'true' : undefined"
     data-testid="graph-canvas"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
@@ -439,18 +470,41 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       @edge-click="onEdgeClick"
       @node-mouse-enter="onNodeEnter"
       @node-mouse-leave="onNodeLeave"
+      @move-start="pauseMotion"
+      @move="pauseMotion"
+      @move-end="resumeMotion"
       @edge-mouse-enter="onEdgeEnter"
       @edge-mouse-leave="onEdgeLeave"
     >
       <template #node-radial-guides="guideProps">
         <RadialRingGuides
-          :key="(guideProps.data?.radii ?? []).map((r: number) => Math.round(r)).join('-')"
           :ring-count="guideProps.data?.ringCount ?? 0"
           :radii="guideProps.data?.radii ?? []"
           :living="Boolean(workspaceSignals)"
           :half-captions="guideCaptions"
           :stacked-captions="isPhoneCanvas(rootWidth)"
         />
+      </template>
+      <template #node-style-guides>
+        <StyleGraphGuides v-if="decoration && styleMessages" :decoration="decoration" :messages="styleMessages" :locale="locale" :phone="isPhoneCanvas(rootWidth)" />
+      </template>
+      <template #node-style-node="styleProps">
+        <StyleGraphNode
+          :node="styleProps.data"
+          :selected="selectedId === styleProps.id"
+          :nucleus="nucleusId === styleProps.id"
+          :tab-index="activeId === styleProps.id ? 0 : -1"
+          :more-label="moreLabel(styleProps.data?.remainder ?? 0)"
+          :messages="styleMessages"
+          :violation="violationNodes.has(styleProps.id)"
+          :rtl="Boolean(decoration?.rtl)"
+          :hotspot-band="showHotspots && hotspotScores?.get(styleProps.id) != null ? hotspotBand(hotspotScores.get(styleProps.id)!) : null"
+          @select="emit('select', styleProps.id)"
+          @toggle="emit('toggle', styleProps.id)"
+        />
+      </template>
+      <template #zoom-pane>
+        <GraphPulseLayer v-if="workspaceSignals" />
       </template>
       <template #node-overview="nodeProps">
         <OverviewNode
@@ -665,6 +719,59 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .canvas[data-layout='linear'] :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
 .canvas :deep(.vue-flow__edge-textbg) { fill: #0f1d36; }
 .canvas :deep(.vue-flow__edge-text) { fill: var(--color-text-secondary); font-size: 11px; }
+
+/* Stable highlights live on child elements, so hover and selection do not rebuild Vue Flow arrays. */
+.canvas[data-path-active='true'] :deep(.vue-flow__edge:has(> .is-highlight-path) .vue-flow__edge-path),
+.canvas[data-path-active='true'] :deep(.vue-flow__edge .is-highlight-path .vue-flow__edge-path) { stroke-opacity: 1; }
+.canvas :deep(.vue-flow__edge .is-highlight-path:not(.is-style-violation) .vue-flow__edge-path) {
+  stroke: var(--color-brand-amber-ui) !important;
+  stroke-width: calc(1.9px * var(--graph-disc-scale, 1)) !important;
+  opacity: 1 !important;
+}
+.canvas[data-path-active='true'] :deep(.vue-flow__node:has(.is-highlight-path)) { opacity: 1; }
+.canvas :deep(.is-highlight-active .kind-mark) {
+  outline: calc(2px * var(--graph-disc-scale, 1)) solid var(--color-brand-amber-ui);
+  outline-offset: calc(7px * var(--graph-disc-scale, 1));
+  border-radius: 50%;
+}
+.canvas :deep(.linear-pill.is-highlight-path),
+.canvas :deep(.style-node.is-highlight-path) { border-color: var(--color-brand-amber-ui); }
+.canvas :deep(.linear-pill.is-highlight-active),
+.canvas :deep(.style-node.is-highlight-active),
+.canvas :deep(.linear-pill.is-highlight-impact),
+.canvas :deep(.style-node.is-highlight-impact) {
+  outline: 2px solid var(--color-brand-amber-ui);
+  outline-offset: 2px;
+}
+.canvas :deep(.is-highlight-impact .kind-mark) {
+  outline: calc(2px * var(--graph-disc-scale, 1)) solid var(--color-brand-amber-ui);
+  outline-offset: calc(5px * var(--graph-disc-scale, 1));
+  border-radius: 50%;
+}
+.canvas :deep(.vue-flow__edge .is-highlight-impact:not(.is-style-violation) .vue-flow__edge-path) {
+  stroke: var(--color-brand-amber-ui) !important;
+  stroke-width: calc(1.7px * var(--graph-disc-scale, 1)) !important;
+}
+.canvas :deep(.vue-flow__transformationpane) { will-change: transform; }
+.canvas :deep(.vue-flow__edges) { shape-rendering: auto; }
+.canvas :deep(.vue-flow__edge-path),
+.canvas :deep(.edge-heal) { vector-effect: none; }
+.canvas[data-moving='true'] :deep(*) {
+  animation-play-state: paused !important;
+}
+.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: -1 !important; }
+.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node:hover),
+.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
+.canvas { --graph-style-violation: #ff6b8a; }
+@media (prefers-reduced-motion: reduce) {
+  .canvas :deep(*),
+  .canvas :deep(*::before),
+  .canvas :deep(*::after) {
+    animation: none !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+}
 .vignette {
   position: absolute;
   inset: 0;
@@ -674,9 +781,6 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 }
 </style>
 
-
-
-
-
-
-
+<style scoped>
+[data-theme='light'] .canvas { --graph-style-violation: #be123c; }
+</style>

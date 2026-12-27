@@ -201,18 +201,24 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(pulse).toBeAttached()
     const motion = await pulse.evaluate(el => {
       const style = getComputedStyle(el)
-      const base = el.closest('.vue-flow__edge')?.querySelector('.vue-flow__edge-path')
+      const track = el.closest<HTMLElement>('.graph-pulse-track')!
+      const edge = [...document.querySelectorAll<HTMLElement>('.vue-flow__edge')].find(e => e.dataset.id === track.dataset.edgeId)
+      const base = edge?.querySelector('.vue-flow__edge-path')
+      const animations = el.getAnimations()
+      const frames = animations.flatMap(a => (a.effect as KeyframeEffect).getKeyframes())
       return {
-        animation: style.animationName,
+        animations: animations.length,
+        properties: [...new Set(frames.flatMap(f => Object.keys(f).filter(k => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))))].sort(),
         pointerEvents: style.pointerEvents,
-        samePath: el.getAttribute('d') === base?.getAttribute('d'),
-        offset: style.strokeDashoffset
+        samePath: track.dataset.path === base?.getAttribute('d'),
+        transform: style.transform
       }
     })
-    expect(motion.animation).toBe('ws-signal-travel')
+    expect(motion.animations).toBe(1)
+    expect(motion.properties).toEqual(['opacity', 'transform'])
     expect(motion.pointerEvents).toBe('none')
     expect(motion.samePath).toBe(true)
-    await expect.poll(() => pulse.evaluate(el => getComputedStyle(el).strokeDashoffset)).not.toBe(motion.offset)
+    await expect.poll(() => pulse.evaluate(el => getComputedStyle(el).transform)).not.toBe(motion.transform)
 
     const living = workspace.getByTestId('workspace-living-nucleus')
     await expect(living).toBeAttached()

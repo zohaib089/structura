@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { BaseEdge, type EdgeProps } from '@vue-flow/core'
-import { CANVAS_EDGE_SIGNALS_KEY } from '../edge-signals'
-import { computed, inject, ref, type Ref } from 'vue'
+import { CANVAS_EDGE_SIGNALS_KEY, CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
+import { styleEdgePath } from '../layout/graph-styles'
+import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { EDGE_DASH, edgeClass, edgeStroke, edgeWidth } from '../edge-style'
 import type { EdgeVisual, OverviewEdgeModel, RadialEdgeRole } from '../overview'
 import { linearEdgePath } from '../linear'
@@ -21,12 +22,13 @@ const toY = computed(() => props.data?.targetDisc?.y ?? props.targetY)
 // by the canvas (FitFrame sets it).
 const discScale = inject<Ref<number>>(GRAPH_DISC_SCALE_KEY, ref(1))
 const canvasZoom = inject<Ref<number>>(GRAPH_ZOOM_KEY, ref(1))
+const zoomShowsLabels = computed(() => shouldShowEdgeLabel({ zoom: canvasZoom.value, hovered: false, selected: false, emphasized: false }))
 const showLabel = computed(() =>
-  shouldShowEdgeLabel({
-    zoom: canvasZoom.value,
-    hovered: Boolean(props.data?.hovered),
+  zoomShowsLabels.value || shouldShowEdgeLabel({
+    zoom: 0,
+    hovered: highlights ? highlights.hoveredEdge.value === props.id : Boolean(props.data?.hovered),
     selected: Boolean(props.selected),
-    emphasized: Boolean(props.data?.emphasized)
+    emphasized: emphasized.value
   })
 )
 function radiusAt(x: number, y: number): number {
@@ -34,30 +36,61 @@ function radiusAt(x: number, y: number): number {
   const nucleus = Math.hypot(x - c.x, y - c.y) < 1
   return (nucleus ? NUCLEUS_RADIUS_PX : DISC_RADIUS_PX) * discScale.value
 }
+const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
+const emphasized = computed(() => {
+  if (!highlights) return Boolean(props.data?.emphasized)
+  const s = props.source, t = props.target
+  return Boolean(
+    (highlights.selected.value && (s === highlights.selected.value || t === highlights.selected.value)) ||
+    (highlights.hovered.value && (s === highlights.hovered.value || t === highlights.hovered.value))
+  )
+})
+const onPath = computed(() => Boolean(highlights?.edges.value.has(props.id)))
+const onImpact = computed(() => Boolean(highlights?.impact.value.has(props.source) && highlights.impact.value.has(props.target)))
 const revealed = computed(
-  () => Boolean(props.data?.emphasized) || Boolean(props.data?.showAllCross) || props.selected
+  () => emphasized.value || Boolean(props.data?.showAllCross) || props.selected
 )
 const hiddenCross = computed(() => role.value === 'cross' && !revealed.value)
 const path = computed(() => {
-  if (hiddenCross.value) return null
+  if (props.data?.styleRoute) return styleEdgePath(props.data.styleRoute)
   return props.data?.linear
     ? linearEdgePath(props.sourceX, props.sourceY, props.targetX, props.targetY, props.data.linear)
     : trimmedRadialEdgePath(fromX.value, fromY.value, toX.value, toY.value, centre.value, role.value, radiusAt(fromX.value, fromY.value), radiusAt(toX.value, toY.value))
 })
 /** Skip-column / back edges in the linear layout stay quiet until their file is selected or hovered. */
-const quiet = computed(() => props.data?.linear?.route === 'around' && !props.data?.emphasized && !props.selected)
+const quiet = computed(() => props.data?.linear?.route === 'around' && !emphasized.value && !props.selected)
 const signals = inject(CANVAS_EDGE_SIGNALS_KEY, null)
 const showSignal = computed(() => Boolean(signals?.pulses.value.has(props.id)) && !hiddenCross.value && !quiet.value)
 const healed = computed(() => Boolean(signals?.healed.value.has(props.id)))
-const signalDelay = computed(() => {
-  let hash = 0
-  for (let i = 0; i < props.id.length; i++) hash = (hash * 31 + props.id.charCodeAt(i)) >>> 0
-  return '-' + ((hash % 32) / 10) + 's'
+const violation = computed(() => Boolean(props.data?.styleRoute?.violation))
+const reverse = computed(() => Boolean(props.data?.styleRoute?.reverse))
+watch(
+  () => [showSignal.value, path.value?.path ?? '', visual.value, violation.value] as const,
+  ([show, d, v, broken]) => {
+    const registry = signals?.paths
+    if (!registry) return
+    if (!show || !d) {
+      if (registry.has(props.id)) registry.delete(props.id)
+      return
+    }
+    const old = registry.get(props.id)
+    if (!old || old.d !== d || old.visual !== v || old.violation !== broken) {
+      registry.set(props.id, { d, visual: v, violation: broken })
+    }
+  },
+  { immediate: true, flush: 'post' }
+)
+onBeforeUnmount(() => { signals?.paths?.delete(props.id) })
+const endPoint = computed(() => {
+  const d = path.value?.path ?? ''
+  const nums = d.match(/-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)
+  if (!nums || nums.length < 2) return { x: toX.value, y: toY.value }
+  return { x: Number(nums[nums.length - 2]), y: Number(nums[nums.length - 1]) }
 })
-const markerId = computed(() => `marker-${props.id}`)
 const flowing = computed(() => Boolean(props.data?.flowing) && visual.value !== 'unresolved')
 const style = computed(() => ({
-  stroke: edgeStroke(visual.value),
+  stroke: violation.value ? 'var(--graph-style-violation, #ff6b8a)'
+    : reverse.value ? 'var(--color-brand-amber-ui, #e0a040)' : edgeStroke(visual.value),
   strokeWidth: `calc(${edgeWidth(visual.value)} * ${quiet.value ? 0.7 : 1} * var(--graph-disc-scale, 1) * 1px)`,
   strokeDasharray: flowing.value && visual.value === 'extracted'
     ? 'var(--graph-edge-dash-flow)'
@@ -71,36 +104,37 @@ const style = computed(() => ({
 
 <template>
   <g
-    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross, 'is-healed': healed }]"
+    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross, 'is-healed': healed, 'is-highlight-path': onPath, 'is-highlight-impact': onImpact, 'is-style-violation': violation, 'is-style-reverse': reverse }]"
     :data-provenance="data?.provenance"
     :data-resolved="data?.resolved ? 'true' : 'false'"
     :data-weight="String(data?.weight ?? 1)"
     :data-role="role"
-    :data-route="data?.linear?.route"
+    :data-route="data?.linear?.route ?? data?.styleRoute?.style"
+    :data-violation="violation ? 'true' : undefined"
     :data-cross-hidden="hiddenCross ? 'true' : 'false'"
     :data-label-visible="showLabel ? 'true' : 'false'"
   >
-    <defs v-if="!hiddenCross && visual === 'unresolved'">
-      <marker :id="markerId" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-        <circle cx="4" cy="4" r="2.2" fill="none" :stroke="edgeStroke(visual)" />
-      </marker>
-    </defs>
     <BaseEdge
-      v-if="!hiddenCross && path"
+      v-if="path"
       :id="id"
       :path="path.path"
       :label-x="path.labelX"
       :label-y="path.labelY"
-      :label="showLabel ? (data?.label ?? '') : ''"
+      :label="showLabel && !hiddenCross ? (data?.label ?? '') : ''"
       :style="style"
-      :marker-end="visual === 'unresolved' ? `url(#${markerId})` : undefined"
     />
-    <g v-if="showSignal && path" class="edge-signal" aria-hidden="true" :style="{ '--signal-delay': signalDelay }">
-      <path class="edge-signal__halo" :d="path.path" pathLength="100" />
-      <path class="edge-signal__core" :d="path.path" pathLength="100" data-testid="workspace-edge-pulse" />
-    </g>
+    <circle
+      v-if="path && visual === 'unresolved'"
+      class="edge-unresolved-end"
+      :cx="endPoint.x"
+      :cy="endPoint.y"
+      :r="3"
+      fill="none"
+      :stroke="edgeStroke(visual)"
+      aria-hidden="true"
+    />
     <path
-      v-if="healed && !hiddenCross && path"
+      v-if="healed && path"
       class="edge-heal"
       :d="path.path"
       pathLength="100"
@@ -110,15 +144,14 @@ const style = computed(() => ({
 </template>
 
 <style scoped>
-@media (prefers-reduced-motion: no-preference) {
-  .is-flowing :deep(.vue-flow__edge-path) {
-    animation: edge-flow var(--duration-flow) linear infinite;
-  }
-}
-@keyframes edge-flow {
-  to { stroke-dashoffset: var(--graph-flow-offset); }
-}
+/* Keep cross edges mounted; hovering only changes their visibility. */
+.is-cross-hidden { visibility: hidden; pointer-events: none; }
+.is-cross-hidden :deep(*) { visibility: hidden; pointer-events: none !important; }
 .edge-role-cross :deep(.vue-flow__edge-path) {
   transition: opacity var(--duration-fast, 120ms) ease;
+}
+.is-style-violation :deep(.vue-flow__edge-path) {
+  stroke-width: 2.6px !important;
+  stroke-dasharray: 8 4 !important;
 }
 </style>

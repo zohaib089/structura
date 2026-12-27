@@ -33,7 +33,7 @@ const props = defineProps<{
   keepView?: { token: number; id: string } | null
   reserveZoomPad?: boolean
   /** Linear columns can be wider than the pane; allow a lower readable floor so the fit can still show them. */
-  layout?: 'radial' | 'linear'
+  layout?: import('../overview').GraphLayout
   hideOverlappingRing1?: boolean
   /** Px of the canvas's right edge covered by an open side panel (0 when closed or on phones). */
   panelInset?: number
@@ -91,7 +91,7 @@ function measuredBoxes(canvas: HTMLElement, focus: Set<string>): FitBox[] {
   // even at a smaller zoom, so neither side is cut off at the pane edge.
   const openFan = phone && Boolean(props.reserveZoomPad) && Boolean(canvas.querySelector('.overview-node[data-depth="2"]'))
   // Radial discs are .overview-node; linear pills are Vue Flow nodes of type 'linear' (label inside).
-  canvas.querySelectorAll<HTMLElement>('.overview-node, .vue-flow__node-linear').forEach((node) => {
+  canvas.querySelectorAll<HTMLElement>('.overview-node, .vue-flow__node-linear, .vue-flow__node-style-node').forEach((node) => {
     const id = node.dataset.nodeId ?? node.dataset.id ?? ''
     if (focus.size > 0 && !focus.has(id)) return
     // A hidden node (display:none, e.g. outside focus mode) measures 0x0 at the screen origin, which
@@ -119,6 +119,12 @@ function measuredBoxes(canvas: HTMLElement, focus: Set<string>): FitBox[] {
   })
   // Open fan on a phone: keep both half captions ("USED BY · N", "USES · N") in frame too.
   if (openFan) canvas.querySelectorAll('.half-caption').forEach((el) => boxes.push(toFlow(el.getBoundingClientRect())))
+  if (focus.size === 0 && (props.layout === 'layered' || props.layout === 'tree')) {
+    canvas.querySelectorAll('.style-group, .vue-flow__edge .is-style-violation .vue-flow__edge-path, .vue-flow__edge .is-style-reverse .vue-flow__edge-path').forEach((el) => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width || rect.height) boxes.push(toFlow(rect))
+    })
+  }
   // Linear layout has no rings: a leftover ring circle would size the fit for the radial graph.
   if (focus.size === 0 && !openFan && (props.ringCount ?? 0) > 0) {
     const rings = canvas.querySelectorAll('.ring-guides circle')
@@ -186,16 +192,16 @@ function fitOnce(duration = props.duration ?? 0) {
     // Embedded panes and phones: keep a disc radius + margin of clear space on every side, so the circles at the
     // rim (and the selected ring) are never cut off by the pane edge at 300px or 900px.
     edge: props.reserveZoomPad || phone ? (phone ? PHONE_DISC_PX : DESKTOP_DISC_PX) / 2 + 12 : DESKTOP_DISC_PX / 2 + 8,
-    padding: phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
+    padding: (props.layout === 'layered' || props.layout === 'tree') && !phone ? 0.03 : phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
     // Phone with an expanded group: ring 2 fans out on one side only, so a fit centred on the
     // nucleus would push that fan off the panel. Fit the painted bounds instead.
     center: openFan ? undefined : ringCentre(canvas),
     // An open fan on a phone may zoom out past the label floor a little, so the current file stays in frame.
     minZoom: props.reserveZoomPad
       ? (LABEL_PX / (BASE_LABEL_PX * EMBEDDED_MAX_MARK_SCALE)) * (
-          openFan ? 0.35 : props.layout === 'linear' && phone ? 0.22 : props.layout === 'linear' ? 0.35 : 1
+          openFan ? 0.35 : props.layout && props.layout !== 'radial' && phone ? 0.22 : props.layout && props.layout !== 'radial' ? 0.35 : 1
         )
-      : props.layout === 'linear' ? (phone ? 0.08 : 0.05) : undefined
+      : props.layout && props.layout !== 'radial' ? (phone ? 0.08 : 0.05) : undefined
   }
   let viewport = radialFitViewport(input)
   // Hard clamp: after a width-limited or minZoom fit, shift or shrink so no disc
