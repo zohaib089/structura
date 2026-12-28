@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartNoAxesGantt, Check, ChevronDown, FolderTree, Grid3x3, Layers, Network, Orbit } from '@lucide/vue'
+import { ChartNoAxesGantt, ChartPie, Check, ChevronDown, FolderTree, Grid3x3, Layers, Network, Orbit, Workflow } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import type { GraphLayout } from '../overview'
 import type { GraphStyleMessages } from '../graph-style-messages'
@@ -18,13 +18,26 @@ const trigger = ref<HTMLButtonElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
 const id = useId()
 const availableHeight = ref<number | null>(null)
+const menuShift = ref(0)
 let observer: ResizeObserver | null = null
 
 function updateAvailableHeight() {
   if (!menu.value || !root.value) return
   const viewer = root.value.closest<HTMLElement>('.viewer')
-  const bottom = Math.min(window.innerHeight, viewer ? viewer.getBoundingClientRect().bottom : window.innerHeight)
-  availableHeight.value = Math.max(0, Math.floor(bottom - menu.value.getBoundingClientRect().top - 8))
+  let bottom = Math.min(window.innerHeight, viewer ? viewer.getBoundingClientRect().bottom : window.innerHeight)
+  const naturalTop = menu.value.getBoundingClientRect().top + menuShift.value
+  const footer = viewer?.querySelector<HTMLElement>('footer.status')
+  if (footer && footer.getBoundingClientRect().height > 0) {
+    bottom = Math.min(bottom, footer.getBoundingClientRect().top)
+  }
+  let top = naturalTop
+  // On very short panes, move the menu upward so a usable scroll area remains above the footer.
+  if (bottom - naturalTop - 8 < 160) {
+    const upper = Math.max(8, viewer ? viewer.getBoundingClientRect().top + 8 : 8)
+    top = Math.max(upper, Math.min(naturalTop, bottom - 8 - 240))
+  }
+  menuShift.value = naturalTop - top
+  availableHeight.value = Math.max(0, Math.floor(bottom - top - 8))
 }
 
 const options = computed(() => [
@@ -33,7 +46,9 @@ const options = computed(() => [
   { id: 'layered' as const, label: props.messages.layered, description: props.messages.layeredDesc },
   { id: 'tree' as const, label: props.messages.tree, description: props.messages.treeDesc },
   { id: 'cluster' as const, label: props.messages.cluster, description: props.messages.clusterDesc },
-  { id: 'matrix' as const, label: props.messages.matrix, description: props.messages.matrixDesc }
+  { id: 'matrix' as const, label: props.messages.matrix, description: props.messages.matrixDesc },
+  { id: 'chord' as const, label: props.messages.chord, description: props.messages.chordDesc },
+  { id: 'flow' as const, label: props.messages.flow, description: props.messages.flowDesc }
 ])
 const current = computed(() => options.value.find((o) => o.id === props.layout) ?? options.value[0]!)
 
@@ -100,6 +115,7 @@ watch(open, (isOpen) => {
     observer?.disconnect()
     observer = null
     availableHeight.value = null
+    menuShift.value = 0
   }
 })
 onBeforeUnmount(() => {
@@ -129,12 +145,14 @@ watch(() => props.layout, () => { open.value = false })
       <Layers v-else-if="layout === 'layered'" class="style-icon" :size="15" aria-hidden="true" />
       <Network v-else-if="layout === 'cluster'" class="style-icon" :size="15" aria-hidden="true" />
       <Grid3x3 v-else-if="layout === 'matrix'" class="style-icon" :size="15" aria-hidden="true" />
+      <ChartPie v-else-if="layout === 'chord'" class="style-icon" :size="15" aria-hidden="true" />
+      <Workflow v-else-if="layout === 'flow'" class="style-icon" :size="15" aria-hidden="true" />
       <FolderTree v-else class="style-icon" :size="15" aria-hidden="true" />
       <span class="style-current">{{ current.label }}</span>
       <ChevronDown class="style-chevron" :size="13" aria-hidden="true" />
     </button>
     <div v-if="open" :id="id" ref="menu" class="style-menu" role="menu" :aria-label="messages.title" data-testid="graph-style-menu"
-      :style="availableHeight === null ? undefined : { maxBlockSize: `min(640px, ${availableHeight}px)` }">
+      :style="availableHeight === null ? undefined : { maxBlockSize: `min(760px, ${availableHeight}px)`, transform: menuShift ? 'translateY(-' + menuShift + 'px)' : undefined }">
       <div class="style-heading" aria-hidden="true">{{ messages.title }}</div>
       <button
         v-for="option in options"
@@ -154,7 +172,9 @@ watch(() => props.layout, () => { open.value = false })
           <Layers v-else-if="option.id === 'layered'" :size="17" />
           <Network v-else-if="option.id === 'cluster'" :size="17" />
           <Grid3x3 v-else-if="option.id === 'matrix'" :size="17" />
-          <FolderTree v-else :size="17" />
+          <ChartPie v-else-if="option.id === 'chord'" :size="17" />
+            <Workflow v-else-if="option.id === 'flow'" :size="17" />
+            <FolderTree v-else :size="17" />
         </span>
         <span class="option-copy">
           <span class="option-title">{{ option.label }}</span>
@@ -186,7 +206,7 @@ watch(() => props.layout, () => { open.value = false })
   inset-block-start: calc(100% + 10px);
   inset-inline-start: 0;
   inline-size: min(310px, calc(100vw - 32px));
-  max-block-size: min(640px, 75vh);
+  max-block-size: min(760px, 75vh);
   z-index: 100;
   box-sizing: border-box;
   overflow-y: auto;
@@ -249,6 +269,10 @@ watch(() => props.layout, () => { open.value = false })
   letter-spacing: 0;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+@media (min-height: 800px) {
+  .style-option { padding-block: 5px; }
+  .option-title, .option-desc { line-height: 1.35; }
 }
 @media (max-width: 640px) {
   .style-trigger { max-inline-size: 150px; padding-inline: 8px; }

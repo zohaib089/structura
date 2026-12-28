@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { hotPathBetween } from '../hot-path'
+import { isolatedChordPath } from '../layout/chord-flow'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
 import { VueFlow, type Edge, type Node } from '@vue-flow/core'
@@ -350,7 +351,12 @@ const radialCentre = computed(() => discCentre(props.positions.get(props.nucleus
 const focusedId = ref<string | null>(null)
 const activeId = computed(() => hoverId.value ?? focusedId.value ?? props.selectedId ?? null)
 // Radial and Linear both light the route back to the centre file (Linear matched to Radial in ext-g2).
-const hotPath = computed(() => hotPathBetween(props.edges, props.nucleusId ?? null, activeId.value))
+const hotPath = computed(() => {
+  const path = hotPathBetween(props.edges, props.nucleusId ?? null, activeId.value)
+  return props.layout === 'chord' || props.layout === 'flow'
+    ? isolatedChordPath(props.edges, activeId.value, path)
+    : path
+})
 const pathActive = computed(() => hotPath.value.nodes.size > 0)
 const impactIdSet = computed(() => new Set(props.impactIds ?? []))
 provide(CANVAS_HIGHLIGHTS_KEY, {
@@ -771,9 +777,13 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .canvas[data-moving='true'] :deep(*) {
   animation-play-state: paused !important;
 }
-.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: -1 !important; }
-.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node:hover),
-.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster'], [data-layout='chord'], [data-layout='flow']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: -1 !important; }
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster'], [data-layout='chord'], [data-layout='flow']) :deep(.vue-flow__node:hover),
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster'], [data-layout='chord'], [data-layout='flow']) :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
+.canvas:is([data-layout='chord'], [data-layout='flow'])[data-path-active='true'] :deep(.vue-flow__edge:not(:has(.is-highlight-path)) .vue-flow__edge-path) { stroke-opacity: 0.1; }
+.canvas[data-layout='chord'][data-path-active='true'] :deep(.vue-flow__node:not([data-id="__radial-guides__"]):not(:has(.is-highlight-path))) { opacity: 0.3; }
+/* Zero-sized guide wrappers can remain unmeasured after switching decorated layouts. */
+.canvas:is([data-layout='chord'], [data-layout='flow']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { visibility: visible !important; }
 .canvas { --graph-style-violation: #ff6b8a; }
 @media (prefers-reduced-motion: reduce) {
   .canvas :deep(*),

@@ -1,7 +1,7 @@
 import type { GraphLayout } from '../viewer/overview'
 
 export const GRAPH_STYLE_KEY = 'atlasmith.viewer.graphStyle'
-const styles: readonly GraphLayout[] = ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix']
+const styles: readonly GraphLayout[] = ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix', 'chord', 'flow']
 
 export function isGraphStyle(value: unknown): value is GraphLayout {
   return typeof value === 'string' && (styles as readonly string[]).includes(value)

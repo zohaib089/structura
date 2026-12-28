@@ -169,7 +169,7 @@ export function defaultMatrixMode(count: number): MatrixMode {
 }
 
 /** Iterative Tarjan strongly connected components. */
-function cyclicNodes(ids: readonly string[], edges: readonly { source: string; target: string }[]): Map<string, number> {
+export function cyclicComponents(ids: readonly string[], edges: readonly { source: string; target: string }[]): Map<string, number> {
   const out = new Map<string, string[]>(ids.map((id) => [id, []]))
   for (const e of edges) out.get(e.source)?.push(e.target)
   const seen = new Map<string, number>()
@@ -270,7 +270,7 @@ export function buildMatrixOverview(
 }
 
 export function buildDependencyMatrix(source: MatrixSource, mode: MatrixMode): DependencyMatrix {
-  const components = cyclicNodes(source.nodes.map((n) => n.id), source.links)
+  const components = cyclicComponents(source.nodes.map((n) => n.id), source.links)
   const isCycle = (e: OverviewEdgeModel) =>
     components.has(e.source) && components.get(e.source) === components.get(e.target)
   const axes: MatrixAxis[] = []

@@ -24,6 +24,7 @@ import { restorePreservedView, type PreservedView } from './preserve-view'
 import { readLayoutPreference, writeLayoutPreference } from './layout-preference'
 import { buildFolderTreeOverview, buildLayeredOverview } from './layout/graph-styles'
 import { buildClusterOverview, buildMatrixOverview } from './layout/cluster-matrix'
+import { buildChordOverview, buildFlowOverview } from './layout/chord-flow'
 import { clusterMatrixMessages } from './cluster-matrix-messages'
 import DependencyMatrix from './components/DependencyMatrix.vue'
 import { graphStyleMessages } from './graph-style-messages'
@@ -476,6 +477,13 @@ const focusMembers = computed(() => {
 })
 const overview = computed(() => {
   if (!index.value) return null
+  if (layout.value === 'chord' || layout.value === 'flow') {
+    const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
+    const options = { phone, rtl: direction === 'rtl' }
+    return layout.value === 'chord'
+      ? buildChordOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+      : buildFlowOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+  }
   if (layout.value === 'cluster' || layout.value === 'matrix') {
     const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
     const options = { phone, rtl: direction === 'rtl' }
@@ -530,7 +538,7 @@ const nucleusLabel = computed(() => {
 /** The centre's visible name ("Repository", not the raw "." path) for the status line. */
 const nucleusShownLabel = computed(() => overview.value?.nodes.find((n) => n.id === nucleusId.value)?.label || nucleusLabel.value)
 const radialStatus = computed(() =>
-  layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix'
+  layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix' || layout.value === 'chord' || layout.value === 'flow'
     ? format(styleMessages.status, {
         style: styleMessages[layout.value],
         groups: format(styleMessages.files, { n: numbers.format(overview.value?.nodes.filter((n) => !n.styleFolder && !n.more).length ?? 0) })
@@ -958,7 +966,7 @@ function toggleNode(id: string) {
 function selectNode(id: string, fromClick: boolean, record = fromClick) {
   if (id.startsWith('gtree-folder:')) return
   if (record) remember()
-  if ((layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix') && fromClick) {
+  if ((layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix' || layout.value === 'chord' || layout.value === 'flow') && fromClick) {
     // Keep the whole project layout stable while inspecting a file.
   } else if (fromClick && !props.fileNeighborhood && props.overviewLayout !== 'folders') recenterOnNode(id, true)
   // Project graph in Linear: a folder click opens that folder's contents (Back returns).

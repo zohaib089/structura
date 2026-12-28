@@ -290,7 +290,7 @@ test('Graph style picker supports Urdu RTL and narrow panes', async ({ page }) =
   await expect(menu).toBeVisible()
   await expect(menu).toHaveAttribute('role', 'menu')
   await expect(page.getByTestId('layout-switch')).toHaveAttribute('dir', 'rtl')
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(6)
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(8)
 
   const issues = await page.evaluate(() => {
     const out: string[] = []
@@ -364,7 +364,7 @@ test('Graph style options remain clickable above the footer in narrow and short 
       const box = el.getBoundingClientRect()
       return box.bottom <= Math.min(viewer.bottom, window.innerHeight) + 1
     })).toBe(true)
-    for (const style of ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix']) {
+    for (const style of ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix', 'chord', 'flow']) {
       const option = page.getByTestId('layout-' + style)
       await option.scrollIntoViewIfNeeded()
       await expect.poll(() => option.evaluate(el => {
@@ -471,7 +471,7 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(matrix.locator('.mx-row-head.is-selected [data-id="file:src/main.ts"]')).toBeVisible()
 
         await page.getByTestId('graph-style-trigger').click()
-        await expect(page.getByTestId('graph-style-menu').getByRole('menuitemradio')).toHaveCount(6)
+        await expect(page.getByTestId('graph-style-menu').getByRole('menuitemradio')).toHaveCount(8)
         const dir = process.env.GRAPH_STYLES_PR2_SHOTS_DIR
         if (dir) {
           mkdirSync(dir, { recursive: true })
@@ -606,6 +606,209 @@ test('Cluster and Matrix scale to 78 files and more than 1000 links', async ({ p
 
     await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
     await expect(page.locator('.mx-row-head.is-selected [data-id="file:src/main.ts"]')).toBeInViewport()
+  } finally {
+    graph.nodes = originalNodes
+    graph.edges = originalEdges
+    graph.summary = originalSummary
+    graph.architecture = originalArchitecture
+  }
+});
+
+async function pr3Shot(page: Page, name: string) {
+  const dir = process.env.GRAPH_STYLES_PR3_SHOTS_DIR
+  if (!dir) return
+  mkdirSync(dir, { recursive: true })
+  await page.mouse.move(720, 895)
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: join(dir, name), animations: 'allow' })
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test('Chord and Flow graph styles isolate paths and persist in ' + theme + ' mode', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    const original = graph.edges
+    const originalSummary = graph.summary
+    const first = original.find((edge: { source: string; target: string }) => edge.source === 'file:src/router/index.ts' && edge.target === 'file:src/router/guards.ts')
+    graph.edges = [...original, { ...first, source: first.target, target: first.source }]
+    graph.summary = { ...originalSummary, edges: originalSummary.edges + 1 }
+    try {
+      await openWorkspace(page, 'en', theme)
+      const canvas = page.getByTestId('graph-canvas')
+      for (const style of ['chord', 'flow'] as const) {
+        await choose(page, style)
+        await expect(canvas.locator('.style-node')).toHaveCount(24)
+        await expect(canvas.locator('[data-route="' + style + '"]').first()).toBeAttached()
+        await expect(canvas.locator('[data-violation="true"]')).toHaveCount(1)
+        await expect(canvas.locator('[data-cycle="true"]').first()).toBeAttached()
+        await expect(canvas.getByTestId('workspace-edge-pulse').first()).toBeAttached()
+        if (style === 'chord') {
+          await expect(page.getByTestId('graph-chord-sector')).toHaveCount(9)
+          await expect(page.getByTestId('graph-chord-arc')).toHaveCount(9)
+          await expect(page.getByTestId('graph-chord-sector').filter({ hasText: 'src/' }).first()).toContainText('Files:')
+        } else {
+          await expect(page.getByTestId('graph-flow-stage').first()).toContainText('Step 0')
+          await expect(page.getByTestId('graph-flow-stage').first()).toBeVisible()
+          await expect(page.getByTestId('graph-flow-stage').last()).toContainText('External')
+          await expect(canvas.locator('[data-route="flow"][data-reverse="true"]').first()).toBeAttached()
+          const main = (await canvas.locator('.style-node[data-node-id="file:src/main.ts"]').boundingBox())!
+          const api = (await canvas.locator('.style-node[data-node-id="file:src/api/client.ts"]').boundingBox())!
+          expect(main.x).toBeLessThan(api.x)
+        }
+        if (theme === 'light') {
+          await expect(canvas.locator('.sequence-title').first()).toHaveCSS('color', 'rgb(23, 41, 67)')
+        }
+        await pr3Shot(page, (style === 'chord' ? '0' + (theme === 'dark' ? '1' : '2') : '0' + (theme === 'dark' ? '3' : '4')) + '-' + style + '-' + theme + '.png')
+
+        await canvas.evaluate(el => {
+          ;(el as any).__pr3Edge = el.querySelector('.vue-flow__edge')
+          ;(el as any).__pr3Node = el.querySelector('.style-node')
+        })
+        const router = canvas.locator('.style-node[data-node-id="file:src/router/index.ts"]')
+        await router.hover()
+        await expect(canvas).toHaveAttribute('data-path-active', 'true')
+        await expect(router).toHaveClass(/is-highlight-path/)
+        await expect(canvas.locator('.vue-flow__edge [data-route="' + style + '"].is-highlight-path').first()).toBeAttached()
+        expect(await canvas.evaluate(el => (el as any).__pr3Edge.isConnected && (el as any).__pr3Node.isConnected)).toBe(true)
+        await page.getByTestId('zoom-in').click()
+        await page.getByTestId('zoom-fit').click()
+
+        await page.reload()
+        await expect(canvas).toHaveAttribute('data-layout', style, { timeout: 20000 })
+        expect(await page.evaluate(() => localStorage.getItem('atlasmith.viewer.graphStyle'))).toBe(style)
+
+        await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
+        await expect(page.getByTestId('graph-finding-focus-notice')).toContainText('src/main.ts')
+        await expect(canvas.locator('.style-node[data-node-id="file:src/main.ts"]')).toBeInViewport()
+        if (style === 'chord') {
+          await page.reload()
+          await expect(canvas).toHaveAttribute('data-layout', 'chord', { timeout: 20000 })
+        }
+      }
+      await expect(page.getByTestId('dashboard-sidebar')).toBeVisible()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+      if (theme === 'dark') {
+        await page.getByTestId('graph-style-trigger').click()
+        const menu = page.getByTestId('graph-style-menu')
+        await expect(menu.getByRole('menuitemradio')).toHaveCount(8)
+        const dir = process.env.GRAPH_STYLES_PR3_SHOTS_DIR
+        if (dir) {
+          mkdirSync(dir, { recursive: true })
+          await page.mouse.move(720, 895)
+          await page.waitForTimeout(300)
+          const popup = (await menu.boundingBox())!
+          const trigger = (await page.getByTestId('graph-style-trigger').boundingBox())!
+          const x = Math.max(0, Math.min(trigger.x, popup.x) - 12)
+          const y = Math.max(0, Math.min(trigger.y, popup.y) - 12)
+          const right = Math.min(1440, Math.max(trigger.x + trigger.width, popup.x + popup.width) + 12)
+          const bottom = Math.min(900, popup.y + popup.height + 12)
+          const data = await page.screenshot({ clip: { x, y, width: right - x, height: bottom - y } })
+          const sheet = await page.context().newPage()
+          try {
+            const width = Math.ceil((right - x) * 1.5), height = Math.ceil((bottom - y) * 1.5)
+            await sheet.setViewportSize({ width, height })
+            await sheet.setContent('<html><body style="margin:0"><img style="display:block;width:' + width + 'px;height:' + height + 'px" src="data:image/png;base64,' + data.toString('base64') + '"></body></html>')
+            await sheet.evaluate(() => Promise.all(Array.from(document.images).map(image => image.decode())))
+            await sheet.screenshot({ path: join(dir, '06-style-switcher-crop.png') })
+          } finally {
+            await sheet.close()
+          }
+        }
+        await page.keyboard.press('Escape')
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(canvas.getByTestId('workspace-edge-pulse')).toHaveCount(0)
+      await choose(page, 'chord')
+      await expect(canvas.getByTestId('workspace-edge-pulse')).toHaveCount(0)
+      expect(errors).toEqual([])
+    } finally {
+      graph.edges = original
+      graph.summary = originalSummary
+    }
+  })
+}
+
+test('Chord and Flow support Urdu RTL and the eight-item picker on a short pane', async ({ page }) => {
+  await openWorkspace(page, 'ur', 'dark')
+  const canvas = page.getByTestId('graph-canvas')
+  await choose(page, 'chord')
+  await expect(page.getByTestId('style-guides')).toHaveAttribute('dir', 'rtl')
+  await expect(page.getByTestId('graph-style-trigger')).toContainText('دائرہ نما')
+  await choose(page, 'flow')
+  await expect(page.getByTestId('graph-style-trigger')).toContainText('بہاؤ')
+  await expect(page.getByTestId('style-guides')).toHaveAttribute('dir', 'rtl')
+  await page.waitForTimeout(500)
+  const main = (await canvas.locator('.style-node[data-node-id="file:src/main.ts"]').boundingBox())!
+  const api = (await canvas.locator('.style-node[data-node-id="file:src/api/client.ts"]').boundingBox())!
+  expect(main.x).toBeGreaterThan(api.x)
+  await page.getByTestId('zoom-fit').click()
+  await expect.poll(async () => {
+    const stages = page.getByTestId('graph-flow-stage')
+    const first = await stages.first().boundingBox()
+    const last = await stages.last().boundingBox()
+    const box = await canvas.boundingBox()
+    return first && last && box ? (first.x + first.width - last.x) / box.width : 0
+  }).toBeGreaterThan(0.75)
+  await pr3Shot(page, '05-urdu-rtl-flow.png')
+
+  await page.setViewportSize({ width: 800, height: 560 })
+  for (const style of ['chord', 'flow']) {
+    await page.getByTestId('graph-style-trigger').click()
+    const menu = page.getByTestId('graph-style-menu')
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(8)
+    await expect.poll(async () => menu.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      const viewer = el.closest('.viewer')!.getBoundingClientRect()
+      const footer = el.closest('.viewer')!.querySelector('footer.status')!.getBoundingClientRect()
+      return box.bottom <= Math.min(viewer.bottom, footer.top, window.innerHeight) + 1
+    })).toBe(true)
+    const option = page.getByTestId('layout-' + style)
+    await option.scrollIntoViewIfNeeded()
+    await option.click()
+    await expect(canvas).toHaveAttribute('data-layout', style)
+    const issues = await page.evaluate(() => {
+      const out: string[] = []
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.sequence-heading, .sequence-heading *, .graph-style-picker button'))) {
+        const s = getComputedStyle(el)
+        if (s.letterSpacing !== 'normal' && parseFloat(s.letterSpacing) !== 0) out.push('spacing: ' + el.textContent)
+        if (s.textTransform !== 'none') out.push('transform: ' + el.textContent)
+        if (parseFloat(s.lineHeight) < parseFloat(s.fontSize) * 1.6) out.push('line-height: ' + el.textContent)
+      }
+      return out
+    })
+    expect(issues).toEqual([])
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+});
+
+test('Chord and Flow cap edges on 78 files and more than 1000 links', async ({ page }) => {
+  const originalNodes = graph.nodes, originalEdges = graph.edges, originalSummary = graph.summary, originalArchitecture = graph.architecture
+  const template = originalNodes.find((n: { kind: string }) => n.kind === 'file')
+  const edgeTemplate = originalEdges.find((edge: { type: string }) => edge.type === 'imports')
+  const folders = ['api', 'components', 'services', 'stores', 'utils', 'views']
+  const paths = Array.from({ length: 78 }, (_, i) => i === 0 ? 'src/main.ts' : 'src/' + folders[i % 6] + '/file-' + String(i).padStart(2, '0') + '.ts')
+  graph.nodes = paths.map(path => ({ ...template, id: 'file:' + path, path, label: path.split('/').pop(), module: undefined }))
+  graph.edges = []
+  for (let step = 1; step < 78 && graph.edges.length < 1357; step++) {
+    for (let i = 0; i < 78 && graph.edges.length < 1357; i++) {
+      graph.edges.push({ ...edgeTemplate, source: 'file:' + paths[i], target: 'file:' + paths[(i + step) % 78] })
+    }
+  }
+  graph.summary = { nodes: 78, edges: 1357, files: 78 }
+  delete graph.architecture
+  try {
+    await openWorkspace(page)
+    for (const style of ['chord', 'flow']) {
+      await choose(page, style)
+      await expect(page.getByTestId('graph-edge-cap-notice')).toBeVisible()
+      const count = await page.locator('.vue-flow__edge').count()
+      expect(count).toBeGreaterThan(0)
+      expect(count).toBeLessThanOrEqual(1000)
+      await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
+      await expect(page.locator('.style-node[data-node-id="file:src/main.ts"]')).toBeInViewport()
+    }
   } finally {
     graph.nodes = originalNodes
     graph.edges = originalEdges

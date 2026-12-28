@@ -18,8 +18,9 @@ export interface StyleGroup extends StyleBox {
   count: number
   violations: number
   topHeader?: boolean
+  sector?: { start: number; end: number; radius: number }
 }
-export type DecoratedStyle = 'layered' | 'tree' | 'cluster' | 'matrix'
+export type DecoratedStyle = 'layered' | 'tree' | 'cluster' | 'matrix' | 'chord' | 'flow'
 export interface StyleRoute {
   style: DecoratedStyle
   source: Point
@@ -31,6 +32,8 @@ export interface StyleRoute {
   violation: boolean
   reverse: boolean
   cross: boolean
+  cycle?: boolean
+  top?: number
 }
 export interface StyleDecoration {
   style: DecoratedStyle
@@ -156,7 +159,7 @@ export function prepare(index: GraphIndex, state: ViewState, filters: ViewFilter
   let hidden: string[] = []
   if (sorted.length > cap) {
     const priority = new Set<string>([entry])
-    if (style === 'cluster') for (const id of state.pinned) priority.add(id)
+    if (style === 'cluster' || style === 'chord' || style === 'flow') for (const id of state.pinned) priority.add(id)
     for (const e of edges) if (e.violation) { priority.add(e.source); priority.add(e.target) }
     const degree = new Map<string, number>()
     for (const e of edges) {
@@ -258,7 +261,7 @@ function buildEdges(
     const bv = Number(violations.has(JSON.stringify([b.source, b.target])))
     return bv - av || cmp(a.source, b.source) || cmp(a.target, b.target)
   })
-  const retained = style === 'cluster' || style === 'matrix' ? sorted : sorted.slice(0, HARD_EDGE_CAP)
+  const retained = style === 'cluster' || style === 'matrix' || style === 'chord' || style === 'flow' ? sorted : sorted.slice(0, HARD_EDGE_CAP)
   const allEdges = retained.map((bundle, i): OverviewEdgeModel => {
     const model = toEdgeModel(bundle, new Map(), new Map())
     const s = positions.get(bundle.source)!, t = positions.get(bundle.target)!
@@ -309,7 +312,7 @@ function finish(
     nodes, edges: built.edges, positions,
     hiddenNodes: p.hidden.length, hiddenEdges: p.hiddenEdges,
     edgesOmittedByCap: style === 'matrix' ? 0 : built.omitted,
-    ...((style === 'cluster' || style === 'matrix') && built.omitted > 0 ? { allBudgetEdges: built.allEdges } : {}),
+    ...((style === 'cluster' || style === 'matrix' || style === 'chord' || style === 'flow') && built.omitted > 0 ? { allBudgetEdges: built.allEdges } : {}),
     ringRadii: [], labelPlacements: new Map(),
     decoration: { style, groups, branches, bounds, core, rtl }
   }
@@ -651,7 +654,59 @@ export function styleEdgePath(r: StyleRoute): { path: string; labelX: number; la
   let path: string
   let lx = (sx + tx) / 2, ly = (sy + ty) / 2
 
-  if (r.style === 'cluster' || r.style === 'matrix') {
+  if (r.style === 'chord') {
+    // Pull both control points toward the centre of the circle.
+    const pull = r.reverse ? 0.28 : 0.48
+    let c1x = sx * pull, c1y = sy * pull
+    let c2x = tx * pull, c2y = ty * pull
+    const dx = tx - sx, dy = ty - sy
+    const len = Math.hypot(dx, dy) || 1
+    const offset = r.cycle ? 14 : 0
+    c1x += (-dy / len) * offset
+    c1y += (dx / len) * offset
+    c2x += (-dy / len) * offset
+    c2y += (dx / len) * offset
+    const trim = (x: number, y: number) => Math.min(
+      Math.abs(x) < 0.001 ? Infinity : (W / 2) / Math.abs(x),
+      Math.abs(y) < 0.001 ? Infinity : (H / 2) / Math.abs(y),
+      1
+    )
+    const a = trim(c1x - sx, c1y - sy)
+    const b = trim(c2x - tx, c2y - ty)
+    const ax = sx + (c1x - sx) * a, ay = sy + (c1y - sy) * a
+    const bx = tx + (c2x - tx) * b, by = ty + (c2y - ty) * b
+    const q = (x: number, y: number) => String(Math.round(m(x) * 100) / 100) + ',' + String(Math.round(y * 100) / 100)
+    path = 'M' + q(ax, ay) + ' C' + q(c1x, c1y) + ' ' + q(c2x, c2y) + ' ' + q(bx, by)
+    lx = (ax + 3 * c1x + 3 * c2x + bx) / 8
+    ly = (ay + 3 * c1y + 3 * c2y + by) / 8
+  } else if (r.style === 'flow') {
+    const q = (x: number, y: number) => String(Math.round(m(x) * 100) / 100) + ',' + String(Math.round(y * 100) / 100)
+    if (r.reverse) {
+      // Return links arc above the stage lanes, clear of forward dependencies.
+      const top = (r.top ?? 0) - 28 - r.lane * 22
+      // Travel through the gutters between lanes so return links do not cross lane headers.
+      const dir = tx >= sx ? 1 : -1
+      const shift = (r.lane - 2) * 4
+      // Loop around the outside of both endpoints, including adjacent stages.
+      const sGutter = (dir > 0 ? s.x - 37 : s.x + W + 37) + shift
+      const tGutter = (dir > 0 ? t.x + W + 37 : t.x - 37) + shift
+      const sExit = s.y - 14
+      const tExit = t.y - 14
+      path = 'M' + q(sx, s.y) +
+        ' C' + q(sx, sExit) + ' ' + q(sGutter, sExit) + ' ' + q(sGutter, sExit - 24) +
+        ' L' + q(sGutter, top + 24) +
+        ' Q' + q(sGutter, top) + ' ' + q((sGutter + tGutter) / 2, top) +
+        ' Q' + q(tGutter, top) + ' ' + q(tGutter, top + 24) +
+        ' L' + q(tGutter, tExit - 24) +
+        ' C' + q(tGutter, tExit) + ' ' + q(tx, tExit) + ' ' + q(tx, t.y)
+      lx = (sx + tx) / 2
+      ly = top
+    } else {
+      const a = s.x + W, b = t.x
+      const bend = Math.max(36, (b - a) * 0.5)
+      path = 'M' + q(a, sy) + ' C' + q(a + bend, sy) + ' ' + q(b - bend, ty) + ' ' + q(b, ty)
+    }
+  } else if (r.style === 'cluster' || r.style === 'matrix') {
     const dx = tx - sx, dy = ty - sy
     const len = Math.hypot(dx, dy) || 1
     const trim = (x: number, y: number) => Math.min(
