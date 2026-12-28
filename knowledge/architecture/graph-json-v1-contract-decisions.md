@@ -178,7 +178,7 @@ Open details Backend settles inside this shape without changing the contract (pr
 
 ## 5. Later minor versions (landed)
 
-These additive minor bumps landed after the original v1.0.0 decisions above. Current `main` writes **graph.json 1.8.0**.
+These additive minor bumps landed after the original v1.0.0 decisions above. Current `main` writes **graph.json 1.17.0**.
 
 | Version | PR | What was added |
 | --- | --- | --- |
@@ -189,3 +189,12 @@ These additive minor bumps landed after the original v1.0.0 decisions above. Cur
 | 1.6.0 | [#115](https://github.com/zohaib089/structura/pull/115) | `java` in the language enum. |
 | 1.7.0 | [#116](https://github.com/zohaib089/structura/pull/116) | Structured message codes (`code` and `params`) alongside the existing English strings. |
 | 1.8.0 | [#120](https://github.com/zohaib089/structura/pull/120) | `rust` in the language enum. |
+| 1.9.0 | [#126](https://github.com/zohaib089/structura/pull/126) | `csharp` in the language enum. |
+| 1.10.0 | [#127](https://github.com/zohaib089/structura/pull/127) | `kotlin` in the language enum. |
+| 1.11.0 | [#129](https://github.com/zohaib089/structura/pull/129) | `php` in the language enum. |
+| 1.12.0 | [#133](https://github.com/zohaib089/structura/pull/133) | `c` and `cpp` in the language enum. |
+| 1.13.0 | [#136](https://github.com/zohaib089/structura/pull/136) | `swift` in the language enum. |
+| 1.14.0 | [#135](https://github.com/zohaib089/structura/pull/135) | `dart` in the language enum. |
+| 1.15.0 | [#143](https://github.com/zohaib089/structura/pull/143) | `ruby` in the language enum. |
+| 1.16.0 | [#145](https://github.com/zohaib089/structura/pull/145) | `scala` in the language enum. |
+| 1.17.0 | [#147](https://github.com/zohaib089/structura/pull/147) | `lua` in the language enum. |
