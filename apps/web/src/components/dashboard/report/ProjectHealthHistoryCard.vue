@@ -4,6 +4,9 @@ import { fetchProjectHealthHistory, type ProjectHealthHistory } from '../../../a
 import type { WebLocale } from '../../../services/locale'
 import { projectHealthHistoryMessages } from '../../../services/project-health-history-messages'
 import { workspaceHealthMessages } from '../../../services/workspace-health-messages'
+import HealthExportMenu from '../HealthExportMenu.vue'
+import { downloadProjectHealthExport, type HealthExportFormat } from '../../../api/health-export'
+import { healthExportMessages } from '../../../services/health-export-messages'
 
 const props = defineProps<{
   locale: WebLocale
@@ -17,6 +20,11 @@ const titleId = id + '-title'
 const gradientId = id + '-gradient'
 const t = computed(() => projectHealthHistoryMessages(props.locale))
 const h = computed(() => workspaceHealthMessages(props.locale))
+const exportCopy = computed(() => healthExportMessages(props.locale))
+/** Matches the trend window loaded above (limit 10); the route accepts 1..30. */
+const EXPORT_LIMIT = 10
+const exportHistory = (format: HealthExportFormat) =>
+  downloadProjectHealthExport(props.workspaceId, props.projectId, format, EXPORT_LIMIT)
 const data = ref<ProjectHealthHistory | null>(null)
 let controller: AbortController | null = null
 
@@ -121,7 +129,17 @@ const rulesDescription = computed(() =>
         <h2 :id="titleId" class="hh__title">{{ t.title }}</h2>
         <span class="hh__pill" :class="'direction-' + data.direction" data-testid="health-history-direction">{{ t[data.direction] }}</span>
       </div>
-      <span v-if="rows.length" class="hh__subtitle">{{ t.subtitle }} · {{ t.oldestToNewest }}</span>
+      <div class="hh__actions">
+        <span v-if="rows.length" class="hh__subtitle">{{ t.subtitle }} · {{ t.oldestToNewest }}</span>
+        <HealthExportMenu
+          v-if="rows.length"
+          scope="project"
+          :locale="locale"
+          :download="exportHistory"
+          :disabled="!workspaceId || !projectId"
+          :disabled-reason="exportCopy.projectEmpty"
+        />
+      </div>
     </header>
 
     <p v-if="insufficient" class="hh__hint" role="status" data-testid="health-history-hint">{{ t.hint }}</p>
@@ -269,6 +287,8 @@ svg { display: block; inline-size: 100%; block-size: 112px; overflow: visible; }
 .hh__bar { fill: var(--hh-bar); opacity: 0.85; }
 .hh__zero { fill: none; stroke: var(--hh-good); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .hh__no-quality { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 0.76rem; }
+.hh__header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.hh__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-inline-start: auto; }
 .hh__table-wrap { max-inline-size: 100%; max-block-size: 19rem; overflow: auto; border: 1px solid var(--color-border); border-radius: 9px; }
 .hh__table-wrap:focus-visible { outline: 2px solid var(--hh-bar); outline-offset: 2px; }
 .hh__table { inline-size: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem; line-height: 1.45; }

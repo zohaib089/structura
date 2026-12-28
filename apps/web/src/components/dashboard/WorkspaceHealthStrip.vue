@@ -9,11 +9,18 @@ import { workspaceHealthMessages } from '../../services/workspace-health-message
 import { dashboardMessages } from '../../services/dashboard-messages'
 import { dashboardHomeMessages } from '../../services/dashboard-home-messages'
 import { workspaceRulesPath, workspaceScansPath } from '../../services/dashboard-routes'
+import HealthExportMenu from './HealthExportMenu.vue'
+import { downloadWorkspaceHealthExport, type HealthExportFormat } from '../../api/health-export'
+import { healthExportMessages } from '../../services/health-export-messages'
 
 const props = defineProps<{ locale: WebLocale; workspaceId: string; projects: Project[]; health?: WorkspaceHealth | null }>()
 const copy = computed(() => workspaceHealthMessages(props.locale))
 const rulesLabel = computed(() => dashboardHomeMessages(props.locale).rulesNav)
 const scansLabel = computed(() => dashboardMessages(props.locale).scansNav)
+const exportCopy = computed(() => healthExportMessages(props.locale))
+/** Nothing to export without a workspace, or when the workspace has no projects yet. */
+const exportUnavailable = computed(() => !props.workspaceId || props.projects.length === 0)
+const exportHealth = (format: HealthExportFormat) => downloadWorkspaceHealthExport(props.workspaceId, format)
 
 const summary = computed(() => {
   const live = props.health?.totals
@@ -99,6 +106,14 @@ const latestLabel = computed(() => summary.value.latest === null ? '' :
       <RouterLink :to="workspaceScansPath(locale, workspaceId)" class="ws-health__link" data-testid="health-scans-link">
         <ScanLine :size="15" aria-hidden="true" /><span>{{ scansLabel }}</span>
       </RouterLink>
+      <HealthExportMenu
+        v-if="workspaceId"
+        scope="workspace"
+        :locale="locale"
+        :download="exportHealth"
+        :disabled="exportUnavailable"
+        :disabled-reason="exportCopy.workspaceEmpty"
+      />
     </nav>
     <dl v-if="healthMetrics.length" class="ws-health__metrics" data-testid="workspace-health-metrics">
       <div v-for="metric in healthMetrics" :key="metric.id" class="ws-health__metric" :class="'is-' + metric.tone">
@@ -112,6 +127,8 @@ const latestLabel = computed(() => summary.value.latest === null ? '' :
 <style scoped>
 .ws-health {
   --health-gold: #e5bd70;
+  position: relative;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -158,7 +175,7 @@ html[data-theme='light'] .ws-health__metrics {
 .ws-health__metric.is-critical dd { color: var(--metric-critical); }
 .ws-health__metric.is-attention dd { color: var(--metric-attention); }
 .ws-health__metric.is-quality dd { color: var(--health-gold); }
-.ws-health__links { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.ws-health__links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-inline-start: auto; }
 .ws-health__link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 2rem; padding: 4px 12px; border: 1px solid color-mix(in srgb, #d4a853 50%, var(--color-border-strong)); border-radius: 8px; background: color-mix(in srgb, #d4a853 8%, transparent); color: var(--health-gold); font-size: 0.8125rem; font-weight: 600; text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease; }
 .ws-health__link:hover { background: color-mix(in srgb, #d4a853 18%, transparent); border-color: var(--health-gold); }
 .ws-health__link:focus-visible { outline: 2px solid var(--color-brand-amber-ui); outline-offset: 2px; }
