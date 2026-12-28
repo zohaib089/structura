@@ -270,3 +270,138 @@ suite('project health history: session and token authorization and isolation', a
     await h.close()
   }
 })
+
+const exportPath = (ws = W1, project = P1, query = '') => `/api/workspaces/${ws}/projects/${project}/health/export${query}`
+
+suite('project health export: CSV and JSON downloads, limits and validation', async () => {
+  const h = await seeded()
+  try {
+    const add = adder(h)
+    await h.pool.query(`UPDATE projects SET name = $2 WHERE id = $1`, [P1, 'Billing API / "Core"'])
+    const scans: Array<{ id: string; at: string }> = []
+    for (let i = 0; i < 32; i++) scans.push(await add(P1, { violations: 32 - i, score: 50 }))
+    const formula = await add(P1, { score: 0, hotspots: 1 }, { branch: `=cmd|' /C calc'!A0` })
+    await add(P1, { violations: 100 }, { status: 'failed' })
+    await add(P1, { violations: 100 }, { status: 'running' })
+
+    const header = 'scanId,createdAt,branch,commitSha,healthStatus,qualityScore,ruleBreaks,circularLinks,hotspots'
+    const row = (scan: { id: string; at: string }, i: number) =>
+      `${scan.id},${scan.at},,,critical,50,${32 - i},0,0`
+    const formulaRow = `${formula.id},${formula.at},'=cmd|' /C calc'!A0,,attention,0,0,0,1`
+
+    for (const query of ['', '?format=csv']) {
+      const res = await h.call('s-u3', exportPath(W1, P1, query))
+      assert.equal(res.statusCode, 200, res.body)
+      assert.equal(res.headers['content-type'], 'text/csv; charset=utf-8')
+      assert.equal(res.headers['content-disposition'], 'attachment; filename="atlasmith-billing-api-core-health-history.csv"')
+      const expected = [header, ...scans.slice(3).map((scan, i) => row(scan, i + 3)), formulaRow]
+      assert.equal(res.body, expected.join('\r\n') + '\r\n')
+    }
+
+    const sliced = await h.call('s-u1', exportPath(W1, P1, '?format=csv&limit=2'))
+    assert.equal(sliced.statusCode, 200, sliced.body)
+    assert.equal(sliced.body, [header, row(scans[31]!, 31), formulaRow].join('\r\n') + '\r\n')
+    const one = await h.call('s-u1', exportPath(W1, P1, '?limit=1'))
+    assert.equal(one.body, [header, formulaRow].join('\r\n') + '\r\n')
+
+    const before = Date.now()
+    const json = await h.call('s-u3', exportPath(W1, P1, '?format=json&limit=3'))
+    assert.equal(json.statusCode, 200, json.body)
+    assert.equal(json.headers['content-type'], 'application/json; charset=utf-8')
+    assert.equal(json.headers['content-disposition'], 'attachment; filename="atlasmith-billing-api-core-health-history.json"')
+    assert.ok(json.body.startsWith('{\n  "exportedAt": '), json.body)
+    const body = json.json()
+    assert.equal(json.body, JSON.stringify(body, null, 2))
+    assert.deepEqual(Object.keys(body), ['exportedAt', 'workspaceId', 'project', 'direction', 'points'])
+    assert.equal(new Date(body.exportedAt).toISOString(), body.exportedAt)
+    assert.ok(Date.parse(body.exportedAt) >= before && Date.parse(body.exportedAt) <= Date.now())
+    assert.equal(body.workspaceId, W1)
+    assert.deepEqual(body.project, { id: P1, name: 'Billing API / "Core"' })
+    const history = await get(h, '?limit=3')
+    assert.deepEqual(body.points, history.points)
+    assert.equal(body.direction, history.direction)
+    assert.deepEqual(ids(body), [scans[30]!.id, scans[31]!.id, formula.id])
+
+    const empty = await h.call('s-u1', exportPath(W1, PR))
+    assert.equal(empty.statusCode, 200, empty.body)
+    assert.equal(empty.body, header + '\r\n')
+    assert.equal(empty.headers['content-disposition'], 'attachment; filename="atlasmith-hidden-health-history.csv"')
+    assert.equal((await h.call('s-u1', exportPath(W1, PR, '?format=json'))).json().direction, 'insufficient_data')
+
+    await h.pool.query(`UPDATE projects SET name = $2 WHERE id = $1`, [PR, '日本語 "\r\n'])
+    const fallback = await h.call('s-u1', exportPath(W1, PR, '?format=json'))
+    assert.equal(fallback.headers['content-disposition'], `attachment; filename="atlasmith-${PR.toLowerCase()}-health-history.json"`)
+
+    for (const bad of ['?format=xml', '?format=', '?format=CSV', '?format=csv&format=json']) {
+      const res = await h.call('s-u1', exportPath(W1, P1, bad))
+      assert.equal(res.statusCode, 400, `${bad}: ${res.body}`)
+      assert.equal(res.json().success, false)
+      assert.equal(res.json().code, 'INVALID_EXPORT_FORMAT')
+      assert.equal(typeof res.json().message, 'string')
+      assert.equal(res.headers['content-disposition'], undefined)
+    }
+    for (const bad of ['0', '31', 'abc', '-1', '1.5', '', '1e1', '2&limit=3']) {
+      const res = await h.call('s-u1', exportPath(W1, P1, `?limit=${bad}`))
+      assert.equal(res.statusCode, 400, `${bad}: ${res.body}`)
+      assert.equal(res.json().code, 'INVALID_LIMIT')
+    }
+  } finally {
+    await h.close()
+  }
+})
+
+suite('project health export: session and token authorization and isolation', async () => {
+  const h = await seeded()
+  try {
+    const add = adder(h)
+    await add(PR, { violations: 1 })
+    await add(P2, {}, { ws: W2 })
+    const path = exportPath()
+
+    assert.equal((await h.call(null, path)).statusCode, 401)
+    for (const bad of [exportPath('nope', P1), exportPath(W1, 'nope')]) {
+      const res = await h.call('s-u1', bad)
+      assert.equal(res.statusCode, 400, res.body)
+      assert.equal(res.json().code, 'INVALID_ID')
+    }
+    assert.equal((await h.call('s-u4', path)).statusCode, 404)
+
+    const notFound = async (bearer: string, ws: string, project: string, query = '') => {
+      const res = await h.call(bearer, exportPath(ws, project, query))
+      assert.equal(res.statusCode, 404, res.body)
+      assert.deepEqual(res.json(), PROJECT_NOT_FOUND)
+    }
+    await notFound('s-u1', W1, randomUUID())
+    await notFound('s-u1', W1, P2, '?format=json')
+    await notFound('s-u4', W2, P1)
+    await notFound('s-u3', W1, PR)
+    await notFound('s-u3', W1, PR, '?format=json')
+    for (const [bearer, project] of [['s-u1', PR], ['s-u2', PR], ['s-u4', P2]] as const) {
+      const res = await h.call(bearer, exportPath(bearer === 's-u4' ? W2 : W1, project))
+      assert.equal(res.statusCode, 200, res.body)
+    }
+    await h.pool.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, 'u3')`, [PR])
+    assert.equal((await h.call('s-u3', exportPath(W1, PR))).statusCode, 200)
+
+    const createToken = async (scopes: string[], ws = W1) => {
+      const res = await h.call(ws === W1 ? 's-u1' : 's-u4', `/api/workspaces/${ws}/api-tokens`, 'POST', { label: 'CI', scopes })
+      assert.equal(res.statusCode, 201, res.body)
+      return res.json().apiToken as { id: string; token: string }
+    }
+    const reader = await createToken(['scans:read'])
+    const writer = await createToken(['scans:write'])
+    const foreign = await createToken(['scans:read'], W2)
+    for (const query of ['', '?format=json']) {
+      const ok = await h.call(reader.token, exportPath(W1, PR, query))
+      assert.equal(ok.statusCode, 200, ok.body)
+      assert.equal((await h.call(writer.token, path + query)).statusCode, 403)
+      assert.equal((await h.call(foreign.token, path + query)).statusCode, 403)
+    }
+    await notFound(reader.token, W1, P2)
+    assert.equal((await h.call('atm_invalid', path)).statusCode, 401)
+    await h.pool.query('UPDATE workspace_api_tokens SET revoked_at = NOW() WHERE token_hash = $1', [hashApiToken(reader.token)])
+    assert.equal((await h.call(reader.token, path)).statusCode, 401)
+  } finally {
+    await h.close()
+  }
+})
