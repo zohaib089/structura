@@ -732,3 +732,4 @@ function onSpace(event: KeyboardEvent) {
 
 <style>
 [data-theme='light'] .overview-node .language-severity { background: #fff; }
+</style>

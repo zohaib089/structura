@@ -184,8 +184,9 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(workspace.locator('.overview-node[data-node-kind="external"] [data-lang-icon]')).toHaveAttribute('data-lang-icon', 'external')
     await expect(workspace.locator('.overview-node[data-node-kind="unresolved"] [data-lang-icon]')).toHaveAttribute('data-lang-icon', 'unresolved')
 
-    if (process.env.NODE_LANG_ICON_SHOTS === '1') {
-      const dir = '/workspace/graph-visual/node-lang-icons'
+    const shotDir = process.env.NODE_LANG_ICON_SHOTS
+    if (shotDir && shotDir !== '1') {
+      const dir = shotDir
       mkdirSync(dir, { recursive: true })
       await page.mouse.move(720, 890)
       await page.evaluate(() => document.fonts.ready)
@@ -194,12 +195,35 @@ for (const theme of ['dark', 'light'] as const) {
     }
 
     await entry.click()
+    // Since the Graph Style picker (#280) the Linear option lives inside the picker menu.
     const linear = workspace.getByTestId('layout-linear')
+    if (!(await linear.isVisible())) await workspace.getByTestId('graph-style-trigger').click()
     if (await linear.isVisible()) {
       await linear.click()
       await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', 'linear')
       await expect(workspace.locator('.linear-pill[data-node-id="file:main.ts"] [data-lang-icon]')).toHaveAttribute('data-lang-icon', 'typescript')
       await expect(workspace.locator('.linear-pill[data-node-id="file:App.vue"] [data-lang-icon]')).toHaveAttribute('data-lang-icon', 'vue')
+      // Layered, Folder Tree, Cluster, Chord and Flow share StyleGraphNode: every file pill carries its language icon.
+      for (const style of ['layered', 'tree', 'cluster', 'chord', 'flow']) {
+        const option = workspace.getByTestId('layout-' + style)
+        if (!(await option.isVisible())) await workspace.getByTestId('graph-style-trigger').click()
+        await option.click()
+        await expect(workspace.getByTestId('graph-style-menu')).toHaveCount(0)
+        for (const [name, id] of files) {
+          const icon = workspace.locator('.style-node[data-node-id="file:' + name + '"] [data-lang-icon]')
+          await expect(icon, style + ' ' + name).toHaveAttribute('data-lang-icon', id)
+        }
+        await expect(workspace.locator('.style-node.is-folder [data-lang-icon]')).toHaveCount(0)
+        const overlaps = await workspace.locator('.style-node:has([data-lang-icon])').evaluateAll(nodes => nodes.filter(n => {
+          const icon = n.querySelector('[data-lang-icon]')!.getBoundingClientRect()
+          const label = n.querySelector('.style-node__label')?.getBoundingClientRect()
+          const box = n.getBoundingClientRect()
+          const hitsLabel = !!label && icon.right > label.left + 0.5 && label.right > icon.left + 0.5 && icon.bottom > label.top + 0.5 && label.bottom > icon.top + 0.5
+          const clipped = icon.left < box.left - 1 || icon.right > box.right + 1 || icon.top < box.top - 1 || icon.bottom > box.bottom + 1
+          return hitsLabel || clipped
+        }).length)
+        expect(overlaps, style + ' icon overlap/clipping').toBe(0)
+      }
     } else {
       throw new Error('Linear layout control is not visible')
     }

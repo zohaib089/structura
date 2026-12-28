@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Handle, Position } from '@vue-flow/core'
-import { File, Folder, Package, TriangleAlert } from '@lucide/vue'
+import { Folder, Plus, TriangleAlert } from '@lucide/vue'
+import FileLangIcon from './FileLangIcon.vue'
 import { computed, inject } from 'vue'
 import { CANVAS_HIGHLIGHTS_KEY } from '../edge-signals'
 import type { OverviewNodeModel } from '../overview'
@@ -19,6 +20,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ select: []; toggle: [] }>()
 const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
+const showLanguageIcon = computed(() =>
+  !props.node.styleFolder && !props.node.more && ['file', 'external', 'unresolved', 'missing'].includes(props.node.kind)
+)
 const label = computed(() => {
   const n = props.node
   if (n.more) return props.moreLabel
@@ -66,8 +70,9 @@ function activate() {
     <span class="style-node__halo" aria-hidden="true"></span>
     <Handle type="target" :position="Position.Top" />
     <Folder v-if="node.styleFolder" class="style-node__icon" :size="15" aria-hidden="true" />
-    <Package v-else-if="node.kind === 'external'" class="style-node__icon" :size="14" aria-hidden="true" />
-    <File v-else class="style-node__icon" :size="14" aria-hidden="true" />
+    <Plus v-else-if="node.more" class="style-node__icon" :size="14" aria-hidden="true" />
+    <FileLangIcon v-else-if="showLanguageIcon" class="style-node__icon style-node__lang" :path="node.path" :label="node.label" :kind="node.kind" />
+    <Folder v-else class="style-node__icon" :size="14" aria-hidden="true" />
     <bdi class="style-node__label" :dir="node.more || node.styleFolderKind === 'external' || node.styleFolderKind === 'root' ? 'auto' : 'ltr'">{{ label }}</bdi>
     <span v-if="node.styleFolder" class="style-node__count">{{ node.clusterSize }}</span>
     <TriangleAlert v-if="violation" class="style-node__warning" :size="14" aria-hidden="true" />
@@ -103,6 +108,8 @@ function activate() {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 4px 12px rgb(0 0 0 / 0.2);
 }
 .style-node__icon { flex: none; color: var(--sn-accent); }
+/* Language icons keep their own brand colour; sized to sit inside the 36px pill without touching the label or warning. */
+.style-node .style-node__lang { inline-size: 18px; block-size: 18px; }
 .style-node__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; font-family: var(--font-mono, ui-monospace, monospace); }
 .style-node[dir='rtl'] .style-node__label { text-align: right; }
 .is-folder .style-node__label { font-family: var(--font-family-sans, system-ui, sans-serif); font-size: 12px; }
