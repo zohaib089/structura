@@ -515,6 +515,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       </template>
       <template #zoom-pane>
         <GraphPulseLayer v-if="workspaceSignals" />
+        <StyleGraphGuides v-if="decoration?.style === 'cluster' && styleMessages" :decoration="decoration" :messages="styleMessages" :locale="locale" :phone="isPhoneCanvas(rootWidth)" labels-only />
       </template>
       <template #node-overview="nodeProps">
         <OverviewNode
@@ -770,9 +771,9 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 .canvas[data-moving='true'] :deep(*) {
   animation-play-state: paused !important;
 }
-.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: -1 !important; }
-.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node:hover),
-.canvas:is([data-layout='layered'], [data-layout='tree']) :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node[data-id="__radial-guides__"]) { z-index: -1 !important; }
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node:hover),
+.canvas:is([data-layout='layered'], [data-layout='tree'], [data-layout='cluster']) :deep(.vue-flow__node:focus-within) { z-index: 1000 !important; }
 .canvas { --graph-style-violation: #ff6b8a; }
 @media (prefers-reduced-motion: reduce) {
   .canvas :deep(*),

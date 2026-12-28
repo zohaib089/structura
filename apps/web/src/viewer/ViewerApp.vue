@@ -23,6 +23,9 @@ import { buildLinearOverview, isLinearControlId, toggleLinear } from './linear'
 import { restorePreservedView, type PreservedView } from './preserve-view'
 import { readLayoutPreference, writeLayoutPreference } from './layout-preference'
 import { buildFolderTreeOverview, buildLayeredOverview } from './layout/graph-styles'
+import { buildClusterOverview, buildMatrixOverview } from './layout/cluster-matrix'
+import { clusterMatrixMessages } from './cluster-matrix-messages'
+import DependencyMatrix from './components/DependencyMatrix.vue'
 import { graphStyleMessages } from './graph-style-messages'
 import {
   buildOverview,
@@ -395,6 +398,7 @@ const viewState = ref<ViewState>(emptyViewState())
 /** Linear / Radial choice, remembered across loads in this browser. */
 const preferredLayout = ref<GraphLayout>(props.layoutPrefs?.read() ?? readLayoutPreference())
 const styleMessages = graphStyleMessages(locale)
+const matrixMessages = clusterMatrixMessages(locale)
 const layout = computed<GraphLayout>(() => viewState.value.layout ?? 'radial')
 function freshViewState(): ViewState {
   return { ...emptyViewState(), layout: preferredLayout.value }
@@ -472,6 +476,13 @@ const focusMembers = computed(() => {
 })
 const overview = computed(() => {
   if (!index.value) return null
+  if (layout.value === 'cluster' || layout.value === 'matrix') {
+    const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
+    const options = { phone, rtl: direction === 'rtl' }
+    return layout.value === 'cluster'
+      ? buildClusterOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+      : buildMatrixOverview(index.value, viewState.value, filters.value, focusMembers.value, options)
+  }
   if (layout.value === 'layered' || layout.value === 'tree') {
     const phone = viewerWidth.value > 0 ? viewerWidth.value <= 640 : (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches)
     const options = { phone, rtl: direction === 'rtl' }
@@ -519,9 +530,9 @@ const nucleusLabel = computed(() => {
 /** The centre's visible name ("Repository", not the raw "." path) for the status line. */
 const nucleusShownLabel = computed(() => overview.value?.nodes.find((n) => n.id === nucleusId.value)?.label || nucleusLabel.value)
 const radialStatus = computed(() =>
-  layout.value === 'layered' || layout.value === 'tree'
+  layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix'
     ? format(styleMessages.status, {
-        style: layout.value === 'layered' ? styleMessages.layered : styleMessages.tree,
+        style: styleMessages[layout.value],
         groups: format(styleMessages.files, { n: numbers.format(overview.value?.nodes.filter((n) => !n.styleFolder && !n.more).length ?? 0) })
       })
     : layout.value === 'linear' ? format(index.value?.nodesById.get(nucleusId.value)?.kind === 'directory' ? messages.statusLinearFolder : messages.statusLinear, { name: nucleusShownLabel.value }) : format(messages.statusRadial, { rings: ringCount.value === 1 ? messages.ringOne : format(messages.ringMany, { n: numbers.format(ringCount.value) }), name: nucleusShownLabel.value })
@@ -774,6 +785,7 @@ const displayEdges = computed(() => {
   const model = overview.value
   if (!model) return []
   let edges = model.edges
+  if (layout.value === 'matrix') return edges
   if (model.allBudgetEdges && selection.value?.kind === 'node') {
     edges = prioritizeEdges(model.allBudgetEdges, {
       nucleusId: nucleusId.value,
@@ -946,7 +958,7 @@ function toggleNode(id: string) {
 function selectNode(id: string, fromClick: boolean, record = fromClick) {
   if (id.startsWith('gtree-folder:')) return
   if (record) remember()
-  if ((layout.value === 'layered' || layout.value === 'tree') && fromClick) {
+  if ((layout.value === 'layered' || layout.value === 'tree' || layout.value === 'cluster' || layout.value === 'matrix') && fromClick) {
     // Keep the whole project layout stable while inspecting a file.
   } else if (fromClick && !props.fileNeighborhood && props.overviewLayout !== 'folders') recenterOnNode(id, true)
   // Project graph in Linear: a folder click opens that folder's contents (Back returns).
@@ -1007,6 +1019,23 @@ function onOpenCall(row: { fileId: string; path: string; line: number; symbolId:
   }
   selectNode(row.fileId, true)
   if (row.path) emit('openFile', row.path, row.line)
+}
+
+const matrixOverview = computed(() => {
+  const model = overview.value
+  return layout.value === 'matrix' && model && 'matrixSource' in model
+    ? model as ReturnType<typeof buildMatrixOverview>
+    : null
+})
+function onMatrixSelect(id: string) {
+  centerRequest.value = null
+  findingFocusNotice.value = ''
+  selectNode(id, true)
+}
+function onMatrixEdge(id: string) {
+  centerRequest.value = null
+  findingFocusNotice.value = ''
+  selectEdge(id)
 }
 
 function selectEdge(id: string) {
@@ -1696,8 +1725,22 @@ const snippet = 'layers: []\nrules: []\n'
           </Tip>
         </div>
       </aside>
+      <DependencyMatrix
+        v-if="layout === 'matrix' && matrixOverview && graph && graph.nodes.length > 0"
+        :source="matrixOverview.matrixSource"
+        :messages="matrixMessages"
+        :style-messages="styleMessages"
+        :locale="locale"
+        :rtl="direction === 'rtl'"
+        :selected="selection"
+        :center-request="centerRequest"
+        :fit-bump="fitSignature"
+        @select="onMatrixSelect"
+        @select-edge="onMatrixEdge"
+        @ready="ready = true"
+      />
       <GraphCanvas
-        v-if="overview && graph && graph.nodes.length > 0"
+        v-else-if="overview && graph && graph.nodes.length > 0"
         ref="graphCanvas"
         :restore-view="restoreView"
         :keep-view="keepView"
@@ -1767,7 +1810,7 @@ const snippet = 'layers: []\nrules: []\n'
           <template v-else>{{ findingFocusNotice }}</template>
         </p>
       </div>
-      <GraphLegend class="stage-legend" :title="messages.legendTitle" :rows="legendRows" @toggle="legendToggle" />
+      <GraphLegend v-if="layout !== 'matrix'" class="stage-legend" :title="messages.legendTitle" :rows="legendRows" @toggle="legendToggle" />
       <div v-if="showHotspots && hasHotspots" class="hotspot-legend-wrap">
         <HotspotLegend
           :title="messages.hotspotLegendTitle"

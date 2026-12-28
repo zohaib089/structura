@@ -290,7 +290,7 @@ test('Graph style picker supports Urdu RTL and narrow panes', async ({ page }) =
   await expect(menu).toBeVisible()
   await expect(menu).toHaveAttribute('role', 'menu')
   await expect(page.getByTestId('layout-switch')).toHaveAttribute('dir', 'rtl')
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(4)
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(6)
 
   const issues = await page.evaluate(() => {
     const out: string[] = []
@@ -364,7 +364,7 @@ test('Graph style options remain clickable above the footer in narrow and short 
       const box = el.getBoundingClientRect()
       return box.bottom <= Math.min(viewer.bottom, window.innerHeight) + 1
     })).toBe(true)
-    for (const style of ['radial', 'linear', 'layered', 'tree']) {
+    for (const style of ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix']) {
       const option = page.getByTestId('layout-' + style)
       await option.scrollIntoViewIfNeeded()
       await expect.poll(() => option.evaluate(el => {
@@ -380,5 +380,236 @@ test('Graph style options remain clickable above the footer in narrow and short 
     }
     await page.getByTestId('layout-layered').click()
     await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', 'layered')
+  }
+});
+
+async function pr2Shot(page: Page, name: string, keepPointer = false) {
+  const dir = process.env.GRAPH_STYLES_PR2_SHOTS_DIR
+  if (!dir) return
+  mkdirSync(dir, { recursive: true })
+  if (!keepPointer) await page.mouse.move(720, 895)
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: join(dir, name), animations: 'allow' })
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test('Cluster and Matrix graph styles inspect dependencies and persist in ' + theme + ' mode', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    const original = graph.edges
+    const originalSummary = graph.summary
+    const first = original.find((edge: { source: string; target: string }) => edge.source === 'file:src/router/index.ts' && edge.target === 'file:src/router/guards.ts')
+    graph.edges = [...original, { ...first, source: first.target, target: first.source }]
+    graph.summary = { ...originalSummary, edges: originalSummary.edges + 1 }
+    try {
+      await openWorkspace(page, 'en', theme)
+      const canvas = page.getByTestId('graph-canvas')
+      await choose(page, 'cluster')
+      await expect(page.getByTestId('graph-cluster')).toHaveCount(9)
+      await expect(canvas.locator('.style-node')).toHaveCount(24)
+      await expect(canvas.locator('[data-route="cluster"]').first()).toBeAttached()
+      await expect(canvas.getByTestId('workspace-edge-pulse').first()).toBeAttached()
+      await expect(canvas.getByTestId('style-core-glow')).toBeVisible()
+      if (theme === 'light') {
+        await expect(page.getByTestId('graph-cluster-label').first().locator('.cluster-title')).toHaveCSS('color', 'rgb(23, 41, 67)')
+      }
+      await pr2Shot(page, theme === 'dark' ? '01-cluster-dark.png' : '02-cluster-light.png')
+
+      await page.waitForTimeout(300)
+      await canvas.evaluate(el => {
+        ;(el as any).__clusterEdge = el.querySelector('.vue-flow__edge')
+        ;(el as any).__clusterNode = el.querySelector('.style-node')
+      })
+      await canvas.locator('.style-node[data-node-id="file:src/router/index.ts"]').hover()
+      expect(await canvas.evaluate(el => (el as any).__clusterEdge.isConnected && (el as any).__clusterNode.isConnected)).toBe(true)
+      await page.reload()
+      await expect(canvas).toHaveAttribute('data-layout', 'cluster', { timeout: 20000 })
+
+      await choose(page, 'matrix')
+      const matrix = page.locator('.dependency-matrix')
+      await expect(matrix).toBeVisible()
+      const cell = matrix.locator('[data-testid="matrix-cell"][data-source="file:src/main.ts"][data-target="file:src/stores/session.ts"]')
+      await expect(cell).toHaveAttribute('data-relation', 'violation')
+      await expect(matrix.locator('[data-relation="cycle"]').first()).toBeAttached()
+      await expect(matrix.locator('[data-relation="uncertain"]').first()).toBeAttached()
+      await expect(matrix.locator('[data-relation="normal"]').first()).toBeAttached()
+      await cell.hover()
+      const tooltip = page.getByTestId('matrix-tooltip')
+      await expect(tooltip).toBeVisible()
+      await expect(tooltip).toHaveAttribute('role', 'tooltip')
+      await expect(tooltip).toContainText('src/main.ts')
+      await expect(tooltip).toContainText('src/stores/session.ts')
+      await expect(matrix.locator('.mx-row-head.is-cross')).toHaveCount(1)
+      await expect(matrix.locator('.mx-col.is-cross')).toHaveCount(1)
+      if (theme === 'light') await expect(matrix).toHaveCSS('background-color', 'rgb(248, 250, 252)')
+      await pr2Shot(page, theme === 'dark' ? '03-matrix-dark.png' : '04-matrix-light.png', true)
+
+      await cell.click()
+      await expect(cell).toHaveAttribute('aria-selected', 'true')
+      const inspector = page.locator('.viewer .inspector')
+      await expect(inspector).toHaveClass(/is-open/)
+      await expect(inspector).toContainText(/EXTRACTED|Extracted|extracted/)
+
+      await matrix.locator('[data-testid="matrix-row"][data-id="file:src/router/index.ts"]').click()
+      await expect(inspector).toContainText('src/router/index.ts')
+      await matrix.locator('[data-testid="matrix-col"][data-id="file:src/api/client.ts"]').click()
+      await expect(inspector).toContainText('src/api/client.ts')
+
+      await page.reload()
+      await expect(canvas).toHaveAttribute('data-layout', 'matrix', { timeout: 20000 })
+      expect(await page.evaluate(() => localStorage.getItem('atlasmith.viewer.graphStyle'))).toBe('matrix')
+      await page.getByTestId('matrix-mode-groups').click()
+      await expect(page.getByTestId('matrix-row')).toHaveCount(9)
+      await expect(page.getByTestId('matrix-cell').first()).toBeVisible()
+      await page.getByTestId('matrix-drill').first().click()
+      await expect(page.getByTestId('matrix-mode-files')).toHaveAttribute('aria-pressed', 'true')
+
+      if (theme === 'dark') {
+        await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
+        await expect(page.getByTestId('graph-finding-focus-notice')).toContainText('src/main.ts')
+        await expect(matrix.locator('.mx-row-head.is-selected [data-id="file:src/main.ts"]')).toBeVisible()
+
+        await page.getByTestId('graph-style-trigger').click()
+        await expect(page.getByTestId('graph-style-menu').getByRole('menuitemradio')).toHaveCount(6)
+        const dir = process.env.GRAPH_STYLES_PR2_SHOTS_DIR
+        if (dir) {
+          mkdirSync(dir, { recursive: true })
+          await page.mouse.move(720, 895)
+          await page.waitForTimeout(300)
+          const bar = (await page.locator('.ws-page .floating-bar').boundingBox())!
+          const popup = (await page.getByTestId('graph-style-menu').boundingBox())!
+          const x = Math.max(0, Math.min(bar.x, popup.x) - 12)
+          const y = Math.max(0, Math.min(bar.y, popup.y) - 12)
+          const right = Math.min(1440, Math.max(bar.x + bar.width, popup.x + popup.width) + 12)
+          const bottom = Math.min(900, Math.max(bar.y + bar.height, popup.y + popup.height) + 12)
+          const data = await page.screenshot({ clip: { x, y, width: right - x, height: bottom - y } })
+          const sheet = await page.context().newPage()
+          try {
+            const width = Math.ceil((right - x) * 1.5), height = Math.ceil((bottom - y) * 1.5)
+            await sheet.setViewportSize({ width, height })
+            await sheet.setContent('<html><body style="margin:0"><img style="display:block;width:' + width + 'px;height:' + height + 'px" src="data:image/png;base64,' + data.toString('base64') + '"></body></html>')
+            await sheet.evaluate(() => Promise.all(Array.from(document.images).map(image => image.decode())))
+            await sheet.screenshot({ path: join(dir, '06-style-switcher-crop.png') })
+          } finally {
+            await sheet.close()
+          }
+        }
+        await page.keyboard.press('Escape')
+      }
+      await choose(page, 'radial')
+      await expect(canvas.locator('.overview-node').first()).toBeVisible()
+      await expect(page.getByTestId('dashboard-sidebar')).toBeVisible()
+      expect(errors).toEqual([])
+    } finally {
+      graph.edges = original
+      graph.summary = originalSummary
+    }
+  })
+}
+
+test('Cluster and Matrix support Urdu RTL in a narrow short pane', async ({ page }) => {
+  await openWorkspace(page, 'ur', 'dark')
+  await choose(page, 'cluster')
+  await expect(page.getByTestId('graph-cluster').first()).toBeVisible()
+  await expect(page.getByTestId('graph-style-trigger')).toContainText('کلسٹر')
+  await choose(page, 'matrix')
+  const matrix = page.locator('.dependency-matrix')
+  await expect(matrix).toHaveAttribute('dir', 'rtl')
+  await expect(page.getByTestId('graph-style-trigger')).toContainText('میٹرکس')
+  const cell = matrix.locator('[data-testid="matrix-cell"][data-source="file:src/main.ts"][data-target="file:src/stores/session.ts"]')
+  await cell.hover()
+  await expect(page.getByTestId('matrix-tooltip').locator('bdi[dir="ltr"]')).toHaveCount(3)
+  await pr2Shot(page, '05-urdu-rtl-matrix.png', true)
+
+  await page.setViewportSize({ width: 800, height: 560 })
+  for (const style of ['cluster', 'matrix']) {
+    await choose(page, style)
+    await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', style)
+  }
+  const issues = await page.evaluate(() => {
+    const out: string[] = []
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('.dependency-matrix .mx-toolbar *, .dependency-matrix .mx-legend *, .graph-style-picker button'))) {
+      const s = getComputedStyle(el)
+      if (s.letterSpacing !== 'normal' && parseFloat(s.letterSpacing) !== 0) out.push('spacing: ' + el.textContent)
+      if (s.textTransform !== 'none') out.push('transform: ' + el.textContent)
+      if (parseFloat(s.lineHeight) < parseFloat(s.fontSize) * 1.6) out.push('line-height: ' + el.textContent + ' ' + s.lineHeight)
+    }
+    return out
+  })
+  expect(issues).toEqual([])
+  // At this short size the existing workspace leaves very little room above its footer.
+  // Verify the switcher remains usable, then check the bounded matrix at a moderately taller size.
+  await page.getByTestId('graph-style-trigger').click()
+  await expect(page.getByTestId('graph-style-menu')).toBeVisible()
+  await page.getByTestId('layout-cluster').click({ trial: true })
+  await page.keyboard.press('Escape')
+  await expect(matrix).toHaveAttribute('dir', 'rtl')
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  expect(await matrix.evaluate(el => getComputedStyle(el).overflow)).toBe('hidden')
+
+  await page.setViewportSize({ width: 800, height: 900 })
+  await expect.poll(async () => (await page.getByTestId('matrix-scroll').boundingBox())?.height ?? 0).toBeGreaterThan(40)
+  const bounds = await page.evaluate(() => {
+    const bar = document.querySelector('.ws-page .floating-bar')!.getBoundingClientRect()
+    const matrix = document.querySelector('.dependency-matrix')!.getBoundingClientRect()
+    const scroll = document.querySelector('[data-testid="matrix-scroll"]')!.getBoundingClientRect()
+    const footer = document.querySelector('.viewer footer.status')!.getBoundingClientRect()
+    return { barBottom: bar.bottom, scrollTop: scroll.top, matrixBottom: matrix.bottom, footerTop: footer.top, pageScroll: document.documentElement.scrollTop }
+  })
+  expect(bounds.scrollTop).toBeGreaterThanOrEqual(bounds.barBottom - 1)
+  expect(bounds.matrixBottom).toBeLessThanOrEqual(bounds.footerTop + 1)
+  expect(bounds.pageScroll).toBe(0)
+});
+
+test('Cluster and Matrix scale to 78 files and more than 1000 links', async ({ page }) => {
+  const originalNodes = graph.nodes, originalEdges = graph.edges, originalSummary = graph.summary, originalArchitecture = graph.architecture
+  const template = originalNodes.find((n: { kind: string }) => n.kind === 'file')
+  const edgeTemplate = originalEdges.find((edge: { type: string }) => edge.type === 'imports')
+  const folders = ['api', 'components', 'services', 'stores', 'utils', 'views']
+  const paths = Array.from({ length: 78 }, (_, i) => i === 0 ? 'src/main.ts' : 'src/' + folders[i % 6] + '/file-' + String(i).padStart(2, '0') + '.ts')
+  graph.nodes = paths.map(path => ({ ...template, id: 'file:' + path, path, label: path.split('/').pop(), module: undefined }))
+  graph.edges = []
+  for (let step = 1; step < 78 && graph.edges.length < 1357; step++) {
+    for (let i = 0; i < 78 && graph.edges.length < 1357; i++) {
+      graph.edges.push({ ...edgeTemplate, source: 'file:' + paths[i], target: 'file:' + paths[(i + step) % 78] })
+    }
+  }
+  graph.summary = { nodes: 78, edges: 1357, files: 78 }
+  delete graph.architecture
+  try {
+    await openWorkspace(page)
+    await choose(page, 'cluster')
+    await expect(page.getByTestId('graph-edge-cap-notice')).toBeVisible()
+    expect(await page.locator('.vue-flow__edge').count()).toBeLessThanOrEqual(1000)
+    await expect(page.getByTestId('graph-cluster')).toHaveCount(7)
+
+    await choose(page, 'matrix')
+    await expect(page.getByTestId('matrix-mode-groups')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('matrix-row')).toHaveCount(7)
+    await page.getByTestId('matrix-mode-files').click()
+    const scroll = page.getByTestId('matrix-scroll')
+    expect(await page.locator('.mx-cell').count()).toBeLessThan(78 * 78 / 2)
+    const header = page.locator('.graph-level-bar')
+    const before = (await header.boundingBox())!
+    await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth })
+    await expect(page.locator('[data-testid="matrix-row"][data-id="file:' + paths.slice().sort().at(-1) + '"]')).toBeAttached()
+    const sticky = await scroll.evaluate(el => {
+      const s = el.getBoundingClientRect()
+      const corner = el.querySelector('.mx-corner')!.getBoundingClientRect()
+      return { dx: Math.abs(corner.left - s.left), dy: Math.abs(corner.top - s.top) }
+    })
+    expect(sticky.dx).toBeLessThan(3)
+    expect(sticky.dy).toBeLessThan(3)
+    expect((await header.boundingBox())!.y).toBeCloseTo(before.y, 1)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+    await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
+    await expect(page.locator('.mx-row-head.is-selected [data-id="file:src/main.ts"]')).toBeInViewport()
+  } finally {
+    graph.nodes = originalNodes
+    graph.edges = originalEdges
+    graph.summary = originalSummary
+    graph.architecture = originalArchitecture
   }
 });

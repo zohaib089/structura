@@ -19,8 +19,9 @@ export interface StyleGroup extends StyleBox {
   violations: number
   topHeader?: boolean
 }
+export type DecoratedStyle = 'layered' | 'tree' | 'cluster' | 'matrix'
 export interface StyleRoute {
-  style: 'layered' | 'tree'
+  style: DecoratedStyle
   source: Point
   target: Point
   rtl: boolean
@@ -32,7 +33,7 @@ export interface StyleRoute {
   cross: boolean
 }
 export interface StyleDecoration {
-  style: 'layered' | 'tree'
+  style: DecoratedStyle
   groups: StyleGroup[]
   branches: string[]
   bounds: StyleBox
@@ -78,7 +79,7 @@ interface Prepared {
   entry: string
 }
 
-function prepare(index: GraphIndex, state: ViewState, filters: ViewFilters, style: 'layered' | 'tree'): Prepared {
+export function prepare(index: GraphIndex, state: ViewState, filters: ViewFilters, style: DecoratedStyle): Prepared {
   const all = [...index.nodesById.values()].sort((a, b) => cmp(a.id, b.id))
   const hasFiles = all.some((n) => n.kind === 'file')
   const owner = new Map<string, string>()
@@ -149,11 +150,13 @@ function prepare(index: GraphIndex, state: ViewState, filters: ViewFilters, styl
     : sorted.find((id) => !incoming.has(id) && primary.has(id)) ?? sorted[0] ?? ''
 
   const moreId = `lmore:style:${style}`
-  const cap = Math.min(HARD_NODE_CAP - 1, INITIAL_NODE_CAP + (state.revealed[moreId] ?? 0))
+  // The matrix virtualizes both axes, so it can expose every filtered file.
+  const cap = style === 'matrix' ? Number.MAX_SAFE_INTEGER : Math.min(HARD_NODE_CAP - 1, INITIAL_NODE_CAP + (state.revealed[moreId] ?? 0))
   let ids = sorted
   let hidden: string[] = []
   if (sorted.length > cap) {
     const priority = new Set<string>([entry])
+    if (style === 'cluster') for (const id of state.pinned) priority.add(id)
     for (const e of edges) if (e.violation) { priority.add(e.source); priority.add(e.target) }
     const degree = new Map<string, number>()
     for (const e of edges) {
@@ -236,10 +239,10 @@ function moreNode(p: Prepared, depth: number): OverviewNodeModel {
 }
 
 function buildEdges(
-  index: GraphIndex, p: Prepared, positions: Map<string, Point>, style: 'layered' | 'tree',
+  index: GraphIndex, p: Prepared, positions: Map<string, Point>, style: DecoratedStyle,
   options: StyleOptions, left: number, right: number,
   groupOf: Map<string, string>, orderOf: Map<string, number>
-): { edges: OverviewEdgeModel[]; omitted: number } {
+): { edges: OverviewEdgeModel[]; omitted: number; allEdges: OverviewEdgeModel[] } {
   const hidden = new Set(p.hidden)
   const rep = (id: string) => positions.has(id) ? id : hidden.has(id) ? p.moreId : null
   const bundles = new Map<string, Bundle>()
@@ -255,7 +258,8 @@ function buildEdges(
     const bv = Number(violations.has(JSON.stringify([b.source, b.target])))
     return bv - av || cmp(a.source, b.source) || cmp(a.target, b.target)
   })
-  const edges = sorted.slice(0, HARD_EDGE_CAP).map((bundle, i): OverviewEdgeModel => {
+  const retained = style === 'cluster' || style === 'matrix' ? sorted : sorted.slice(0, HARD_EDGE_CAP)
+  const allEdges = retained.map((bundle, i): OverviewEdgeModel => {
     const model = toEdgeModel(bundle, new Map(), new Map())
     const s = positions.get(bundle.source)!, t = positions.get(bundle.target)!
     const violation = violations.has(JSON.stringify([bundle.source, bundle.target]))
@@ -270,12 +274,14 @@ function buildEdges(
       }
     }
   })
-  return { edges, omitted: Math.max(0, sorted.length - edges.length) }
+  const edges = allEdges.slice(0, HARD_EDGE_CAP)
+  return { edges, omitted: Math.max(0, sorted.length - edges.length), allEdges }
+
 }
 
 function finish(
   nodes: OverviewNodeModel[], positions: Map<string, Point>, p: Prepared, index: GraphIndex,
-  style: 'layered' | 'tree', options: StyleOptions, groups: StyleGroup[],
+  style: DecoratedStyle, options: StyleOptions, groups: StyleGroup[],
   branches: string[], bounds: StyleBox, coreId: string,
   groupOf: Map<string, string>, orderOf: Map<string, number>
 ): StyleOverview {
@@ -301,7 +307,9 @@ function finish(
   }
   return {
     nodes, edges: built.edges, positions,
-    hiddenNodes: p.hidden.length, hiddenEdges: p.hiddenEdges, edgesOmittedByCap: built.omitted,
+    hiddenNodes: p.hidden.length, hiddenEdges: p.hiddenEdges,
+    edgesOmittedByCap: style === 'matrix' ? 0 : built.omitted,
+    ...((style === 'cluster' || style === 'matrix') && built.omitted > 0 ? { allBudgetEdges: built.allEdges } : {}),
     ringRadii: [], labelPlacements: new Map(),
     decoration: { style, groups, branches, bounds, core, rtl }
   }
@@ -643,7 +651,25 @@ export function styleEdgePath(r: StyleRoute): { path: string; labelX: number; la
   let path: string
   let lx = (sx + tx) / 2, ly = (sy + ty) / 2
 
-  if (r.style === 'layered') {
+  if (r.style === 'cluster' || r.style === 'matrix') {
+    const dx = tx - sx, dy = ty - sy
+    const len = Math.hypot(dx, dy) || 1
+    const trim = (x: number, y: number) => Math.min(
+      Math.abs(x) < 0.001 ? Infinity : (W / 2) / Math.abs(x),
+      Math.abs(y) < 0.001 ? Infinity : (H / 2) / Math.abs(y),
+      0.45
+    )
+    const k = trim(dx, dy)
+    const ax = sx + dx * k, ay = sy + dy * k
+    const bx = tx - dx * k, by = ty - dy * k
+    const bend = Math.min(48, len * 0.12)
+    const nx = (-dy / len) * bend, ny = (dx / len) * bend
+    const round = (v: number) => Math.round(v * 100) / 100
+    const q = (x: number, y: number) => `${round(m(x))},${round(y)}`
+    path = `M${q(ax, ay)} C${q(ax + (bx - ax) / 3 + nx, ay + (by - ay) / 3 + ny)} ${q(ax + (bx - ax) * 2 / 3 + nx, ay + (by - ay) * 2 / 3 + ny)} ${q(bx, by)}`
+    lx += nx * 0.75
+    ly += ny * 0.75
+  } else if (r.style === 'layered') {
     if (t.y > s.y) {
       const a = s.y + H, b = t.y
       const mid = (a + b) / 2
@@ -694,3 +720,5 @@ export function styleEdgePath(r: StyleRoute): { path: string; labelX: number; la
   }
   return { path, labelX: m(lx), labelY: ly }
 }
+
+export { pathOf as stylePathOf, folderOf as styleFolderOf, moduleOf as styleModuleOf, isExternal as styleIsExternal, modelNode as styleModelNode, moreNode as styleMoreNode, finish as finishStyleOverview }

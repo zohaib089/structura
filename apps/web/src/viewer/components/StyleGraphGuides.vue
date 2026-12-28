@@ -8,7 +8,9 @@ const props = defineProps<{
   messages: GraphStyleMessages
   locale?: string
   phone?: boolean
+  labelsOnly?: boolean
 }>()
+const clusterColors = ['#5b9cf5', '#d6a34e', '#4db6a5', '#a78bfa', '#e58aa8', '#7fb069']
 const numbers = computed(() => new Intl.NumberFormat(props.locale ?? 'en'))
 function fmt(template: string, n: number) { return template.replace('{n}', numbers.value.format(n)) }
 function title(g: StyleGroup): string {
@@ -28,14 +30,16 @@ const box = (g: { x: number; y: number; width: number; height: number }) => ({
 </script>
 
 <template>
-  <div class="style-guides" :dir="decoration.rtl ? 'rtl' : 'ltr'" data-testid="style-guides">
+  <div class="style-guides" :class="{ 'labels-only': labelsOnly }" :dir="decoration.rtl ? 'rtl' : 'ltr'" :data-testid="labelsOnly ? undefined : 'style-guides'">
     <div
+      v-if="!labelsOnly"
       class="style-core"
       aria-hidden="true"
       data-testid="style-core-glow"
       :style="{ left: `${decoration.core.x - coreSize / 2}px`, top: `${decoration.core.y - coreSize / 2}px`, width: `${coreSize}px`, height: `${coreSize}px` }"
     ></div>
     <div
+      v-if="!labelsOnly"
       class="style-orbit"
       aria-hidden="true"
       :style="{ left: `${decoration.core.x - 115}px`, top: `${decoration.core.y - 115}px` }"
@@ -45,14 +49,21 @@ const box = (g: { x: number; y: number; width: number; height: number }) => ({
       :key="g.id"
       class="style-group"
       :class="[`style-group--${decoration.style}`, { 'has-violations': g.violations > 0, 'is-top-header': g.topHeader }]"
-      :style="box(g)"
-      :data-testid="decoration.style === 'layered' ? 'graph-tier' : 'graph-folder-group'"
+      :style="decoration.style === 'cluster' ? { ...box(g), '--cluster-color': clusterColors[g.index % clusterColors.length] } : box(g)"
+      :data-testid="labelsOnly ? 'graph-cluster-label' : decoration.style === 'layered' ? 'graph-tier' : decoration.style === 'cluster' ? 'graph-cluster' : 'graph-folder-group'"
       :data-tier="decoration.style === 'layered' ? g.index : undefined"
     >
       <div v-if="decoration.style === 'layered'" class="tier-heading">
         <span class="tier-title"><bdi>{{ title(g) }}</bdi></span>
         <span class="tier-count">{{ fmt(messages.files, g.count) }}</span>
         <span v-if="g.violations" class="tier-violations">⚠ {{ fmt(messages.ruleBreaks, g.violations) }}</span>
+      </div>
+      <div v-else-if="decoration.style === 'cluster' && labelsOnly" class="cluster-heading">
+        <span class="cluster-title"><bdi :dir="g.kind === 'folder' ? 'ltr' : 'auto'">{{ title(g) }}</bdi></span>
+        <span class="cluster-meta">
+          <span>{{ messages.files.split('{n}')[0] }}<bdi dir="ltr">{{ numbers.format(g.count) }}</bdi>{{ messages.files.split('{n}')[1] }}</span>
+          <span v-if="g.violations" class="tier-violations">⚠ {{ messages.ruleBreaks.split('{n}')[0] }}<bdi dir="ltr">{{ numbers.format(g.violations) }}</bdi>{{ messages.ruleBreaks.split('{n}')[1] }}</span>
+        </span>
       </div>
     </div>
     <svg v-if="decoration.branches.length" class="style-branches" aria-hidden="true">
@@ -92,6 +103,49 @@ const box = (g: { x: number; y: number; width: number; height: number }) => ({
 .tier-count { font-size: 11px; line-height: 1.45; color: var(--sg-muted); }
 .tier-violations { font-size: 11px; line-height: 1.45; color: var(--sg-danger); font-weight: 600; }
 .is-top-header .tier-heading { width: 100%; height: 38px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; }
+.style-group--cluster {
+  --cluster-color: #5b9cf5;
+  border-radius: 42px 58px 46px 64px / 48px 40px 52px 44px;
+  border-color: color-mix(in srgb, var(--cluster-color) 48%, transparent);
+  background:
+    radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--cluster-color) 19%, transparent), color-mix(in srgb, var(--cluster-color) 7%, transparent) 72%);
+  box-shadow: inset 0 0 28px color-mix(in srgb, var(--cluster-color) 10%, transparent);
+}
+.style-group--cluster.has-violations { border-color: color-mix(in srgb, var(--sg-danger) 75%, transparent); }
+.style-guides.labels-only { z-index: 3; }
+.style-guides.labels-only > :not(.style-group) { display: none; }
+.style-guides.labels-only .style-group {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.cluster-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px 0;
+  text-align: center;
+  color: var(--sg-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.cluster-title, .cluster-meta > span {
+  border-radius: 6px;
+  padding-inline: 6px;
+  background: rgb(13 24 45 / 0.88);
+}
+[data-theme='light'] .cluster-title, [data-theme='light'] .cluster-meta > span {
+  background: rgb(248 250 252 / 0.92);
+}
+.cluster-title { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 21px; font-weight: 700; line-height: 1.4; }
+.cluster-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; color: var(--sg-muted); font-size: 15px; line-height: 1.4; }
+html:is([lang='ur'], [lang='hi']) .cluster-heading,
+html:is([lang='ur'], [lang='hi']) .cluster-heading * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  line-height: 1.8;
+}
 .style-branches { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .style-branches path { fill: none; stroke: #c99b50; stroke-opacity: 0.85; stroke-width: 1.8; }
 .style-core {
