@@ -46,6 +46,54 @@ export class Range {
   constructor(readonly start: Position, readonly end: Position) {}
 }
 
+export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 } as const
+
+export class Diagnostic {
+  source: string | undefined
+  code: string | number | { value: string | number; target?: Uri } | undefined
+
+  constructor(public range: Range, public message: string, public severity: number = DiagnosticSeverity.Error) {}
+}
+
+export class DiagnosticCollection {
+  readonly entries = new Map<string, { uri: Uri; diagnostics: readonly Diagnostic[] }>()
+  disposed = false
+
+  constructor(readonly name: string) {}
+
+  set(uri: Uri, diagnostics: readonly Diagnostic[] | undefined): void {
+    if (diagnostics === undefined) this.entries.delete(uri.fsPath)
+    else this.entries.set(uri.fsPath, { uri, diagnostics: [...diagnostics] })
+  }
+
+  get(uri: Uri): readonly Diagnostic[] | undefined {
+    return this.entries.get(uri.fsPath)?.diagnostics
+  }
+
+  has(uri: Uri): boolean {
+    return this.entries.has(uri.fsPath)
+  }
+
+  delete(uri: Uri): void {
+    this.entries.delete(uri.fsPath)
+  }
+
+  clear(): void {
+    this.entries.clear()
+  }
+
+  dispose(): void {
+    this.clear()
+    this.disposed = true
+  }
+
+  [Symbol.iterator](): Iterator<[Uri, readonly Diagnostic[]]> {
+    return (function* (entries: DiagnosticCollection['entries']) {
+      for (const entry of entries.values()) yield [entry.uri, entry.diagnostics] as [Uri, readonly Diagnostic[]]
+    })(this.entries)
+  }
+}
+
 export class Disposable {
   constructor(private readonly finish?: () => void) {}
   dispose(): void {
@@ -175,6 +223,8 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
   const configData = new Map<string, unknown>(Object.entries(options.config ?? {}))
 
   const workspaceStateData = new Map<string, unknown>()
+  const diagnosticCollections: DiagnosticCollection[] = []
+  const workspaceFolderChanges = new EventBus<{ added: WorkspaceFolderMock[]; removed: WorkspaceFolderMock[] }>()
   const warnings: string[] = []
   const warningDialogs: Array<{ message: string; items: string[] }> = []
   const tabGroups: Array<{ viewColumn: number; tabs: unknown[] }> = options.tabGroups ?? []
@@ -186,6 +236,15 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
     Uri,
     Position,
     Range,
+    Diagnostic,
+    DiagnosticSeverity,
+    languages: {
+      createDiagnosticCollection: (name: string) => {
+        const collection = new DiagnosticCollection(name)
+        diagnosticCollections.push(collection)
+        return collection
+      }
+    },
     Disposable,
     TreeItem,
     ThemeIcon,
@@ -257,6 +316,7 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
         const none = () => new Disposable(() => {})
         return { onDidChange: none, onDidCreate: none, onDidDelete: none, dispose() {} }
       },
+      onDidChangeWorkspaceFolders: workspaceFolderChanges.event,
       get workspaceFolders() {
         return folders.length ? folders : undefined
       },
@@ -278,6 +338,15 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
         executed.push({ command: id, args })
         return commands.get(id)?.(...args)
       }
+    },
+    _diagnosticCollections: diagnosticCollections,
+    _changeFolders(next: WorkspaceFolderMock[]) {
+      const previous = folders
+      folders = next
+      workspaceFolderChanges.fire({
+        added: next.filter((folder) => !previous.some((item) => item.uri.fsPath === folder.uri.fsPath)),
+        removed: previous.filter((folder) => !next.some((item) => item.uri.fsPath === folder.uri.fsPath))
+      })
     },
     _setFolders(next: WorkspaceFolderMock[]) {
       folders = next
