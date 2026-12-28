@@ -1,6 +1,11 @@
 import type { WebLocale } from '../services/locale'
+import { CLUSTER_MATRIX_MESSAGES } from './cluster-matrix-messages'
 
 export interface GraphStyleMessages {
+  cluster: string
+  clusterDesc: string
+  matrix: string
+  matrixDesc: string
   title: string
   radialDesc: string
   linearDesc: string
@@ -19,7 +24,7 @@ export interface GraphStyleMessages {
   status: string
 }
 
-export const GRAPH_STYLE_MESSAGES: Record<WebLocale, GraphStyleMessages> = {
+const BASE_GRAPH_STYLE_MESSAGES: Record<WebLocale, Omit<GraphStyleMessages, 'cluster' | 'clusterDesc' | 'matrix' | 'matrixDesc'>> = {
   "en": {
     "title": "Graph style",
     "radialDesc": "Nucleus and surrounding dependency rings",
@@ -201,6 +206,17 @@ export const GRAPH_STYLE_MESSAGES: Record<WebLocale, GraphStyleMessages> = {
     "status": "{style} · {groups}"
   }
 }
+
+export const GRAPH_STYLE_MESSAGES = Object.fromEntries(
+  (Object.keys(BASE_GRAPH_STYLE_MESSAGES) as WebLocale[]).map((locale) => {
+    const extra = CLUSTER_MATRIX_MESSAGES[locale]
+    return [locale, {
+      ...BASE_GRAPH_STYLE_MESSAGES[locale],
+      cluster: extra.cluster, clusterDesc: extra.clusterDesc,
+      matrix: extra.matrix, matrixDesc: extra.matrixDesc
+    }]
+  })
+) as Record<WebLocale, GraphStyleMessages>
 
 export function graphStyleMessages(locale: WebLocale): GraphStyleMessages {
   return GRAPH_STYLE_MESSAGES[locale] ?? GRAPH_STYLE_MESSAGES.en

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartNoAxesGantt, Check, ChevronDown, FolderTree, Layers, Orbit } from '@lucide/vue'
+import { ChartNoAxesGantt, Check, ChevronDown, FolderTree, Grid3x3, Layers, Network, Orbit } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import type { GraphLayout } from '../overview'
 import type { GraphStyleMessages } from '../graph-style-messages'
@@ -31,7 +31,9 @@ const options = computed(() => [
   { id: 'radial' as const, label: props.radialLabel, description: props.messages.radialDesc },
   { id: 'linear' as const, label: props.linearLabel, description: props.messages.linearDesc },
   { id: 'layered' as const, label: props.messages.layered, description: props.messages.layeredDesc },
-  { id: 'tree' as const, label: props.messages.tree, description: props.messages.treeDesc }
+  { id: 'tree' as const, label: props.messages.tree, description: props.messages.treeDesc },
+  { id: 'cluster' as const, label: props.messages.cluster, description: props.messages.clusterDesc },
+  { id: 'matrix' as const, label: props.messages.matrix, description: props.messages.matrixDesc }
 ])
 const current = computed(() => options.value.find((o) => o.id === props.layout) ?? options.value[0]!)
 
@@ -125,12 +127,14 @@ watch(() => props.layout, () => { open.value = false })
       <Orbit v-if="layout === 'radial'" class="style-icon" :size="15" aria-hidden="true" />
       <ChartNoAxesGantt v-else-if="layout === 'linear'" class="style-icon" :size="15" aria-hidden="true" />
       <Layers v-else-if="layout === 'layered'" class="style-icon" :size="15" aria-hidden="true" />
+      <Network v-else-if="layout === 'cluster'" class="style-icon" :size="15" aria-hidden="true" />
+      <Grid3x3 v-else-if="layout === 'matrix'" class="style-icon" :size="15" aria-hidden="true" />
       <FolderTree v-else class="style-icon" :size="15" aria-hidden="true" />
       <span class="style-current">{{ current.label }}</span>
       <ChevronDown class="style-chevron" :size="13" aria-hidden="true" />
     </button>
     <div v-if="open" :id="id" ref="menu" class="style-menu" role="menu" :aria-label="messages.title" data-testid="graph-style-menu"
-      :style="availableHeight === null ? undefined : { maxBlockSize: `min(480px, ${availableHeight}px)` }">
+      :style="availableHeight === null ? undefined : { maxBlockSize: `min(640px, ${availableHeight}px)` }">
       <div class="style-heading" aria-hidden="true">{{ messages.title }}</div>
       <button
         v-for="option in options"
@@ -148,6 +152,8 @@ watch(() => props.layout, () => { open.value = false })
           <Orbit v-if="option.id === 'radial'" :size="17" />
           <ChartNoAxesGantt v-else-if="option.id === 'linear'" :size="17" />
           <Layers v-else-if="option.id === 'layered'" :size="17" />
+          <Network v-else-if="option.id === 'cluster'" :size="17" />
+          <Grid3x3 v-else-if="option.id === 'matrix'" :size="17" />
           <FolderTree v-else :size="17" />
         </span>
         <span class="option-copy">
@@ -179,8 +185,8 @@ watch(() => props.layout, () => { open.value = false })
   position: absolute;
   inset-block-start: calc(100% + 10px);
   inset-inline-start: 0;
-  inline-size: min(280px, calc(100vw - 32px));
-  max-block-size: min(480px, 65vh);
+  inline-size: min(310px, calc(100vw - 32px));
+  max-block-size: min(640px, 75vh);
   z-index: 100;
   box-sizing: border-box;
   overflow-y: auto;
