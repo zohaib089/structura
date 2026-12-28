@@ -14,6 +14,13 @@ import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
 import { recordScanCreated } from '../services/workspace-audit.js'
 import { PROJECT_NOT_FOUND, projectBelongsToWorkspace } from '../services/project-ownership.js'
 import { driftCountOf, notifyScanCompleted, type DeliveryDeps } from '../services/workspace-webhooks.js'
+import {
+  attestBrowserGraph,
+  parseUploadedJson,
+  readBrowserEnvelope,
+  type AttestationFailure,
+  type BrowserGraphExtras
+} from '../services/browser-graph-attestation.js'
 import { bearerApiToken, verifyWorkspaceApiToken } from '../services/workspace-api-tokens.js'
 
 export { omitExtensions }
@@ -326,22 +333,78 @@ export function registerBrowserScanRoutes(
       const text = request.body
       if (typeof text !== 'string') return fail(reply, 415, 'Send the graph.json document as application/json.')
 
-      const parsed = await parseBrowserGraph(text, {
+      const parseOptions = {
         maxLength: limits.maxBodyBytes,
         maxNodes: limits.maxNodes,
         maxEdges: limits.maxEdges,
         workerThresholdBytes: limits.workerThresholdBytes,
         workerTimeoutMs: limits.workerTimeoutMs
-      })
+      }
+      const rejectAttestation = (failure: AttestationFailure, extra: Record<string, unknown> = {}) =>
+        fail(reply, 400, failure.message, { code: failure.code, details: failure.details, ...extra })
+
+      let graphText = text
+      let extras: BrowserGraphExtras = {}
+      let wrapped = false
+      let parsed = await parseBrowserGraph(text, parseOptions)
+      // A raw graph.json remains the normal body. An envelope is only considered when the body is not a graph.
+      if (!parsed.ok && parsed.status === 400 && parsed.issues) {
+        const envelope = readBrowserEnvelope(text)
+        if (envelope.kind === 'invalid') return rejectAttestation(envelope.failure)
+        if (envelope.kind === 'envelope') {
+          graphText = envelope.graphText
+          extras = envelope.extras
+          wrapped = true
+          parsed = await parseBrowserGraph(graphText, parseOptions)
+        }
+      }
+
+      const hashHeader = request.headers['x-atlasmith-graph-sha256']
+      if (hashHeader !== undefined) {
+        if (extras.graphSha256 !== undefined && extras.graphSha256 !== hashHeader) {
+          return rejectAttestation({
+            ok: false,
+            code: 'GRAPH_INTEGRITY_MISMATCH',
+            message: 'X-Atlasmith-Graph-Sha256 does not match graphSha256.',
+            details: { field: '/graphSha256' }
+          })
+        }
+        extras = { ...extras, graphSha256: hashHeader }
+      }
+
+      const needsOriginal = wrapped || hashHeader !== undefined
       if (!parsed.ok) {
+        if (parsed.status === 400) {
+          // Keep the engine's messages and issues, and add a structured attestation code.
+          const document = parseUploadedJson(graphText)
+          const checked = document !== undefined && typeof document === 'object' && document !== null && !Array.isArray(document)
+            ? attestBrowserGraph(document, extras)
+            : null
+          if (checked && !checked.ok) {
+            return fail(reply, 400, parsed.message, {
+              code: checked.code,
+              details: checked.details,
+              ...(parsed.issues ? { issues: parsed.issues } : {})
+            })
+          }
+          return fail(reply, parsed.status, parsed.message, {
+            code: 'INVALID_GRAPH_ATTESTATION',
+            ...(parsed.issues ? { issues: parsed.issues } : {})
+          })
+        }
         return fail(reply, parsed.status, parsed.message, parsed.issues ? { issues: parsed.issues } : {})
       }
+
+      const attestation = attestBrowserGraph(parsed.stored, extras, needsOriginal
+        ? { rawGraph: graphText, originalGraph: parseUploadedJson(graphText) }
+        : {})
+      if (!attestation.ok) return rejectAttestation(attestation)
 
       const projectIdRaw = request.query.project_id
       const projectId = typeof projectIdRaw === 'string' && projectIdRaw.trim() ? projectIdRaw.trim() : null
       const id = randomUUID()
       const finishedAt = new Date()
-      const stored = parsed.stored
+      const stored = attestation.graph
       const storedText = JSON.stringify(stored)
       const report = await (options.generateReport ?? generateBrowserScanReport)(stored, {
         generatedAt: finishedAt,
@@ -361,13 +424,21 @@ export function registerBrowserScanRoutes(
         }
         const cap = await checkSavedBrowserScanCap(query, workspaceId)
         if (!cap.ok) return { planError: cap.error }
-        const created = await query(
-          `INSERT INTO workspace_scans (
-             id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at, report_json
-           ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6, $7::jsonb)
-           RETURNING ${SCAN_COLUMNS}`,
-          [id, workspaceId, userId, projectId, storedText, finishedAt, report ? JSON.stringify(report) : null]
-        )
+        const created = attestation.receipt
+          ? await query(
+            `INSERT INTO workspace_scans (
+               id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at, report_json, receipt_json
+             ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6, $7::jsonb, $8::jsonb)
+             RETURNING ${SCAN_COLUMNS}`,
+            [id, workspaceId, userId, projectId, storedText, finishedAt, report ? JSON.stringify(report) : null, JSON.stringify(attestation.receipt)]
+          )
+          : await query(
+            `INSERT INTO workspace_scans (
+               id, workspace_id, requested_by, source, project_id, status, graph_json, started_at, finished_at, report_json
+             ) VALUES ($1, $2, $3, 'browser', $4, 'succeeded', $5::jsonb, $6, $6, $7::jsonb)
+             RETURNING ${SCAN_COLUMNS}`,
+            [id, workspaceId, userId, projectId, storedText, finishedAt, report ? JSON.stringify(report) : null]
+          )
         // userId is the session user or, for API-token CI uploads, the token's (non-null) creator.
         await recordScanCreated(query, userId, created.rows[0] as Record<string, unknown>)
         if (durable && rawKey) {
