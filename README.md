@@ -1,6 +1,8 @@
 # Atlasmith
 
-Atlasmith (formerly Structura) is a local-first tool for understanding code architecture: a TypeScript scan engine and CLI that write a deterministic `graph.json`, a static graph viewer, and an optional hosted dashboard. The repository on GitHub is still named [structura](https://github.com/zohaib089/structura).
+Atlasmith is a local-first tool for understanding code architecture: a TypeScript scan engine and CLI that write a deterministic `graph.json`, a static graph viewer, in-browser scanning, and an optional hosted dashboard. The source is on [GitHub](https://github.com/zohaib089/structura).
+
+The engine and CLI write `graph.json` **1.17.0** and `report.json` **1.3.0**.
 
 ## Quick start
 
@@ -31,9 +33,11 @@ npm --prefix apps/web run dev:viewer
 
 Build the viewer and open `apps/web/dist-viewer/index.html` via `file://`, or open `/viewer` in the hosted dev app (sample graph). GitHub Pages still ships the single-file viewer under `/structura/viewer/`.
 
-### Docker Compose (hosted dashboard)
+You can also scan a folder or zip entirely in the browser at `/scan` in the web app. The result stays in your browser and nothing is uploaded.
 
-From the repo root (requires Docker):
+### Docker Compose (local development only)
+
+Use this stack only to run the dashboard and API on your own machine during development. From the repo root (requires Docker):
 
 ```sh
 docker compose up --build
@@ -56,7 +60,7 @@ Further detail: [apps/web/README.md](apps/web/README.md) (viewer and hosted UI).
 
 ## CLI commands
 
-Run `atlasmith --help` for the full option list. Exit codes: `0` ok, `1` runtime, `2` usage or unsupported graph version, `3` accounting failure, `4` strict failure, `130` interrupted.
+Run `atlasmith --help` for the full option list. Exit codes: `0` ok, `1` runtime, `2` usage or unsupported graph version, `3` accounting failure, `4` strict failure, `5` changes outside the plan, `6` verification mismatch, `130` interrupted.
 
 ### `scan`
 
@@ -64,7 +68,7 @@ Run `atlasmith --help` for the full option list. Exit codes: `0` ok, `1` runtime
 atlasmith scan [path|git-url] [options]
 ```
 
-Walks a repository (or shallow-clones an `https://github.com/…` or `https://gitlab.com/…` URL; optional `--branch`). Writes `graph.json` and `run.json` under `.atlasmith/` by default. Parses TypeScript, JavaScript/TSX, and Python sources.
+Walks a repository (or shallow-clones an `https://github.com/…` or `https://gitlab.com/…` URL; optional `--branch`). Writes `graph.json` and `run.json` under `.atlasmith/` by default. Parses **17 languages**: TypeScript (including TSX), JavaScript, Vue, Python, Go, Java, Rust, C#, Kotlin, PHP, C, C++, Swift, Dart, Ruby, Scala, and Lua.
 
 Notable flags:
 
@@ -73,6 +77,8 @@ Notable flags:
 - `--strict-architecture` — exit `4` when declared architecture rules fail
 - `--config <path>` — architecture/limit config (default: `<root>/atlasmith.yml`)
 - `--report` — write `report.json` next to `graph.json` (offline scan analysis)
+- `--fixes` — show deterministic fix suggestions for findings
+- `--doc-summaries` — write sanitised `docSummary` fields (off by default)
 - `--include`, cache flags, and limit overrides (`--max-files`, `--jobs`, …)
 
 Private Git clones may use `GITHUB_TOKEN` or `GITLAB_TOKEN` in the environment.
@@ -120,6 +126,35 @@ atlasmith impact MySymbol --depth 5 --json
 
 Resolves a repo-relative file path or symbol name and walks import/reexport paths upstream and downstream up to `--depth` (default 3, max 16). Exit `2` if the target is missing or ambiguous.
 
+### `diff` and `compare`
+
+```sh
+atlasmith diff --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--json] [--max-edges <n>] [--fail-on-new-cycles] [--fail-on-new-violations]
+atlasmith compare <base> <head> [--format markdown|json] [--fail-on-new-findings]
+```
+
+`diff` compares two graphs and reports changes in dependencies, cycles, rule violations and coupling. `--head` defaults to the current directory. See [docs/architecture-diff.md](docs/architecture-diff.md).
+
+`compare` compares two scans offline: file and edge changes in `graph.json`, and finding changes in `report.json`. A directory argument reads that directory's `graph.json` and optional `report.json`; a file argument is treated as a graph only.
+
+### `export-html`, `export-sarif` and `export-docs`
+
+```sh
+atlasmith export-html <scan-dir|graph.json> [--out <file.html>] [--stdout]
+atlasmith export-sarif <scan-dir|report.json> [--out <file.sarif.json>] [--stdout]
+atlasmith export-docs <scan-dir|graph.json> [--out <file.md>]
+```
+
+These commands work offline. `export-html` writes a single-file HTML architecture report, `export-sarif` exports findings from `report.json` as SARIF 2.1.0, and `export-docs` writes a Markdown architecture guide.
+
+### `init-config`
+
+```sh
+atlasmith init-config [dir] [--out <path>] [--stdout] [--force]
+```
+
+Scans the directory (default: current directory) and writes a starter `atlasmith.yml` that locks the current architecture: undeclared imports are denied, each top-level folder is a module, and the imports seen in the scan are allowed. `--stdout` prints the config; use `--force` to overwrite an existing file.
+
 ### `change-scope`
 
 Check an agent's work against its plan. Give the planned files (paths, directories or globs, anchored at the repo root) and the change set (a unified diff or a git range), and get the files changed outside the plan with their impact radius, plus the plan entries that were never touched.
@@ -150,7 +185,7 @@ npm run build -w @atlasmith/cli
 atlasmith mcp --graph path/to/.atlasmith/graph.json [--root path/to/repo]
 ```
 
-Default graph: `./.atlasmith/graph.json`. Tools: `list_modules`, `file_deps`, `symbol_lookup`, `architecture_findings`, `impact_lite`, `plan_imports`, `change_scope_check`. No writes and no network after startup.
+Default graph: `./.atlasmith/graph.json`. The server has 10 tools: `list_modules`, `file_deps`, `symbol_lookup`, `entry_points`, `path_between`, `architecture_findings`, `impact_lite`, `change_scope_check`, `plan_imports`, `project_health`. No writes and no network after startup.
 
 `--root` names the scanned repository. It is only used by `plan_imports`, to read `package.json` and `tsconfig.json` files that are already nodes in the graph. It defaults to the parent of the graph's `.atlasmith` folder.
 
@@ -206,7 +241,7 @@ command = "atlasmith"
 args = ["mcp", "--graph", "/absolute/path/to/.atlasmith/graph.json"]
 ```
 
-Use `node /path/to/structura/packages/cli/dist/bin.js` when the CLI is not on your `PATH`. Point `--graph` at a new file after each rescan.
+Use `node /path/to/atlasmith/packages/cli/dist/bin.js` when the CLI is not on your `PATH`. Point `--graph` at a new file after each rescan.
 
 ## Declared architecture (`atlasmith.yml`)
 
@@ -231,7 +266,7 @@ The same file may also list numeric limits (`maxFileSizeBytes: 1048576`, and sim
 
 ## Dashboard: open project and report
 
-In the hosted app (Compose or `npm --prefix apps/web run dev` with API running), sign in and open a workspace. Use the **Architecture** section to **Open project**:
+In the hosted dashboard, sign in and open a workspace. For local development, use Compose or `npm --prefix apps/web run dev` with the API running. Choose **Scan codebase** in the left sidebar to open the **Open project** page:
 
 - **Local** — choose a folder (or zip upload in browsers without directory picker support); build folders such as `node_modules` and `.git` are skipped when zipping.
 - **GitHub** / **GitLab** — paste an `https://github.com/…` or `https://gitlab.com/…` URL and an optional branch; the server ingests the remote source.
@@ -241,6 +276,27 @@ When a scan succeeds, the hub loads graph insights and a **Project report** view
 **Git-history insight (report.json 1.1.0).** When the scanned directory is a full git clone, `report.json` gains an optional `gitInsight` section computed offline from `git log` (no network): busiest files and folders by commits and lines changed over a window (default 365 days, capped at 5000 commits), the top three owners per file and folder with their share, and the bus factor (fewest authors covering more than 50% of commits) per folder and overall. Authors are merged by email with `.mailmap` applied. Only display names and a 12-character hash of the email are stored; raw author emails are never written to `report.json`. For non-git directories and shallow clones the section is present with `available: false` and a `reason`. Reports from 1.0.0 stay valid.
 
 **Change scope (report.json 1.2.0, `radiusFrom` in 1.3.0).** When `--report` is combined with `--scope-plan <file>` and either `--scope-diff <file>` or `--scope-range base..head`, `report.json` gains an optional `changeScope` section: the same result as `atlasmith change-scope` (files outside the plan with dependents, files inside the plan, untouched plan entries) computed against the graph of the scan. `--scope-base-graph <file>` or `--scope-base <ref>` adds the graph from before the change, so deleted or renamed-away files get their dependents from it (`impact.radiusFrom`). Without both a plan and a change set the section is absent, and 1.0.0 and 1.1.0 reports stay valid.
+
+### Graph styles
+
+The **Graph style** menu offers 8 interactive styles: **Radial**, **Linear**, **Layered**, **Folder Tree**, **Cluster**, **Dependency Matrix**, **Circular / Chord**, and **Flow / Sequence**. The browser remembers your choice. Graph animations and zoom use GPU-composited rendering. Large graphs are capped at 1,000 visible edges. Nodes in the 7 node-based styles show language and framework icons; Dependency Matrix is a table and does not show node icons.
+
+### Workspace health and project health history
+
+The **Workspace Health** strip on Dashboard Home summarises the latest completed scan of each project you can access. The **Health trend over time** card on the scan report's History tab shows recent successful scans of a project and whether its health is improving, worsening or stable. Both have menus to download the data as CSV or JSON. The project card shows and exports the latest 10 scans.
+
+```http
+GET /api/workspaces/:workspaceId/health
+GET /api/workspaces/:workspaceId/health/export?format=csv|json
+GET /api/workspaces/:workspaceId/projects/:projectId/health-history?limit=1..30
+GET /api/workspaces/:workspaceId/projects/:projectId/health/export?format=csv|json&limit=1..30
+```
+
+Exports default to CSV. Project health history defaults to 10 scans, and the project export defaults to 30. These routes accept a session token or a workspace API token with the `scans:read` scope.
+
+### UI languages
+
+The web app is available in 10 locales: English (`en`), Portuguese (`pt`), Italian (`it`), French (`fr`), Dutch (`nl`), Spanish (`es`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Hindi (`hi`) and Urdu (`ur`). Urdu uses a right-to-left layout. Typography rules for Urdu and Hindi prevent overlapping text and preserve Urdu letter joining.
 
 ### Hosted scan API (file summaries)
 
@@ -266,11 +322,23 @@ Response shape:
 
 Each `summary` is the first header block or line comment (JS/TS block or `//` lines, Python module docstring or `#` lines), whitespace-collapsed, capped at 300 characters. Auth and readiness match the existing scan graph/report routes (`401` without a session, `404` for unknown workspace or scan, `409` while the scan is queued or running, `404` when the scan failed).
 
+## VS Code extension
+
+The [Atlasmith extension](packages/vscode-extension/README.md) works in VS Code, Cursor and VSCodium 1.101 or newer. It shows the graph for one file or the whole project, and the files affected by a change. Scans run on your computer.
+
+The extension is not published yet. To build a `.vsix` locally:
+
+```sh
+npm run package:vsix -w packages/vscode-extension
+```
+
+This writes `packages/vscode-extension/atlasmith-<version>.vsix`.
+
 ## Privacy
 
 The scan **engine** and **CLI** do not send telemetry and do not make network calls during a normal directory scan (see [docs/inputs/engine-inputs.md](docs/inputs/engine-inputs.md)). Scanning a remote Git URL uses HTTPS clone. Optional `bench` adapters may call external model APIs unless you use `--dry-run`.
 
-The **static viewer** loads `graph.json` locally and does not upload it. The **hosted dashboard** uploads only the sources you explicitly open for server-side scanning; use the CLI and viewer for fully local workflows.
+The **static viewer** loads `graph.json` locally and does not upload it. The **browser scan** at `/scan` also keeps your files in the browser. The **hosted dashboard** uploads only the sources you explicitly open for server-side scanning; use the CLI and viewer for fully local workflows.
 
 ## Licence
 
