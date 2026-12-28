@@ -189,12 +189,7 @@
   }
 }
 
-/*
- * Light landing: keep the sample graph on a stable navy surface with its dark-theme palette,
- * so labels, rings and outer nodes stay legible. Renderer, layout and data are untouched; dark is unchanged.
- */
-[data-theme='light'] .landing-page .landing-hero__graph,
-/* The navy navy band is a dark surface in both themes: light text and commands on navy. */
+/* The navy band is a dark surface in both themes: light text and commands on navy. */
 [data-theme='light'] .landing-page .landing-band--navy {
   color-scheme: dark;
 
@@ -221,8 +216,9 @@
   color: var(--gray-10);
 }
 [data-theme='light'] .landing-page .landing-hero__graph {
-  background: radial-gradient(closest-side, var(--landing-navy-deep) 0%, #0b1426 88%, transparent 100%);
+  background: radial-gradient(closest-side, rgb(117 158 218 / 0.3), rgb(117 158 218 / 0.1) 65%, transparent 100%);
   border-radius: 50%;
+  color: var(--gray-10);
 }
 /* The white scrim would cut a hard edge across the navy disc in light; the headline already sits clear of it. */
 [data-theme='light'] .landing-page .landing-hero::after {
@@ -231,12 +227,6 @@
 /* The dark hero's navy glow reads as a grey smear on white; the navy disc above carries the graph instead. */
 [data-theme='light'] .landing-page .landing-hero {
   background: var(--gray-0);
-}
-/* Phones/tablets: the graph sits below the copy, so a hard-edged disc avoids the soft halo smearing grey. */
-@media (max-width: 900px) {
-  [data-theme='light'] .landing-page .landing-hero__graph {
-    background: radial-gradient(closest-side, var(--landing-navy-deep) 0%, #0b1426 100%);
-  }
 }
 /* Longer locales (e.g. French) ran the hero lead under the light-theme navy disc; keep the copy column clear of it. */
 @media (min-width: 901px) {

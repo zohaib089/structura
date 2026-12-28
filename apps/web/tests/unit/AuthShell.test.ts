@@ -4,7 +4,7 @@ import AuthShell from '../../src/components/auth/AuthShell.vue'
 import { BRAND } from '../../../../packages/brand/src/brand'
 
 describe('AuthShell', () => {
-  it('renders the brand mark, title, subtitle, and form content', () => {
+  it('renders the back link, title, subtitle, and form content', () => {
     const wrapper = mount(AuthShell, {
       props: {
         eyebrow: 'Secure access',
@@ -22,6 +22,7 @@ describe('AuthShell', () => {
     expect(wrapper.get('h1').text()).toBe('Welcome back')
     expect(wrapper.text()).toContain('Sign in to continue.')
     expect(wrapper.get('[aria-label="Sign in form"]').element).toBeDefined()
-    expect(wrapper.find('.brand-mark').exists()).toBe(true)
+    expect(wrapper.find('.brand-mark').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="auth-back-home"]').exists()).toBe(true)
   })
 })

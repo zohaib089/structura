@@ -4,10 +4,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { isSupportedWebLocale } from '../../services/locale'
 import { navigationMessages } from '../../services/navigation-messages'
-import { BRAND } from '../../../../../packages/brand/src/brand'
 import { authRedesignMessages } from '../../services/auth-redesign-messages'
 import { localizedPath, type WebLocale } from '../../services/locale'
-import BrandMark from '../brand/BrandMark.vue'
 import NucleusOrbits from '../brand/NucleusOrbits.vue'
 
 const props = defineProps<{
@@ -56,10 +54,6 @@ const constellationNodes: ConstellationNode[] = [
     <aside class="brand-panel">
       <div class="brand-panel__inner">
         <div class="brand-panel__top">
-          <div class="brand-lockup">
-            <BrandMark :size="28" class="brand-mark" />
-            <span class="wordmark">{{ BRAND.name }}</span>
-          </div>
           <RouterLink :to="homePath" class="back-home" data-testid="auth-back-home">
             <ArrowLeft class="cta-arrow" :size="14" aria-hidden="true" />
             <span>{{ copy.backToHome }}</span>
@@ -234,21 +228,8 @@ const constellationNodes: ConstellationNode[] = [
 .brand-panel__top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
-}
-
-.brand-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.wordmark {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: #e6e8eb;
 }
 
 .back-home {

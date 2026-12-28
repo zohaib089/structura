@@ -221,7 +221,7 @@ const entryTitle = computed(() => {
   /* Centre over the visible stage: the host sets --graph-controls-inset-end while a side panel
      overlays the right edge, so the bar re-centres (and wraps if it must) left of the panel. */
   inset-inline-start: calc(var(--graph-controls-inset-start, 0px) + (100% - var(--graph-controls-inset-start, 0px) - var(--graph-controls-inset-end, 0px)) / 2);
-  z-index: var(--z-graph-controls);
+  z-index: calc(var(--z-graph-controls) + 5);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -372,6 +372,8 @@ select {
 .floating-bar:has(.below) { flex-wrap: wrap; }
 /* An open focus-options popover sits above the file panel (it overlaps the sheet on phones). */
 .floating-bar:has([data-testid='focus-options-panel']) { z-index: calc(var(--z-viewer-drawer) + 1); }
+/* The toolbar is its own stacking context; lift it while the graph style menu is open. */
+.floating-bar:has([data-testid='graph-style-menu']) { z-index: calc(var(--z-viewer-drawer) + 1); }
 .below { flex-basis: 100%; display: flex; justify-content: center; min-inline-size: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .floating-bar { transition: none; }
