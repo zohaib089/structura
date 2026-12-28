@@ -204,3 +204,17 @@ export function formatWorkspaceHealthCsv(projects: Awaited<ReturnType<typeof loa
   const rows = [CSV_COLUMNS.join(','), ...projects.map(project => CSV_COLUMNS.map(column => csvCell(project[column])).join(','))]
   return rows.join('\r\n') + '\r\n'
 }
+
+const HISTORY_CSV_COLUMNS = ['scanId', 'createdAt', 'branch', 'commitSha', 'healthStatus', 'qualityScore', 'ruleBreaks', 'circularLinks', 'hotspots'] as const
+
+/** RFC 4180 CSV of project health history, with spreadsheet formulas neutralized. */
+export function formatProjectHealthHistoryCsv(points: Awaited<ReturnType<typeof loadProjectHealthHistory>>['points']): string {
+  const rows = [HISTORY_CSV_COLUMNS.join(','), ...points.map(point => HISTORY_CSV_COLUMNS.map(column => csvCell(point[column])).join(','))]
+  return rows.join('\r\n') + '\r\n'
+}
+
+/** ASCII lowercase alphanumeric and hyphens only, so the value is safe inside a Content-Disposition filename. */
+export function projectHealthExportSlug(projectName: string, projectId: string): string {
+  const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/g, '')
+  return slug || projectId.toLowerCase()
+}
