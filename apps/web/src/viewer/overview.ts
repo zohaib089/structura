@@ -104,7 +104,7 @@ export interface ViewState {
 /** Walk direction for dependencyRingTree. */
 export type RingWalk = 'out' | 'in' | 'both' | 'contains'
 
-export type GraphLayout = 'radial' | 'linear' | 'layered' | 'tree' | 'cluster' | 'matrix'
+export type GraphLayout = 'radial' | 'linear' | 'layered' | 'tree' | 'cluster' | 'matrix' | 'chord' | 'flow'
 
 /** Direct neighbours only: imports and importers of a focused file. */
 export const FILE_NEIGHBORHOOD_MAX_RING = 1

@@ -120,7 +120,7 @@ function measuredBoxes(canvas: HTMLElement, focus: Set<string>): FitBox[] {
   })
   // Open fan on a phone: keep both half captions ("USED BY · N", "USES · N") in frame too.
   if (openFan) canvas.querySelectorAll('.half-caption').forEach((el) => boxes.push(toFlow(el.getBoundingClientRect())))
-  if (focus.size === 0 && (props.layout === 'layered' || props.layout === 'tree' || props.layout === 'cluster')) {
+  if (focus.size === 0 && (props.layout === 'layered' || props.layout === 'tree' || (props.layout === 'cluster' || props.layout === 'chord' || props.layout === 'flow'))) {
     canvas.querySelectorAll('.style-group, .vue-flow__edge .is-style-violation .vue-flow__edge-path, .vue-flow__edge .is-style-reverse .vue-flow__edge-path').forEach((el) => {
       const rect = el.getBoundingClientRect()
       if (rect.width || rect.height) boxes.push(toFlow(rect))
@@ -160,6 +160,9 @@ function fitOnce(duration = props.duration ?? 0) {
   // An open side panel covers the right edge: fit into the free area left of it (the viewport origin
   // stays at the canvas's left edge, so a narrower width is exactly that area).
   const inset = panelInsetPx(canvas)
+  // In RTL the zoom pad is on the left; reserve that side for the new graph styles.
+  const zoomOnLeft = (props.layout === 'chord' || props.layout === 'flow') && !phone && Boolean(measured.zoom) &&
+    Boolean(measured.zoom && (measured.zoom.left + measured.zoom.right) / 2 < canvas.getBoundingClientRect().left + canvas.clientWidth / 2)
   const input = {
     width: canvas.clientWidth - inset,
     height: canvas.clientHeight,
@@ -179,12 +182,12 @@ function fitOnce(duration = props.duration ?? 0) {
       // width must not also narrow the fit; keep the usual 56px edge reserve only.
       // Embedded phone: the bottom reserve below already clears the zoom pad, so the pad does not also take a
       // full column on the right (that pushed the graph left and clipped its right edge).
-      right: phone && props.reserveZoomPad
+      right: zoomOnLeft ? 0 : (phone && props.reserveZoomPad
         ? 0
         : phone && measured.zoom && measured.zoom.width > measured.zoom.height
         ? (props.reserveZoomPad ? 56 : 0)
-        : Math.max(measured.right - inset, props.reserveZoomPad ? 56 : 0),
-      left: 0
+        : Math.max(measured.right - inset, props.reserveZoomPad ? 56 : 0)),
+      left: zoomOnLeft && measured.zoom ? Math.max(56, measured.zoom.right - canvas.getBoundingClientRect().left) : 0,
     },
     nodes: boxes,
     ringRadius: focus.size === 0 && (props.ringCount ?? 0) > 0 && !openFan ? RADIAL_RING_GAP : null,
@@ -193,7 +196,7 @@ function fitOnce(duration = props.duration ?? 0) {
     // Embedded panes and phones: keep a disc radius + margin of clear space on every side, so the circles at the
     // rim (and the selected ring) are never cut off by the pane edge at 300px or 900px.
     edge: props.reserveZoomPad || phone ? (phone ? PHONE_DISC_PX : DESKTOP_DISC_PX) / 2 + 12 : DESKTOP_DISC_PX / 2 + 8,
-    padding: (props.layout === 'layered' || props.layout === 'tree' || props.layout === 'cluster') && !phone ? 0.03 : phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
+    padding: (props.layout === 'layered' || props.layout === 'tree' || (props.layout === 'cluster' || props.layout === 'chord' || props.layout === 'flow')) && !phone ? 0.03 : phone ? Math.max(props.padding ?? 0.2, 0.22) : props.reserveZoomPad ? Math.min(props.padding ?? 0.2, 0.12) : (props.padding ?? 0.2),
     // Phone with an expanded group: ring 2 fans out on one side only, so a fit centred on the
     // nucleus would push that fan off the panel. Fit the painted bounds instead.
     center: openFan ? undefined : ringCentre(canvas),

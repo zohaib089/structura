@@ -1,7 +1,15 @@
 import type { WebLocale } from '../services/locale'
 import { CLUSTER_MATRIX_MESSAGES } from './cluster-matrix-messages'
+import { CHORD_FLOW_MESSAGES } from './chord-flow-messages'
 
 export interface GraphStyleMessages {
+  chord: string
+  chordDesc: string
+  flow: string
+  flowDesc: string
+  flowStep: string
+  flowEntry: string
+  flowExternal: string
   cluster: string
   clusterDesc: string
   matrix: string
@@ -24,7 +32,7 @@ export interface GraphStyleMessages {
   status: string
 }
 
-const BASE_GRAPH_STYLE_MESSAGES: Record<WebLocale, Omit<GraphStyleMessages, 'cluster' | 'clusterDesc' | 'matrix' | 'matrixDesc'>> = {
+const BASE_GRAPH_STYLE_MESSAGES: Record<WebLocale, Omit<GraphStyleMessages, 'cluster' | 'clusterDesc' | 'matrix' | 'matrixDesc' | keyof typeof CHORD_FLOW_MESSAGES.en>> = {
   "en": {
     "title": "Graph style",
     "radialDesc": "Nucleus and surrounding dependency rings",
@@ -213,7 +221,8 @@ export const GRAPH_STYLE_MESSAGES = Object.fromEntries(
     return [locale, {
       ...BASE_GRAPH_STYLE_MESSAGES[locale],
       cluster: extra.cluster, clusterDesc: extra.clusterDesc,
-      matrix: extra.matrix, matrixDesc: extra.matrixDesc
+      matrix: extra.matrix, matrixDesc: extra.matrixDesc,
+      ...CHORD_FLOW_MESSAGES[locale]
     }]
   })
 ) as Record<WebLocale, GraphStyleMessages>

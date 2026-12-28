@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { StyleDecoration, StyleGroup } from '../layout/graph-styles'
 import type { GraphStyleMessages } from '../graph-style-messages'
+import { chordSectorPath } from '../layout/chord-flow'
 
 const props = defineProps<{
   decoration: StyleDecoration
@@ -15,6 +16,11 @@ const numbers = computed(() => new Intl.NumberFormat(props.locale ?? 'en'))
 function fmt(template: string, n: number) { return template.replace('{n}', numbers.value.format(n)) }
 function title(g: StyleGroup): string {
   const m = props.messages
+  if (props.decoration.style === 'flow') {
+    if (g.kind === 'entry') return m.flowEntry
+    if (g.kind === 'external') return fmt(m.flowExternal, g.index)
+    return fmt(m.flowStep, g.index)
+  }
   if (g.kind === 'entry') return m.entry
   if (g.kind === 'tier') return fmt(m.tier, g.index + 1)
   if (g.kind === 'module') return g.name
@@ -44,16 +50,36 @@ const box = (g: { x: number; y: number; width: number; height: number }) => ({
       aria-hidden="true"
       :style="{ left: `${decoration.core.x - 115}px`, top: `${decoration.core.y - 115}px` }"
     ></div>
+    <svg v-if="!labelsOnly && decoration.style === 'chord'" class="style-branches chord-sectors" aria-hidden="true">
+      <template v-for="g in decoration.groups" :key="g.id">
+        <path
+          v-if="g.sector"
+          :d="chordSectorPath(g.sector.start, g.sector.end, g.sector.radius, decoration.rtl)"
+          class="chord-sector"
+          :class="{ 'chord-sector--violation': g.violations > 0 }"
+          :style="{ stroke: g.violations ? 'var(--sg-danger)' : clusterColors[g.index % clusterColors.length] }"
+          data-testid="graph-chord-arc"
+        />
+      </template>
+    </svg>
     <div
       v-for="g in decoration.groups"
       :key="g.id"
       class="style-group"
       :class="[`style-group--${decoration.style}`, { 'has-violations': g.violations > 0, 'is-top-header': g.topHeader }]"
       :style="decoration.style === 'cluster' ? { ...box(g), '--cluster-color': clusterColors[g.index % clusterColors.length] } : box(g)"
-      :data-testid="labelsOnly ? 'graph-cluster-label' : decoration.style === 'layered' ? 'graph-tier' : decoration.style === 'cluster' ? 'graph-cluster' : 'graph-folder-group'"
-      :data-tier="decoration.style === 'layered' ? g.index : undefined"
+      :data-testid="decoration.style === 'chord' ? 'graph-chord-sector' : decoration.style === 'flow' ? 'graph-flow-stage' : labelsOnly ? 'graph-cluster-label' : decoration.style === 'layered' ? 'graph-tier' : decoration.style === 'cluster' ? 'graph-cluster' : 'graph-folder-group'"
+:data-tier="decoration.style === 'layered' || decoration.style === 'flow' ? g.index : undefined"
     >
-      <div v-if="decoration.style === 'layered'" class="tier-heading">
+      <div v-if="decoration.style === 'chord' || decoration.style === 'flow'" class="sequence-heading"
+        :style="decoration.style === 'chord' ? { '--sector-color': clusterColors[g.index % clusterColors.length] } : undefined">
+        <span class="sequence-title" :title="title(g)"><bdi :dir="g.kind === 'folder' ? 'ltr' : 'auto'">{{ title(g) }}</bdi></span>
+        <span class="sequence-meta">
+          <span><bdi>{{ fmt(messages.files, g.count) }}</bdi></span>
+        </span>
+        <span v-if="g.violations" class="sequence-violations">⚠ <bdi>{{ fmt(messages.ruleBreaks, g.violations) }}</bdi></span>
+      </div>
+      <div v-else-if="decoration.style === 'layered'" class="tier-heading">
         <span class="tier-title"><bdi>{{ title(g) }}</bdi></span>
         <span class="tier-count">{{ fmt(messages.files, g.count) }}</span>
         <span v-if="g.violations" class="tier-violations">⚠ {{ fmt(messages.ruleBreaks, g.violations) }}</span>
@@ -214,4 +240,80 @@ html:is([lang='ur'], [lang='hi'], [lang='ja'], [lang='zh-Hans']) .tier-heading s
   text-transform: none !important;
   line-height: 1.8;
 }
+</style>
+
+<style scoped>
+.style-group--chord {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.chord-sector {
+  fill: none;
+  stroke-width: 7;
+  stroke-opacity: 0.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chord-sector--violation { stroke-width: 9; }
+.sequence-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 10px;
+  text-align: center;
+  color: var(--sg-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.style-group--chord .sequence-heading {
+  height: 100%;
+  border-radius: 10px;
+  background: rgb(13 24 45 / 0.82);
+  border-block-start: 2px solid var(--sector-color, var(--sg-border));
+}
+.style-group--flow {
+  border-radius: 12px;
+  border-width: 1.5px;
+  border-color: var(--sg-border);
+  background: linear-gradient(180deg, var(--sg-band), color-mix(in srgb, var(--sg-band) 35%, transparent));
+  box-shadow: none;
+}
+.style-group--flow .sequence-heading {
+  min-height: 108px;
+  padding-top: 10px;
+  border-block-end: 1px solid var(--sg-border);
+}
+.sequence-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.sequence-meta { color: var(--sg-muted); font-size: 14px; line-height: 1.45; }
+.sequence-violations { color: var(--sg-danger); font-size: 12px; font-weight: 600; line-height: 1.45; }
+[data-theme='light'] .style-group--chord .sequence-heading { background: rgb(248 250 252 / 0.94); }
+html:is([lang='ur'], [lang='hi']) .sequence-heading,
+html:is([lang='ur'], [lang='hi']) .sequence-heading * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  line-height: 1.8;
+}
+.style-group--chord .sequence-title { font-size: 20px; }
+.style-group--chord .sequence-meta { font-size: 16px; }
+.style-group--chord .sequence-violations { font-size: 15px; }
+html:is([lang='ur'], [lang='hi']) .style-group--chord .sequence-title { font-size: 19px; }
+html:is([lang='ur'], [lang='hi']) .style-group--chord .sequence-meta,
+html:is([lang='ur'], [lang='hi']) .style-group--chord .sequence-violations { font-size: 13px; }
+html:is([lang='ur'], [lang='hi']) .sequence-title { font-size: 15px; }
+html:is([lang='ur'], [lang='hi']) .sequence-meta,
+html:is([lang='ur'], [lang='hi']) .sequence-violations { font-size: 11px; }
 </style>

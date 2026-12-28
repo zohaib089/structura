@@ -92,12 +92,15 @@ const style = computed(() => ({
   stroke: violation.value ? 'var(--graph-style-violation, #ff6b8a)'
     : reverse.value ? 'var(--color-brand-amber-ui, #e0a040)' : edgeStroke(visual.value),
   strokeWidth: `calc(${edgeWidth(visual.value)} * ${quiet.value ? 0.7 : 1} * var(--graph-disc-scale, 1) * 1px)`,
-  strokeDasharray: flowing.value && visual.value === 'extracted'
+  strokeDasharray: reverse.value && (props.data?.styleRoute?.style === 'flow' || props.data?.styleRoute?.style === 'chord')
+    ? '7 4'
+    : flowing.value && visual.value === 'extracted'
     ? 'var(--graph-edge-dash-flow)'
     : EDGE_DASH[visual.value] === 'none' ? 'none' : EDGE_DASH[visual.value],
   strokeLinecap: visual.value === 'unresolved' ? 'round' : 'butt',
   fill: 'none',
-  opacity: hiddenCross.value ? 0 : quiet.value ? 0.22 : 1,
+  opacity: hiddenCross.value ? 0 : quiet.value ? 0.22
+    : props.data?.styleRoute?.style === 'chord' && !violation.value && !reverse.value && !emphasized.value ? 0.62 : 1,
   pointerEvents: hiddenCross.value ? 'none' : 'stroke'
 }))
 </script>
@@ -111,6 +114,8 @@ const style = computed(() => ({
     :data-role="role"
     :data-route="data?.linear?.route ?? data?.styleRoute?.style"
     :data-violation="violation ? 'true' : undefined"
+    :data-cycle="data?.styleRoute?.cycle ? 'true' : undefined"
+    :data-reverse="reverse ? 'true' : undefined"
     :data-cross-hidden="hiddenCross ? 'true' : 'false'"
     :data-label-visible="showLabel ? 'true' : 'false'"
   >
@@ -153,5 +158,9 @@ const style = computed(() => ({
 .is-style-violation :deep(.vue-flow__edge-path) {
   stroke-width: 2.6px !important;
   stroke-dasharray: 8 4 !important;
+}
+.is-style-reverse[data-route='flow'] :deep(.vue-flow__edge-path),
+.is-style-reverse[data-route='chord'] :deep(.vue-flow__edge-path) {
+  stroke-width: 2.2px;
 }
 </style>
