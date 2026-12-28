@@ -743,6 +743,22 @@ test('Chord and Flow support Urdu RTL and the eight-item picker on a short pane'
   const main = (await canvas.locator('.style-node[data-node-id="file:src/main.ts"]').boundingBox())!
   const api = (await canvas.locator('.style-node[data-node-id="file:src/api/client.ts"]').boundingBox())!
   expect(main.x).toBeGreaterThan(api.x)
+  // Returning from Matrix remounts the canvas; it must fit automatically, without clicking Fit.
+  await choose(page, 'matrix')
+  await choose(page, 'flow')
+  await expect.poll(async () => canvas.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const nodes = Array.from(el.querySelectorAll<HTMLElement>('.style-node'))
+    if (nodes.length === 0) return false
+    const pane = el.querySelector<HTMLElement>('.vue-flow__transformationpane')
+    if (!pane || pane.style.transform === 'translate(0px, 0px) scale(1)') return false
+    return nodes.every(node => {
+      const r = node.getBoundingClientRect()
+      return r.width > 0 && r.height > 0 && getComputedStyle(node).visibility !== 'hidden' &&
+        r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+    })
+  })).toBe(true)
+
   await page.getByTestId('zoom-fit').click()
   await expect.poll(async () => {
     const stages = page.getByTestId('graph-flow-stage')

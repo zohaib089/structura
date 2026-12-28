@@ -582,6 +582,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
           :tab-index="activeId === pillProps.id ? 0 : -1"
           :more-label="moreLabel(pillProps.data?.remainder ?? 0)"
           :group-label="groupLabel ? groupLabel(pillProps.data?.clusterSize ?? 0) : String(pillProps.data?.clusterSize ?? 0)"
+          :severity-counts="severityCountsForPath(pillProps.data?.path ?? '')"
           :show-hotspots="showHotspots"
           :hotspot-score="hotspotScores?.get(pillProps.id) ?? null"
           @select="emit('select', pillProps.id)"
