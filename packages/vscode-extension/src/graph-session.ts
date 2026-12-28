@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type * as vscode from 'vscode'
 import type { Graph, ScanOutput } from '@atlasmith/engine'
+import { RuleDiagnostics } from './rule-diagnostics.js'
 import { COMMANDS, type GraphCommandMode } from './commands.js'
 import { ensureScanConsent, grantConsent, type ConsentStore } from './consent.js'
 import { createGraphPanel, type GraphPanel } from './graph-panel.js'
@@ -20,6 +21,7 @@ export interface SessionDeps {
   context: vscode.ExtensionContext
   consent: ConsentStore
   scanner: Scanner
+  diagnostics?: RuleDiagnostics
   duplicateMuteStore?: DuplicateWarningMuteStore
 }
 
@@ -43,10 +45,14 @@ export class GraphSession {
   private lastSavedPath: string | undefined
   private readonly duplicateMuteStore: DuplicateWarningMuteStore
   private readonly duplicateNotifier: DuplicateWarningNotifier
+  private readonly diagnostics: RuleDiagnostics
+  private diagnosticRoot: string | undefined
+  private disposed = false
   /** Delay after a save before the open graph refreshes (several quick saves → one scan). */
   static readonly SAVE_REFRESH_MS = 800
 
   constructor(private readonly deps: SessionDeps) {
+    this.diagnostics = deps.diagnostics ?? new RuleDiagnostics(deps.vscode)
     this.duplicateMuteStore = deps.duplicateMuteStore ?? workspaceDuplicateMuteStore(deps.context)
     this.duplicateNotifier = new DuplicateWarningNotifier({
       vscode: deps.vscode,
@@ -57,6 +63,7 @@ export class GraphSession {
   async show(mode: GraphCommandMode): Promise<void> {
     this.mode = mode
     this.ref = resolveWorkspaceRef(this.deps.vscode)
+    this.syncWorkspace(this.ref)
     if (!this.ref) {
       this.setState({ kind: 'empty-folder' })
       this.ensurePanel()
@@ -82,6 +89,7 @@ export class GraphSession {
 
   async scanFromWebview(): Promise<void> {
     this.ref = resolveWorkspaceRef(this.deps.vscode) ?? this.ref
+    this.syncWorkspace(this.ref)
     if (!this.ref) {
       this.setState({ kind: 'empty-folder' })
       this.ensurePanel()
@@ -145,7 +153,10 @@ export class GraphSession {
       return
     }
     // Do not drop the file-graph focus if the webview has stolen the editor's focus.
-    if (next?.activeRelativePath) this.ref = next
+    if (next?.activeRelativePath) {
+      this.ref = next
+      this.syncWorkspace(next)
+    }
     this.impactPath = path
     if (!this.panel) {
       await this.show('file')
@@ -159,10 +170,44 @@ export class GraphSession {
   }
 
   dispose(): void {
+    this.disposed = true
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     this.inflight?.abort()
+    this.diagnostics.dispose()
     this.panel?.dispose()
     this.panel = undefined
+  }
+
+  /** The active workspace folder was removed or replaced: discard its scan and diagnostics. */
+  workspaceFoldersChanged(event: vscode.WorkspaceFoldersChangeEvent): void {
+    const current = this.ref?.folder.uri.fsPath ?? this.diagnosticRoot
+    if (!current) return
+    const removed = event.removed.some((folder) => folder.uri.fsPath === current)
+    if (!removed) return
+    this.inflight?.abort()
+    this.inflight = undefined
+    if (this.refreshTimer) clearTimeout(this.refreshTimer)
+    this.refreshTimer = undefined
+    this.cache = undefined
+    this.ref = undefined
+    this.diagnosticRoot = undefined
+    this.impactPath = undefined
+    this.lastSavedPath = undefined
+    this.diagnostics.clear()
+    this.panel?.postBusy(false)
+    this.setState({ kind: 'empty-folder' })
+  }
+
+  private syncWorkspace(next: WorkspaceRef | undefined): void {
+    const root = next?.folder.uri.fsPath
+    if (this.diagnosticRoot !== undefined && this.diagnosticRoot !== root) {
+      this.inflight?.abort()
+      this.inflight = undefined
+      this.cache = undefined
+      this.diagnostics.clear()
+    }
+    if (!root) this.diagnostics.clear()
+    this.diagnosticRoot = root
   }
 
   /** Toggle workspace-level mute for save-time duplicate-functionality warnings. */
@@ -248,7 +293,9 @@ export class GraphSession {
   }
 
   private async runScanAndRender(options: { quiet?: boolean } = {}): Promise<void> {
+    if (this.disposed) return
     const current = this.ref
+    this.syncWorkspace(current)
     if (!current) {
       this.setState({ kind: 'empty-folder' })
       return
@@ -274,8 +321,9 @@ export class GraphSession {
         outDir,
         signal: abort.signal
       })
-      if (abort.signal.aborted) return
+      if (abort.signal.aborted || this.disposed) return
       this.cache = { root: current.folder.uri.fsPath, output, graph: output.graph }
+      this.diagnostics.update(current.folder, { graph: output.graph })
       this.renderGraph(this.cache)
       if (this.lastSavedPath) {
         const savedPath = this.lastSavedPath
