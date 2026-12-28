@@ -549,6 +549,13 @@ const panStatus = computed(() =>
   format(messages.statusPanZoom, { nodes: numbers.format(overview.value?.nodes.length ?? 0) })
 )
 const fitSignature = ref(0)
+// Matrix unmounts the graph canvas. The remounted canvas may not receive Vue Flow's
+// nodes-initialized event, so request a fit after it mounts (RTL layouts extend into negative x).
+watch(layout, async (next, previous) => {
+  if (previous !== 'matrix' || next === 'matrix') return
+  await nextTick()
+  if (layout.value !== 'matrix') fitSignature.value += 1
+}, { flush: 'post' })
 const search = computed(() => (index.value ? searchGraph(index.value, query.value, SEARCH_RESULT_CAP) : { hits: [], total: 0 }))
 const nodeRatio = computed(() => (overview.value ? overview.value.nodes.length / HARD_NODE_CAP : 0))
 const edgeRatio = computed(() => (overview.value ? overview.value.edges.length / HARD_EDGE_CAP : 0))
