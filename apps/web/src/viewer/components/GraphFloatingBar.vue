@@ -221,7 +221,7 @@ const entryTitle = computed(() => {
   /* Centre over the visible stage: the host sets --graph-controls-inset-end while a side panel
      overlays the right edge, so the bar re-centres (and wraps if it must) left of the panel. */
   inset-inline-start: calc(var(--graph-controls-inset-start, 0px) + (100% - var(--graph-controls-inset-start, 0px) - var(--graph-controls-inset-end, 0px)) / 2);
-  z-index: var(--z-graph-controls);
+  z-index: calc(var(--z-graph-controls) + 5);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
