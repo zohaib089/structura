@@ -3,7 +3,8 @@ export const COMMANDS = {
   showProjectGraph: 'atlasmith.showProjectGraph',
   showImpact: 'atlasmith.showImpact',
   toggleDuplicateWarnings: 'atlasmith.toggleDuplicateWarnings',
-  guidedStart: 'atlasmith.guidedStart'
+  guidedStart: 'atlasmith.guidedStart',
+  exportHealth: 'atlasmith.exportHealth'
 } as const
 
 export type CommandId = (typeof COMMANDS)[keyof typeof COMMANDS]

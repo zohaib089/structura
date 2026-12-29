@@ -128,6 +128,40 @@ export class ThemeIcon {
 }
 
 export const TreeItemCollapsibleState = { None: 0, Collapsed: 1, Expanded: 2 } as const
+export const StatusBarAlignment = { Left: 1, Right: 2 } as const
+
+export class StatusBarItemMock {
+  text = ''
+  tooltip: unknown = undefined
+  command: unknown = undefined
+  name: string | undefined
+  visible = false
+  disposed = false
+  constructor(readonly id: string | undefined, readonly alignment: number | undefined, readonly priority: number | undefined) {}
+  show(): void {
+    this.visible = true
+  }
+  hide(): void {
+    this.visible = false
+  }
+  dispose(): void {
+    this.disposed = true
+    this.visible = false
+  }
+}
+
+export const CodeActionKind = {
+  QuickFix: { value: 'quickfix' },
+  Empty: { value: '' }
+} as const
+
+export class CodeAction {
+  diagnostics: unknown[] | undefined
+  command: unknown
+  isPreferred: boolean | undefined
+  constructor(readonly title: string, readonly kind?: unknown) {}
+}
+
 export const ViewColumn = { Active: -1, Beside: -2, One: 1 } as const
 export const ColorThemeKind = { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 } as const
 
@@ -231,6 +265,14 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
   const saveListeners: Array<(doc: { uri: Uri }) => void> = []
   const themeListeners: Array<(theme: { kind: number }) => void> = []
   const activeColorTheme = { kind: options.colorThemeKind ?? ColorThemeKind.Dark }
+  const statusBarItems: StatusBarItemMock[] = []
+  const codeActionProviders: Array<{ selector: unknown; provider: unknown; metadata: unknown }> = []
+  const quickPickCalls: Array<{ items: unknown[]; options: unknown }> = []
+  const quickPickAnswers: unknown[] = []
+  const saveDialogCalls: unknown[] = []
+  const saveDialogAnswers: Array<Uri | undefined> = []
+  const writtenFiles: Array<{ uri: Uri; text: string }> = []
+  const errors: string[] = []
 
   const vscode = {
     Uri,
@@ -243,9 +285,17 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
         const collection = new DiagnosticCollection(name)
         diagnosticCollections.push(collection)
         return collection
+      },
+      registerCodeActionsProvider: (selector: unknown, provider: unknown, metadata?: unknown) => {
+        const entry = { selector, provider, metadata }
+        codeActionProviders.push(entry)
+        return new Disposable(() => codeActionProviders.splice(codeActionProviders.indexOf(entry), 1))
       }
     },
     Disposable,
+    StatusBarAlignment,
+    CodeAction,
+    CodeActionKind,
     TreeItem,
     ThemeIcon,
     TreeItemCollapsibleState,
@@ -253,6 +303,25 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
     ColorThemeKind,
     window: {
       tabGroups: { all: tabGroups },
+      createStatusBarItem: (idOrAlignment?: string | number, alignment?: number, priority?: number) => {
+        const item = typeof idOrAlignment === 'string'
+          ? new StatusBarItemMock(idOrAlignment, alignment, priority)
+          : new StatusBarItemMock(undefined, idOrAlignment, alignment)
+        statusBarItems.push(item)
+        return item
+      },
+      showQuickPick: async (items: unknown[], opts?: unknown) => {
+        quickPickCalls.push({ items, options: opts })
+        return quickPickAnswers.length ? quickPickAnswers.shift() : undefined
+      },
+      showSaveDialog: async (opts?: unknown) => {
+        saveDialogCalls.push(opts)
+        return saveDialogAnswers.length ? saveDialogAnswers.shift() : undefined
+      },
+      showErrorMessage: async (message: string) => {
+        errors.push(message)
+        return undefined
+      },
       get activeColorTheme() {
         return activeColorTheme
       },
@@ -296,6 +365,11 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
       }
     },
     workspace: {
+      fs: {
+        writeFile: async (uri: Uri, content: Uint8Array) => {
+          writtenFiles.push({ uri, text: new TextDecoder().decode(content) })
+        }
+      },
       getConfiguration: (section?: string) => ({
         get: <T>(key: string, defaultValue?: T): T => {
           const fullKey = section ? `${section}.${key}` : key
@@ -378,7 +452,19 @@ export function createVsCodeMock(options: TestVscodeOptions = {}) {
     _panels: panels,
     _treeProviders: treeProviders,
     _documents: documents,
-    _workspaceStateData: workspaceStateData
+    _workspaceStateData: workspaceStateData,
+    _statusBarItems: statusBarItems,
+    _codeActionProviders: codeActionProviders,
+    _quickPickCalls: quickPickCalls,
+    _answerQuickPick(answer: unknown) {
+      quickPickAnswers.push(answer)
+    },
+    _saveDialogCalls: saveDialogCalls,
+    _answerSaveDialog(answer: Uri | undefined) {
+      saveDialogAnswers.push(answer)
+    },
+    _writtenFiles: writtenFiles,
+    _errors: errors
   }
 
   return vscode
