@@ -378,7 +378,7 @@ button.ghost:focus-visible {
   place-items: center;
 }
 
-.nucleus svg {
+.nucleus > svg {
   position: absolute;
   inset: 0;
   overflow: visible;
@@ -408,13 +408,23 @@ button.ghost:focus-visible {
 }
 
 .nucleus-mark {
-  position: relative;
-  display: grid;
-  place-items: center;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--vsc-amber) 16%, transparent), transparent 70%);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--vsc-amber) 16%, transparent), transparent 70%);
+}
+
+.nucleus-mark > .brand-mark {
+  position: static;
+  display: block;
+  flex: none;
+  margin: 0;
 }
 
 .nucleus--pulse .nucleus-orbit--outer {
