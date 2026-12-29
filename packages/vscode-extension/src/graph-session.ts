@@ -3,6 +3,7 @@ import type * as vscode from 'vscode'
 import type { Graph, ScanOutput } from '@atlasmith/engine'
 import { RuleDiagnostics } from './rule-diagnostics.js'
 import { COMMANDS, type GraphCommandMode } from './commands.js'
+import { markWalkthroughProgress, WALKTHROUGH_CONTEXT } from './walkthrough.js'
 import { ensureScanConsent, grantConsent, type ConsentStore } from './consent.js'
 import { createGraphPanel, type GraphPanel } from './graph-panel.js'
 import { copy } from './messages.js'
@@ -333,6 +334,9 @@ export class GraphSession {
 
   private setState(state: ViewerState): void {
     this.state = state
+    if (state.kind === 'graph' && state.mode === 'project' && !this.disposed) {
+      markWalkthroughProgress(this.deps.vscode, WALKTHROUGH_CONTEXT.projectGraphViewed)
+    }
     this.panel?.postState(state)
   }
 
@@ -371,6 +375,7 @@ export class GraphSession {
       this.diagnostics.update(current.folder, { graph: output.graph })
       this.lastHealth = summarizeHealth(output.graph, current.folder.uri.fsPath)
       this.deps.statusBar?.updated(this.lastHealth)
+      markWalkthroughProgress(this.deps.vscode, WALKTHROUGH_CONTEXT.scanCompleted)
       this.renderGraph(this.cache)
       if (this.lastSavedPath) {
         const savedPath = this.lastSavedPath

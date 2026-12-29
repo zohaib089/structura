@@ -4,7 +4,8 @@ export const COMMANDS = {
   showImpact: 'atlasmith.showImpact',
   toggleDuplicateWarnings: 'atlasmith.toggleDuplicateWarnings',
   guidedStart: 'atlasmith.guidedStart',
-  exportHealth: 'atlasmith.exportHealth'
+  exportHealth: 'atlasmith.exportHealth',
+  openWalkthrough: 'atlasmith.openWalkthrough'
 } as const
 
 export type CommandId = (typeof COMMANDS)[keyof typeof COMMANDS]
