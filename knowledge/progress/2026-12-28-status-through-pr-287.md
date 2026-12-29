@@ -4,6 +4,8 @@
 **Product name:** Atlasmith (the GitHub repo is still [zohaib089/structura](https://github.com/zohaib089/structura))  
 **`main` tip:** `86f8464` (merge of [#287](https://github.com/zohaib089/structura/pull/287))
 
+**Later status:** PRs #288–#294 are in [`2026-12-29-status-through-pr-294.md`](./2026-12-29-status-through-pr-294.md).
+
 This note follows [`2026-11-24-status-prs-110-122.md`](./2026-11-24-status-prs-110-122.md). It covers the 163 merged PRs from [#123](https://github.com/zohaib089/structura/pull/123) and [#125](https://github.com/zohaib089/structura/pull/125) (24 Nov) through #287 (28 Dec). An earlier note for PRs #126–#147 was written on branch `cursor/knowledge-dec12` but never landed on `main`; its facts are folded in here.
 
 ## What landed on main
