@@ -698,6 +698,16 @@ const migrations: Migration[] = [
       ALTER TABLE user_auth_events ADD CONSTRAINT user_auth_events_action_check
         CHECK (action IN ('auth.github_login', 'auth.google_login', 'auth.gitlab_login', 'auth.identity_linked'));
     `
+  },
+  {
+    version: '034_connected_accounts',
+    sql: `
+      ALTER TABLE user_identities ADD COLUMN IF NOT EXISTS provider_login TEXT;
+      ALTER TABLE user_identities ADD COLUMN IF NOT EXISTS provider_email TEXT;
+      ALTER TABLE user_auth_events DROP CONSTRAINT IF EXISTS user_auth_events_action_check;
+      ALTER TABLE user_auth_events ADD CONSTRAINT user_auth_events_action_check
+        CHECK (action IN ('auth.github_login', 'auth.google_login', 'auth.gitlab_login', 'auth.identity_linked', 'auth.identity_unlinked'));
+    `
   }
 ]
 

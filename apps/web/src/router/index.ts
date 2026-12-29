@@ -61,6 +61,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
           localizedDashboardRedirect('/w/pending', to.query, to.hash ?? '')
       },
       {
+        // Account linking callbacks return here without a locale or workspace.
+        path: '/dashboard/settings',
+        redirect: to =>
+          localizedDashboardRedirect('/w/pending/settings', to.query, to.hash ?? '')
+      },
+      {
         path: '/w/:workspace/:rest(.*)*',
         redirect: to =>
           localizedDashboardRedirect(to.path, to.query, to.hash ?? '')
@@ -107,6 +113,15 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         path: `${localePath}/dashboard`,
         redirect: to => ({
           path: `/${String(to.params.locale)}/w/pending`,
+          query: to.query,
+          hash: to.hash,
+          replace: true
+        })
+      },
+      {
+        path: `${localePath}/dashboard/settings`,
+        redirect: to => ({
+          path: `/${String(to.params.locale)}/w/pending/settings`,
           query: to.query,
           hash: to.hash,
           replace: true
