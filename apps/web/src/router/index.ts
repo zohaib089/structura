@@ -10,7 +10,7 @@ import {
   webLocaleDirection
 } from '../services/locale'
 import { encodeAuthRedirect, safeRedirectPath } from './redirect'
-import { preloadGithubLoginConfig, takeGithubSessionFailure, waitForGithubSession } from '../services/github-auth'
+import { getOAuthSessionFailure, preloadGithubLoginConfig, takeGithubSessionFailure, waitForGithubSession } from '../services/oauth-auth'
 
 const localePattern = WEB_LOCALES.map(locale => locale.tag).join('|')
 
@@ -242,7 +242,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
 
   appRouter.beforeEach(async () => {
     if (waitForGithubSession() && await takeGithubSessionFailure()) {
-      return { path: '/auth', query: { error: 'github_failed' }, replace: true }
+      return { path: '/auth', query: { error: getOAuthSessionFailure() }, replace: true }
     }
     return true
   })

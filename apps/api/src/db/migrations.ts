@@ -690,6 +690,14 @@ const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS user_auth_events_user_created_idx
         ON user_auth_events (user_id, created_at DESC, id DESC);
     `
+  },
+  {
+    version: '033_google_gitlab_auth_events',
+    sql: `
+      ALTER TABLE user_auth_events DROP CONSTRAINT IF EXISTS user_auth_events_action_check;
+      ALTER TABLE user_auth_events ADD CONSTRAINT user_auth_events_action_check
+        CHECK (action IN ('auth.github_login', 'auth.google_login', 'auth.gitlab_login', 'auth.identity_linked'));
+    `
   }
 ]
 

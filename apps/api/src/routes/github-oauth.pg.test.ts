@@ -113,7 +113,7 @@ const count = async (pool: pg.Pool, table: string) =>
 suite('github oauth: start redirect, PKCE cookie and public config', async () => {
   const h = await harness()
   try {
-    assert.deepEqual((await h.app.inject({ method: 'GET', url: '/api/auth/config' })).json(), { success: true, githubLogin: true })
+    assert.deepEqual((await h.app.inject({ method: 'GET', url: '/api/auth/config' })).json(), { success: true, githubLogin: true, googleLogin: false, gitlabLogin: false })
     const begun = await h.start('?return=%2Fw%2Facme%2Fscans')
     assert.equal(begun.res.statusCode, 302)
     const location = new URL(String(begun.res.headers.location))
@@ -219,7 +219,7 @@ suite('github oauth: disabled when credentials are missing', async () => {
   try {
     assert.equal((await h.app.inject({ method: 'GET', url: '/api/auth/github/start' })).statusCode, 404)
     assert.equal((await h.app.inject({ method: 'GET', url: '/api/auth/github/callback?code=x&state=y' })).statusCode, 404)
-    assert.deepEqual((await h.app.inject({ method: 'GET', url: '/api/auth/config' })).json(), { success: true, githubLogin: false })
+    assert.deepEqual((await h.app.inject({ method: 'GET', url: '/api/auth/config' })).json(), { success: true, githubLogin: false, googleLogin: false, gitlabLogin: false })
   } finally {
     await h.close()
   }
