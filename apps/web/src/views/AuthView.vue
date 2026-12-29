@@ -3,7 +3,8 @@ import { Mail } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthField from '../components/auth/AuthField.vue'
-import GithubLoginButton from '../components/auth/GithubLoginButton.vue'
+import OAuthLoginButton from '../components/auth/OAuthLoginButton.vue'
+import OAuthLoginButtons from '../components/auth/OAuthLoginButtons.vue'
 import AuthNav from '../components/auth/AuthNav.vue'
 import AuthShell from '../components/auth/AuthShell.vue'
 import InlineAlert from '../components/ui/InlineAlert.vue'
@@ -23,8 +24,8 @@ import {
   type AuthAccountType
 } from '../services/auth'
 import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
-import { githubLoginConfig, githubStartUrl, preloadGithubLoginConfig } from '../services/github-auth'
-import { githubErrorKey, type GithubAuthMessageKey } from '../services/github-auth-messages'
+import { githubLoginConfig, preloadGithubLoginConfig } from '../services/oauth-auth'
+import { oauthErrorKey, type OAuthAuthMessageKey } from '../services/oauth-auth-messages'
 
 type AuthView = 'login' | 'signup' | 'forgot-password' | 'reset-password' | 'verify-email' | 'otp' | 'delete-account'
 
@@ -55,9 +56,7 @@ const verificationSent = ref(false)
 const isSubmitting = ref(false)
 const formMessage = ref('')
 const formError = ref('')
-const githubError = ref<GithubAuthMessageKey | null>(null)
-const githubEnabled = computed(() => githubLoginConfig.value === true)
-const githubHref = computed(() => githubStartUrl(routeLocale.value, route.query.redirect, route.query.invitation))
+const githubError = ref<OAuthAuthMessageKey | null>(null)
 
 if (githubLoginConfig.value === null) void preloadGithubLoginConfig()
 
@@ -120,7 +119,7 @@ watch(
   () => route.query.error,
   (error) => {
     if (error === undefined) return
-    githubError.value = githubErrorKey(error)
+    githubError.value = oauthErrorKey(error)
     const url = new URL(window.location.href)
     url.searchParams.delete('error')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
@@ -407,7 +406,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       variant="error"
       data-testid="github-auth-error"
     >
-      <GithubLoginButton :locale="routeLocale" :error-key="githubError" />
+      <OAuthLoginButton :locale="routeLocale" :error-key="githubError" />
     </InlineAlert>
 
     <form v-if="activeView === 'login'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
@@ -453,7 +452,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         <span>{{ coreMessages.emailCodeSignIn }}</span>
       </button>
 
-      <GithubLoginButton v-if="githubEnabled" :locale="routeLocale" :href="githubHref" />
+      <OAuthLoginButtons :locale="routeLocale" :redirect="route.query.redirect" :invitation="route.query.invitation" />
 
       <p class="meta-copy">
         {{ coreMessages.teamAccessPrompt }}
@@ -512,7 +511,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.creatingAccount : accountType === 'enterprise' ? coreMessages.createEnterpriseAccount : coreMessages.createPersonalAccount }}</span>
       </button>
-      <GithubLoginButton v-if="githubEnabled" :locale="routeLocale" :href="githubHref" />
+      <OAuthLoginButtons :locale="routeLocale" :redirect="route.query.redirect" :invitation="route.query.invitation" />
     </form>
 
     <form v-else-if="activeView === 'forgot-password'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">

@@ -1,4 +1,4 @@
 // Run before the router reads the initial URL.
-import { consumeGithubSession } from './services/github-auth'
+import { consumeOAuthSession } from './services/oauth-auth'
 
-consumeGithubSession()
+consumeOAuthSession()
