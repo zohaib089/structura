@@ -562,7 +562,11 @@ test('Cluster and Matrix support Urdu RTL in a narrow short pane', async ({ page
   expect(bounds.pageScroll).toBe(0)
 });
 
-test('Cluster and Matrix scale to 78 files and more than 1000 links', async ({ page }) => {
+type LargeGraphStyle = 'cluster' | 'matrix' | 'chord' | 'flow'
+
+// Each large-graph test opens directly in the style under test, avoiding an extra
+// render of the default Radial layout and giving every style its own time budget.
+async function withLargeGraph(page: Page, style: LargeGraphStyle, run: (paths: string[]) => Promise<void>) {
   const originalNodes = graph.nodes, originalEdges = graph.edges, originalSummary = graph.summary, originalArchitecture = graph.architecture
   const template = originalNodes.find((n: { kind: string }) => n.kind === 'file')
   const edgeTemplate = originalEdges.find((edge: { type: string }) => edge.type === 'imports')
@@ -578,13 +582,28 @@ test('Cluster and Matrix scale to 78 files and more than 1000 links', async ({ p
   graph.summary = { nodes: 78, edges: 1357, files: 78 }
   delete graph.architecture
   try {
+    await page.addInitScript(initial => localStorage.setItem('atlasmith.viewer.graphStyle', initial), style)
     await openWorkspace(page)
-    await choose(page, 'cluster')
+    await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-layout', style)
+    await run(paths)
+  } finally {
+    graph.nodes = originalNodes
+    graph.edges = originalEdges
+    graph.summary = originalSummary
+    graph.architecture = originalArchitecture
+  }
+}
+
+test('Cluster scales to 78 files and more than 1000 links', async ({ page }) => {
+  await withLargeGraph(page, 'cluster', async () => {
     await expect(page.getByTestId('graph-edge-cap-notice')).toBeVisible()
     expect(await page.locator('.vue-flow__edge').count()).toBeLessThanOrEqual(1000)
     await expect(page.getByTestId('graph-cluster')).toHaveCount(7)
+  })
+});
 
-    await choose(page, 'matrix')
+test('Matrix scales to 78 files and more than 1000 links', async ({ page }) => {
+  await withLargeGraph(page, 'matrix', async paths => {
     await expect(page.getByTestId('matrix-mode-groups')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('matrix-row')).toHaveCount(7)
     await page.getByTestId('matrix-mode-files').click()
@@ -606,12 +625,7 @@ test('Cluster and Matrix scale to 78 files and more than 1000 links', async ({ p
 
     await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
     await expect(page.locator('.mx-row-head.is-selected [data-id="file:src/main.ts"]')).toBeInViewport()
-  } finally {
-    graph.nodes = originalNodes
-    graph.edges = originalEdges
-    graph.summary = originalSummary
-    graph.architecture = originalArchitecture
-  }
+  })
 });
 
 async function pr3Shot(page: Page, name: string) {
@@ -799,36 +813,16 @@ test('Chord and Flow support Urdu RTL and the eight-item picker on a short pane'
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 });
 
-test('Chord and Flow cap edges on 78 files and more than 1000 links', async ({ page }) => {
-  const originalNodes = graph.nodes, originalEdges = graph.edges, originalSummary = graph.summary, originalArchitecture = graph.architecture
-  const template = originalNodes.find((n: { kind: string }) => n.kind === 'file')
-  const edgeTemplate = originalEdges.find((edge: { type: string }) => edge.type === 'imports')
-  const folders = ['api', 'components', 'services', 'stores', 'utils', 'views']
-  const paths = Array.from({ length: 78 }, (_, i) => i === 0 ? 'src/main.ts' : 'src/' + folders[i % 6] + '/file-' + String(i).padStart(2, '0') + '.ts')
-  graph.nodes = paths.map(path => ({ ...template, id: 'file:' + path, path, label: path.split('/').pop(), module: undefined }))
-  graph.edges = []
-  for (let step = 1; step < 78 && graph.edges.length < 1357; step++) {
-    for (let i = 0; i < 78 && graph.edges.length < 1357; i++) {
-      graph.edges.push({ ...edgeTemplate, source: 'file:' + paths[i], target: 'file:' + paths[(i + step) % 78] })
-    }
-  }
-  graph.summary = { nodes: 78, edges: 1357, files: 78 }
-  delete graph.architecture
-  try {
-    await openWorkspace(page)
-    for (const style of ['chord', 'flow']) {
-      await choose(page, style)
+for (const style of ['chord', 'flow'] as const) {
+  const title = style === 'chord' ? 'Chord' : 'Flow'
+  test(title + ' caps edges on 78 files and more than 1000 links', async ({ page }) => {
+    await withLargeGraph(page, style, async () => {
       await expect(page.getByTestId('graph-edge-cap-notice')).toBeVisible()
       const count = await page.locator('.vue-flow__edge').count()
       expect(count).toBeGreaterThan(0)
       expect(count).toBeLessThanOrEqual(1000)
       await page.getByTestId('workspace-inspector').getByTestId('inspector-show-on-map').first().click()
       await expect(page.locator('.style-node[data-node-id="file:src/main.ts"]')).toBeInViewport()
-    }
-  } finally {
-    graph.nodes = originalNodes
-    graph.edges = originalEdges
-    graph.summary = originalSummary
-    graph.architecture = originalArchitecture
-  }
-});
+    })
+  });
+}
