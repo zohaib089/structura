@@ -25,6 +25,10 @@ Works in VS Code, Cursor and VSCodium (version 1.101 or newer).
 - **Health in the status bar.** The status bar shows your project's health after each scan, for example `Atlasmith: 96/100` or `Atlasmith: 2 breaks · 1 cycle`. The score starts at 100, drops by 5 for each rule break and by 3 for each circular dependency, and never goes below 0. Hover over it for the file, link, rule break and cycle counts. Click it to open the project graph.
 - **Export project health.** Run **Atlasmith: Export project health (CSV / JSON)** to save the latest scan's health summary as a CSV or JSON file. The export is created on your computer only. If nothing has been scanned yet, Atlasmith offers to scan first.
 
+## Getting started
+
+Atlasmith opens a short four-step walkthrough the first time it starts. It covers scanning your project, choosing a graph style, reviewing problems and health, and exporting health. To open it again, run **Atlasmith: Open Walkthrough** from the Command Palette.
+
 ## Before the first scan
 
 Atlasmith asks your permission before it reads a folder for the first time. It remembers your answer for that folder.

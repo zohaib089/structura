@@ -8,6 +8,7 @@ import { exportHealth } from './health-export.js'
 import { RuleDiagnostics } from './rule-diagnostics.js'
 import { HealthStatusBar } from './status-bar.js'
 import { COMMANDS } from './commands.js'
+import { markWalkthroughProgress, registerWalkthrough, WALKTHROUGH_CONTEXT } from './walkthrough.js'
 import { engineScanner } from './workspace-scan.js'
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -23,9 +24,12 @@ export function activate(context: vscode.ExtensionContext): void {
   })
   context.subscriptions.push(diagnostics, diagnostics.collection, vscode.workspace.onDidChangeWorkspaceFolders((event) => {
     session.workspaceFoldersChanged(event)
-  }), session, registerGraphView(vscode), ...registerCommands(session, vscode), ...registerInvalidation(session, vscode), ...registerThemeSync(session, vscode), ...registerGuidedStart(vscode), registerDiagnosticActions(vscode), vscode.commands.registerCommand(COMMANDS.exportHealth, () => exportHealth(vscode, {
+  }), session, registerGraphView(vscode), ...registerCommands(session, vscode), ...registerInvalidation(session, vscode), ...registerThemeSync(session, vscode), ...registerGuidedStart(vscode), ...registerWalkthrough(vscode, context), registerDiagnosticActions(vscode), vscode.commands.registerCommand(COMMANDS.exportHealth, () => exportHealth(vscode, {
     latest: () => session.latestHealth(),
     scan: () => session.scanForHealth()
+  }).then((outcome) => {
+    if (outcome === 'saved') markWalkthroughProgress(vscode, WALKTHROUGH_CONTEXT.healthExported)
+    return outcome
   })), statusBar)
 }
 

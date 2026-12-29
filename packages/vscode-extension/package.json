@@ -70,6 +70,10 @@
       {
         "command": "atlasmith.exportHealth",
         "title": "Atlasmith: Export project health (CSV / JSON)"
+      },
+      {
+        "command": "atlasmith.openWalkthrough",
+        "title": "Atlasmith: Open Walkthrough"
       }
     ],
     "menus": {
@@ -107,7 +111,66 @@
           "description": "Warn after saving a file when its symbols look similar to existing functionality elsewhere in the workspace."
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "gettingStarted",
+        "title": "Get started with Atlasmith",
+        "description": "Map your project, explore its connections, and check its health. Everything stays on your computer.",
+        "steps": [
+          {
+            "id": "scan",
+            "title": "Scan this project locally",
+            "description": "Atlasmith maps which files use which, entirely on your computer. It asks for your permission before reading a folder for the first time, and nothing is uploaded.\n[Scan project locally](command:atlasmith.showProjectGraph)",
+            "media": {
+              "svg": "media/walkthrough/01-scan.svg",
+              "altText": "Project files scanned on this computer into a connected map"
+            },
+            "completionEvents": [
+              "onContext:atlasmith.scanCompleted"
+            ]
+          },
+          {
+            "id": "graph",
+            "title": "Open the Project Graph and pick a graph style",
+            "description": "Open the whole project, or map just the file you are working on. Use the **Graph style** menu in the graph toolbar to choose one of eight styles: Radial, Linear, Layered, Folder Tree, Cluster, Matrix, Circular / Chord, and Flow / Sequence.\n[Open Project Graph](command:atlasmith.showProjectGraph)\n[Show graph for this file](command:atlasmith.showFileGraph)",
+            "media": {
+              "svg": "media/walkthrough/02-graph.svg",
+              "altText": "A project graph with icons next to the eight graph styles"
+            },
+            "completionEvents": [
+              "onContext:atlasmith.projectGraphViewed",
+              "onCommand:atlasmith.showFileGraph"
+            ]
+          },
+          {
+            "id": "health",
+            "title": "Review problems and project health",
+            "description": "Architecture rule breaks and circular dependencies appear in the **Problems** panel, marked as coming from Atlasmith. Open the lightbulb on an affected file to see it in the graph. The Atlasmith health indicator in the status bar sums up the latest scan; hover over it for details.\n[Show graph for this file](command:atlasmith.showFileGraph)\n[Open Problems panel](command:workbench.action.problems.show)",
+            "media": {
+              "svg": "media/walkthrough/03-health.svg",
+              "altText": "Problems panel listing a rule break and a circular dependency, with a health indicator in the status bar"
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.problems.show",
+              "onView:workbench.panel.markers.view"
+            ]
+          },
+          {
+            "id": "export",
+            "title": "Export project health",
+            "description": "Save the latest scan's health summary as **CSV** for a spreadsheet or **JSON** for other tools. Atlasmith creates the file on your computer. If you have not scanned yet, it offers to scan first.\n[Export health (CSV / JSON)](command:atlasmith.exportHealth)",
+            "media": {
+              "svg": "media/walkthrough/04-export.svg",
+              "altText": "Project health summary saved locally as a CSV or JSON file"
+            },
+            "completionEvents": [
+              "onContext:atlasmith.healthExported"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "npm run build:host && npm run build:webview",
