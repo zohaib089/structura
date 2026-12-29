@@ -66,6 +66,10 @@
       {
         "command": "atlasmith.guidedStart",
         "title": "Atlasmith: Guided Project Setup"
+      },
+      {
+        "command": "atlasmith.exportHealth",
+        "title": "Atlasmith: Export project health (CSV / JSON)"
       }
     ],
     "menus": {

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import BrandMark from '../../../apps/web/src/components/brand/BrandMark.vue'
 import ViewerApp from '../../../apps/web/src/viewer/ViewerApp.vue'
 import type { GraphDocument } from '../../../apps/web/src/viewer/graph-types'
+import type { GraphLayout } from '../../../apps/web/src/viewer/overview'
 import { shellThemeFromClasses } from '../src/theme-kind'
 import { isHostToWebviewMessage, type ViewerState } from '../src/protocol'
 import { getVsCodeApi } from './vscode-api'
@@ -18,6 +19,40 @@ const panelPrefs = {
   write: (collapsed: boolean) => {
     const prev = (vscode?.getState() as Record<string, unknown> | undefined) ?? {}
     vscode?.setState({ ...prev, panelCollapsed: collapsed })
+  }
+}
+
+const GRAPH_STYLES: readonly GraphLayout[] = ['radial', 'linear', 'layered', 'tree', 'cluster', 'matrix', 'chord', 'flow']
+const STYLE_STORAGE_KEY = 'atlasmith.graphStyle'
+
+function isGraphStyle(value: unknown): value is GraphLayout {
+  return typeof value === 'string' && (GRAPH_STYLES as readonly string[]).includes(value)
+}
+
+function readLocalStyle(): GraphLayout | null {
+  try {
+    const saved = window.localStorage?.getItem(STYLE_STORAGE_KEY)
+    return isGraphStyle(saved) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+// The chosen graph style is kept in VS Code's webview state (survives hide/show/reload) and in
+// localStorage as a fallback for hosts without webview state.
+const layoutPrefs = {
+  read: (): GraphLayout | null => {
+    const saved = (vscode?.getState() as { graphStyle?: unknown } | undefined)?.graphStyle
+    return isGraphStyle(saved) ? saved : readLocalStyle()
+  },
+  write: (layout: GraphLayout) => {
+    const prev = (vscode?.getState() as Record<string, unknown> | undefined) ?? {}
+    vscode?.setState({ ...prev, graphStyle: layout })
+    try {
+      window.localStorage?.setItem(STYLE_STORAGE_KEY, layout)
+    } catch {
+      // Storage can be unavailable; webview state still remembers the choice.
+    }
   }
 }
 const state = ref<ViewerState>({ kind: 'loading' })
@@ -107,6 +142,7 @@ watch(
       v-if="state.kind === 'graph' && graphDocument"
       embedded
       :panel-prefs="panelPrefs"
+      :layout-prefs="layoutPrefs"
       :auto-collapse-below="1180"
       :shell-theme="shellTheme"
       :graph-document="graphDocument"
@@ -125,40 +161,56 @@ watch(
       @show-impact="showImpact"
     />
 
-    <div v-else class="state-screen" role="status">
-      <BrandMark :size="48" />
-      <template v-if="state.kind === 'empty-folder'">
-        <h1>{{ copy.emptyFolderTitle }}</h1>
-        <p>{{ copy.emptyFolderBody }}</p>
-        <button type="button" class="primary" @click="openFolder">{{ copy.emptyFolderAction }}</button>
-      </template>
-      <template v-else-if="state.kind === 'empty-file'">
-        <h1>{{ copy.emptyFileTitle }}</h1>
-        <p>{{ copy.emptyFileBody }}</p>
-      </template>
-      <template v-else-if="state.kind === 'declined'">
-        <h1>{{ copy.declinedTitle }}</h1>
-        <p>{{ copy.declinedBody }}</p>
-        <button type="button" class="primary" @click="scan">{{ copy.declinedAction }}</button>
-      </template>
-      <template v-else-if="state.kind === 'loading'">
-        <h1>{{ state.message || copy.loadingTitle }}</h1>
-        <p>{{ copy.loadingBody }}</p>
-        <div class="spinner" aria-hidden="true"></div>
-      </template>
-      <template v-else-if="state.kind === 'error'">
-        <h1>{{ copy.errorTitle }}</h1>
-        <p>{{ state.message }}</p>
-        <button type="button" class="primary" @click="scan">{{ copy.errorRetry }}</button>
-      </template>
-      <template v-else-if="state.kind === 'file-missing'">
-        <h1>{{ copy.fileMissingTitle }}</h1>
-        <p>{{ copy.fileMissingBody(state.path) }}</p>
-        <div class="actions">
-          <button type="button" class="primary" @click="showProject">{{ copy.fileMissingShowProject }}</button>
-          <button type="button" class="ghost" @click="scan">{{ copy.fileMissingRetry }}</button>
+    <div v-else class="state-screen" role="status" :data-state="state.kind">
+      <section class="state-card" :aria-busy="state.kind === 'loading' ? 'true' : undefined">
+        <div class="nucleus" :class="{ 'nucleus--pulse': state.kind === 'loading', 'nucleus--alert': state.kind === 'error' || state.kind === 'file-missing' }" aria-hidden="true">
+          <svg viewBox="0 0 96 96" width="84" height="84" focusable="false">
+            <circle class="nucleus-orbit nucleus-orbit--outer" cx="48" cy="48" r="42" />
+            <circle class="nucleus-orbit nucleus-orbit--inner" cx="48" cy="48" r="32" />
+            <circle class="nucleus-node" cx="48" cy="6" r="3.2" />
+            <circle class="nucleus-node" cx="86" cy="62" r="2.6" />
+            <circle class="nucleus-node" cx="14" cy="66" r="2.6" />
+          </svg>
+          <span class="nucleus-mark"><BrandMark :size="40" /></span>
         </div>
-      </template>
+        <template v-if="state.kind === 'empty-folder'">
+          <h1>{{ copy.emptyFolderTitle }}</h1>
+          <p>{{ copy.emptyFolderBody }}</p>
+          <div class="actions">
+            <button type="button" class="primary" @click="openFolder">{{ copy.emptyFolderAction }}</button>
+          </div>
+        </template>
+        <template v-else-if="state.kind === 'empty-file'">
+          <h1>{{ copy.emptyFileTitle }}</h1>
+          <p>{{ copy.emptyFileBody }}</p>
+        </template>
+        <template v-else-if="state.kind === 'declined'">
+          <h1>{{ copy.declinedTitle }}</h1>
+          <p>{{ copy.declinedBody }}</p>
+          <div class="actions">
+            <button type="button" class="primary" @click="scan">{{ copy.declinedAction }}</button>
+          </div>
+        </template>
+        <template v-else-if="state.kind === 'loading'">
+          <h1>{{ state.message || copy.loadingTitle }}</h1>
+          <p>{{ copy.loadingBody }}</p>
+        </template>
+        <template v-else-if="state.kind === 'error'">
+          <h1>{{ copy.errorTitle }}</h1>
+          <p>{{ state.message }}</p>
+          <div class="actions">
+            <button type="button" class="primary" @click="scan">{{ copy.errorRetry }}</button>
+          </div>
+        </template>
+        <template v-else-if="state.kind === 'file-missing'">
+          <h1>{{ copy.fileMissingTitle }}</h1>
+          <p>{{ copy.fileMissingBody(state.path) }}</p>
+          <div class="actions">
+            <button type="button" class="primary" @click="showProject">{{ copy.fileMissingShowProject }}</button>
+            <button type="button" class="ghost" @click="scan">{{ copy.fileMissingRetry }}</button>
+          </div>
+        </template>
+      </section>
     </div>
   </div>
 </template>
@@ -182,17 +234,41 @@ body,
 
 body {
   overflow: hidden;
-  background: var(--color-canvas, #07111f);
-  color: var(--color-text-primary, #f4efe4);
+  background: var(--vsc-obsidian, #0b0d10);
+  color: var(--color-text-primary, #e6e8eb);
   font-family: var(--font-family-sans, "Source Sans 3", "Segoe UI", sans-serif);
 }
 
+/* Redesign v2 frosted-obsidian shell: obsidian base with a soft sapphire glow at the top and a
+   faint warm amber glow at the lower edge. */
 .extension-app {
+  --vsc-obsidian: #0b0d10;
+  --vsc-glass: linear-gradient(145deg, rgb(29 39 57 / 0.78), rgb(12 16 24 / 0.84) 48%, rgb(9 12 18 / 0.9));
+  --vsc-edge: rgb(164 190 230 / 0.18);
+  --vsc-edge-strong: rgb(164 190 230 / 0.34);
+  --vsc-specular: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 24px 60px rgb(0 0 0 / 0.42), 0 2px 8px rgb(0 0 0 / 0.28);
+  --vsc-amber: #e0a040;
+  --vsc-on-amber: #1a1203;
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(60% 70% at 50% 48%, color-mix(in srgb, var(--color-brand-navy, #102a43) 28%, transparent) 0%, transparent 72%),
-    var(--color-canvas, #07111f);
+    radial-gradient(ellipse 70% 55% at 50% -10%, rgb(27 61 119 / 0.42), transparent 75%),
+    radial-gradient(ellipse 45% 40% at 100% 100%, rgb(224 160 64 / 0.08), transparent 72%),
+    var(--vsc-obsidian);
+}
+
+:root[data-theme='light'] .extension-app {
+  --vsc-obsidian: #f7f5f0;
+  --vsc-glass: linear-gradient(145deg, rgb(255 255 255 / 0.92), rgb(255 253 248 / 0.86) 48%, rgb(248 245 238 / 0.92));
+  --vsc-edge: rgb(71 85 105 / 0.18);
+  --vsc-edge-strong: rgb(71 85 105 / 0.34);
+  --vsc-specular: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 20px 48px rgb(28 37 51 / 0.12), 0 2px 6px rgb(28 37 51 / 0.06);
+  --vsc-amber: #b87516;
+  --vsc-on-amber: #ffffff;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -10%, rgb(117 158 218 / 0.2), transparent 75%),
+    radial-gradient(ellipse 45% 40% at 100% 100%, rgb(224 160 64 / 0.1), transparent 72%),
+    var(--vsc-obsidian);
 }
 
 .extension-app .viewer.viewer-embedded {
@@ -205,75 +281,214 @@ body {
 
 .state-screen {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  align-items: flex-start;
-  gap: 0.75rem;
-  max-width: 36rem;
-  margin: auto;
-  padding: 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: clamp(0.75rem, 4vw, 2rem);
+  overflow: auto;
 }
 
-.state-screen h1 {
-  margin: 0;
-  font-size: 1.35rem;
-  line-height: 1.3;
-  color: var(--color-text-primary, #f4efe4);
+.state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.7rem;
+  width: min(100%, 30rem);
+  padding: clamp(1.25rem, 4vw, 2.25rem) clamp(1rem, 4vw, 2.25rem);
+  border: 1px solid var(--vsc-edge);
+  border-radius: 1.1rem;
+  background: var(--vsc-glass);
+  box-shadow: var(--vsc-specular);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  backdrop-filter: blur(20px) saturate(120%);
+  color: var(--color-text-primary, #e6e8eb);
 }
 
-.state-screen p {
+.state-card h1 {
+  margin: 0.35rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--color-text-primary, #e6e8eb);
+  overflow-wrap: anywhere;
+}
+
+.state-card p {
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.45;
-  color: var(--color-text-secondary, #c9c1b2);
+  max-width: 26rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: var(--color-text-secondary, #c3c8d0);
+  overflow-wrap: anywhere;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.5rem;
+  margin-top: 0.45rem;
 }
 
 button.primary,
 button.ghost {
-  margin-top: 0.5rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: 0.4rem;
+  min-height: 2.1rem;
+  padding: 0.45rem 1rem;
+  border-radius: 0.55rem;
   font: inherit;
+  font-weight: 600;
+  line-height: 1.4;
   cursor: pointer;
+  transition: filter 160ms ease, background-color 160ms ease;
 }
 
 button.primary {
-  border: 1px solid var(--button-primary-border, #d4a017);
-  background: var(--button-primary-bg, #d4a017);
-  color: var(--button-primary-fg, #07111f);
+  border: 1px solid color-mix(in srgb, var(--vsc-amber) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vsc-amber) 92%, #fff), var(--vsc-amber));
+  color: var(--vsc-on-amber);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 18px color-mix(in srgb, var(--vsc-amber) 22%, transparent);
+}
+
+button.primary:hover {
+  filter: brightness(1.07);
 }
 
 button.ghost {
-  border: 1px solid var(--color-border, #3a4a5c);
-  background: transparent;
-  color: var(--color-text-primary, #f4efe4);
+  border: 1px solid var(--vsc-edge-strong);
+  background: rgb(255 255 255 / 0.04);
+  color: var(--color-text-primary, #e6e8eb);
 }
 
-.spinner {
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-top: 0.5rem;
-  border: 2px solid color-mix(in srgb, var(--color-brand-amber, #d4a017) 30%, transparent);
-  border-top-color: var(--color-brand-amber, #d4a017);
+button.primary:focus-visible,
+button.ghost:focus-visible {
+  outline: 2px solid var(--vsc-amber);
+  outline-offset: 2px;
+}
+
+/* Living Nucleus: concentric orbit rings with small satellites around the brand mark. */
+.nucleus {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+}
+
+.nucleus > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.nucleus-orbit {
+  fill: none;
+  stroke: var(--vsc-edge-strong);
+  stroke-width: 1;
+}
+
+.nucleus-orbit--outer {
+  stroke-dasharray: 3 7;
+  transform-origin: 48px 48px;
+}
+
+.nucleus-orbit--inner {
+  stroke: color-mix(in srgb, var(--vsc-amber) 45%, transparent);
+}
+
+.nucleus-node {
+  fill: var(--vsc-amber);
+}
+
+.nucleus--alert .nucleus-node {
+  fill: var(--color-danger, #ff6b6b);
+}
+
+.nucleus-mark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  animation: atlasmith-spin 0.8s linear infinite;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--vsc-amber) 16%, transparent), transparent 70%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
+.nucleus-mark > .brand-mark {
+  position: static;
+  display: block;
+  flex: none;
+  margin: 0;
+}
+
+.nucleus--pulse .nucleus-orbit--outer {
+  animation: atlasmith-orbit 14s linear infinite;
+}
+
+.nucleus--pulse .nucleus-mark {
+  animation: atlasmith-breathe 2.6s ease-in-out infinite;
+}
+
+.nucleus--pulse::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--vsc-amber) 55%, transparent);
+  animation: atlasmith-halo 2.6s ease-out infinite;
+}
+
+@keyframes atlasmith-orbit {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@keyframes atlasmith-spin {
-  to {
-    transform: rotate(360deg);
+@keyframes atlasmith-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes atlasmith-halo {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nucleus--pulse .nucleus-orbit--outer,
+  .nucleus--pulse .nucleus-mark,
+  .nucleus--pulse::after {
+    animation: none;
+  }
+
+  button.primary,
+  button.ghost {
+    transition: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .state-card h1 {
+    font-size: 1.05rem;
   }
 }
 </style>

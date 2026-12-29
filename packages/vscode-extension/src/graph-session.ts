@@ -15,6 +15,7 @@ import {
 import { buildImpactAlert } from './impact-alert.js'
 import { type Scanner } from './workspace-scan.js'
 import { resolveWorkspaceRef, toRelativePath, type WorkspaceRef } from './workspace-paths.js'
+import { summarizeHealth, type LocalHealthSummary } from './health-summary.js'
 
 export interface SessionDeps {
   vscode: typeof vscode
@@ -23,6 +24,15 @@ export interface SessionDeps {
   scanner: Scanner
   diagnostics?: RuleDiagnostics
   duplicateMuteStore?: DuplicateWarningMuteStore
+  /** Live status bar health pill (optional). */
+  statusBar?: HealthStatusSink
+}
+
+export interface HealthStatusSink {
+  scanning(): void
+  updated(health: LocalHealthSummary): void
+  failed(): void
+  cleared(): void
 }
 
 interface CachedScan {
@@ -48,6 +58,8 @@ export class GraphSession {
   private readonly diagnostics: RuleDiagnostics
   private diagnosticRoot: string | undefined
   private disposed = false
+  /** Health of the latest successful scan; kept when the graph cache is dropped after edits. */
+  private lastHealth: LocalHealthSummary | undefined
   /** Delay after a save before the open graph refreshes (several quick saves → one scan). */
   static readonly SAVE_REFRESH_MS = 800
 
@@ -174,6 +186,8 @@ export class GraphSession {
     if (this.refreshTimer) clearTimeout(this.refreshTimer)
     this.inflight?.abort()
     this.diagnostics.dispose()
+    this.lastHealth = undefined
+    this.deps.statusBar?.cleared()
     this.panel?.dispose()
     this.panel = undefined
   }
@@ -194,6 +208,8 @@ export class GraphSession {
     this.impactPath = undefined
     this.lastSavedPath = undefined
     this.diagnostics.clear()
+    this.lastHealth = undefined
+    this.deps.statusBar?.cleared()
     this.panel?.postBusy(false)
     this.setState({ kind: 'empty-folder' })
   }
@@ -205,8 +221,14 @@ export class GraphSession {
       this.inflight = undefined
       this.cache = undefined
       this.diagnostics.clear()
+      this.lastHealth = undefined
+      this.deps.statusBar?.cleared()
     }
-    if (!root) this.diagnostics.clear()
+    if (!root) {
+      this.diagnostics.clear()
+      this.lastHealth = undefined
+      this.deps.statusBar?.cleared()
+    }
     this.diagnosticRoot = root
   }
 
@@ -246,6 +268,28 @@ export class GraphSession {
       this.state = { ...this.state, theme }
     }
     this.panel?.postTheme(theme)
+  }
+
+  /** Health of the latest successful scan of the current workspace, if any. */
+  latestHealth(): LocalHealthSummary | null {
+    return this.lastHealth ?? null
+  }
+
+  /** Scan the current workspace for the health export when nothing has been scanned yet. */
+  async scanForHealth(): Promise<void> {
+    await this.show('project')
+  }
+
+  /** Open the file graph for a specific file (from a Problems Panel lightbulb action). */
+  async showFileAt(uri: vscode.Uri): Promise<void> {
+    if (uri && typeof uri.fsPath === 'string') {
+      try {
+        await this.deps.vscode.window.showTextDocument(uri, { preview: false })
+      } catch {
+        // Fall back to whatever file is active.
+      }
+    }
+    await this.show('file')
   }
 
   getState(): ViewerState {
@@ -312,6 +356,7 @@ export class GraphSession {
     // Quiet refresh: keep the graph on screen and spin the Scan again button instead.
     if (options.quiet) this.panel?.postBusy(true)
     else this.setState({ kind: 'loading', message: copy('loadingTitle') })
+    this.deps.statusBar?.scanning()
 
     try {
       const storage = this.deps.context.storageUri ?? this.deps.context.globalStorageUri
@@ -324,6 +369,8 @@ export class GraphSession {
       if (abort.signal.aborted || this.disposed) return
       this.cache = { root: current.folder.uri.fsPath, output, graph: output.graph }
       this.diagnostics.update(current.folder, { graph: output.graph })
+      this.lastHealth = summarizeHealth(output.graph, current.folder.uri.fsPath)
+      this.deps.statusBar?.updated(this.lastHealth)
       this.renderGraph(this.cache)
       if (this.lastSavedPath) {
         const savedPath = this.lastSavedPath
@@ -332,6 +379,7 @@ export class GraphSession {
       }
     } catch (cause) {
       if (abort.signal.aborted) return
+      this.deps.statusBar?.failed()
       const message = cause instanceof Error && cause.message.trim() ? cause.message : copy('errorTitle')
       if (options.quiet) void this.deps.vscode.window.showWarningMessage?.(`${copy('refreshFailed')} ${message}`)
       else this.setState({ kind: 'error', message })
@@ -400,7 +448,11 @@ export function registerThemeSync(session: GraphSession, vs: typeof vscode): vsc
 
 export function registerCommands(session: GraphSession, vs: typeof vscode): vscode.Disposable[] {
   return [
-    vs.commands.registerCommand(COMMANDS.showFileGraph, () => session.show('file')),
+    vs.commands.registerCommand(COMMANDS.showFileGraph, (uri?: unknown) =>
+      uri && typeof uri === 'object' && typeof (uri as vscode.Uri).fsPath === 'string'
+        ? session.showFileAt(uri as vscode.Uri)
+        : session.show('file')
+    ),
     vs.commands.registerCommand(COMMANDS.showProjectGraph, () => session.show('project')),
     vs.commands.registerCommand(COMMANDS.showImpact, () => session.requestImpact()),
     vs.commands.registerCommand(COMMANDS.toggleDuplicateWarnings, () => session.toggleDuplicateWarnings())
