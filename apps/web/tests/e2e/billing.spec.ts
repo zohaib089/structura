@@ -203,7 +203,8 @@ test('owner starts Pro checkout with the annual toggle and is sent to Stripe', a
   expect(calls.checkout[0]).not.toHaveProperty('seats')
   expect(String(calls.checkout[0].successUrl)).toMatch(/\/en\/pricing\?checkout=success&workspace=workspace-1$/)
   expect(String(calls.checkout[0].cancelUrl)).toMatch(/\/en\/pricing\?checkout=canceled&workspace=workspace-1$/)
-  expect(await billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
+  // The mock records the checkout request before sending its response; wait for the app to navigate.
+  await expect.poll(() => billingUrls(page)).toEqual(['https://checkout.stripe.com/c/pay/cs_test_e2e'])
 })
 
 test('Team checkout sends monthly interval and seats capped at 500', async ({ page }) => {
