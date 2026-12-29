@@ -6,6 +6,15 @@ import { githubMessages, type GithubAuthMessageKey } from '../../src/services/gi
 const shotsDir = process.env.GITHUB_LOGIN_SHOTS
 const workspaceId = '11111111-1111-4111-8111-111111111111'
 const token = 'e2e-github-session-token'
+const profile = {
+  id: '22222222-2222-4222-8222-222222222222',
+  fullName: 'Octo Cat',
+  email: 'octo@example.test',
+  company: 'Acme Engineering',
+  accountType: 'enterprise',
+  verified: true,
+  createdAt: '2026-01-01T00:00:00.000Z'
+}
 
 test.use({
   viewport: { width: 1440, height: 900 },
@@ -22,6 +31,12 @@ async function mockApi(page: Page, config: boolean | 'error' = true, theme: 'dar
     if (url.pathname === '/api/auth/config') {
       if (config === 'error') return route.abort()
       return route.fulfill({ json: { success: true, githubLogin: config } })
+    }
+    if (url.pathname === '/api/auth/me') {
+      if (route.request().method() !== 'GET' || route.request().headers().authorization !== 'Bearer ' + token) {
+        return route.fulfill({ status: 401, json: { success: false, message: 'An active session is required.' } })
+      }
+      return route.fulfill({ json: { success: true, user: profile } })
     }
     if (url.pathname === '/api/auth/github/start') {
       const destination = new URL(url.searchParams.get('return') || '/dashboard', url.origin)
@@ -125,6 +140,10 @@ test('GitHub sign-in stores the session, clears the fragment, and lands on the d
   await expect(page.getByTestId('avatar-menu-trigger')).toBeVisible()
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('atlasmith-auth-session-v2') || 'null'))
   expect(stored.token).toBe(token)
+  expect(stored.user).toEqual(profile)
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-menu-panel')).toContainText(profile.fullName)
+  await expect(page.getByTestId('avatar-menu-panel')).toContainText(profile.email)
   expect(Date.parse(stored.expiresAt)).toBeGreaterThan(Date.now())
   expect(logs.join('\n')).not.toContain(token)
 
@@ -136,6 +155,25 @@ test('GitHub sign-in stores the session, clears the fragment, and lands on the d
   await expect(page.getByTestId('avatar-menu-trigger')).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('atlasmith-auth-session-v2') || 'null')?.token)).toBe(token)
   expect(new URL(page.url()).hash).toBe('')
+  await page.getByTestId('avatar-menu-trigger').click()
+  await expect(page.getByTestId('avatar-menu-panel')).toContainText(profile.fullName)
+  await expect(page.getByTestId('avatar-menu-panel')).toContainText(profile.email)
+})
+
+test('clears the GitHub session and shows an error when the current user cannot be loaded', async ({ page }) => {
+  await mockApi(page)
+  let requested = 0
+  await page.route('**/api/auth/me', async route => {
+    requested++
+    expect(route.request().headers().authorization).toBe('Bearer ' + token)
+    return route.fulfill({ status: 401, json: { success: false, message: 'An active session is required.' } })
+  })
+  const expiresAt = new Date(Date.now() + 60_000).toISOString()
+  await page.goto('/en/dashboard#' + new URLSearchParams({ github_session: token, expires_at: expiresAt }).toString())
+  await expect(page.getByTestId('github-auth-error')).toContainText(githubMessages('en').github_failed)
+  await expect(page).toHaveURL(/\/en\/auth$/)
+  expect(requested).toBe(1)
+  expect(await page.evaluate(() => localStorage.getItem('atlasmith-auth-session-v2'))).toBeNull()
 })
 
 const errors: GithubAuthMessageKey[] = [

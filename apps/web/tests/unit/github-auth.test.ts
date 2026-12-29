@@ -4,9 +4,13 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent, h } from 'vue'
 import AuthView from '../../src/views/AuthView.vue'
+import DashboardLayout from '../../src/views/dashboard/DashboardLayout.vue'
+import { createAppRouter } from '../../src/router'
 import { getCurrentSession, verifyOtp } from '../../src/services/auth'
 import {
   consumeGithubSession,
+  takeGithubSessionFailure,
+  waitForGithubSession,
   fetchGithubLoginEnabled,
   githubLoginConfig,
   githubStartUrl
@@ -23,6 +27,16 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+const profile = {
+  id: 'u1',
+  fullName: 'Taylor',
+  email: 't@example.test',
+  company: 'Acme Engineering',
+  accountType: 'enterprise' as const,
+  verified: true,
+  createdAt: '2026-01-01T00:00:00.000Z'
+}
+
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
@@ -32,7 +46,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, githubLogin: false })))
 })
 
-afterEach(() => {
+afterEach(async () => {
+  await takeGithubSessionFailure()
   wrapper?.unmount()
   wrapper = undefined
   vi.restoreAllMocks()
@@ -109,6 +124,14 @@ describe('GitHub sign-in configuration', () => {
 })
 
 describe('GitHub session handoff', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/auth/me') return json({ success: true, user: profile })
+      if (input === '/api/workspaces') return json({ success: true, workspaces: [] })
+      return json({ success: true, githubLogin: false })
+    }))
+  })
+
   it('stores the token and expiry in the same session as email-code login and clears the hash', async () => {
     const expiresAt = expiry()
     vi.mocked(fetch).mockResolvedValueOnce(json({
@@ -116,7 +139,7 @@ describe('GitHub session handoff', () => {
       message: '',
       token: 'email-token',
       expiresAt,
-      user: { id: 'u1', fullName: 'Taylor', email: 't@example.test', company: '', accountType: 'individual', verified: true, createdAt: '' }
+      user: profile
     }))
     await verifyOtp('t@example.test', '123456')
     const emailSession = getCurrentSession()
@@ -130,15 +153,42 @@ describe('GitHub session handoff', () => {
     window.history.replaceState(null, '', '/en/dashboard?tab=projects' + fragment(token, expiresAt))
     const replace = vi.spyOn(window.history, 'replaceState')
 
+    let storedBeforeFetch: ReturnType<typeof getCurrentSession> = null
+    vi.mocked(fetch).mockImplementationOnce(async () => {
+      storedBeforeFetch = getCurrentSession()
+      return json({ success: true, user: profile })
+    })
     expect(consumeGithubSession()).toBe(true)
     expect(replace).toHaveBeenCalledTimes(1)
     expect(window.location.pathname + window.location.search + window.location.hash).toBe('/en/dashboard?tab=projects')
+    expect(await waitForGithubSession()).toBe(true)
+    expect(storedBeforeFetch).toMatchObject({ token, expiresAt })
     const session = getCurrentSession()
     expect(Object.keys(localStorage)).toEqual(emailKeys)
     expect(Object.keys(session ?? {}).sort()).toEqual(Object.keys(emailSession ?? {}).sort())
     expect(session?.token).toBe(token)
     expect(session?.expiresAt).toBe(expiresAt)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(session?.user).toEqual(emailSession?.user)
+    expect(session).toEqual({ user: profile, token, expiresAt })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
+    }))
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: defineComponent({ render: () => h('div') }) },
+        { path: '/:locale/:path(.*)*', component: defineComponent({ render: () => h('div') }) }
+      ]
+    })
+    await router.push('/en/w/pending')
+    wrapper = mount(DashboardLayout, { global: { plugins: [router, createPinia()], stubs: { DashboardSidebar: true } } })
+    await flushPromises()
+    await wrapper.get('[data-testid="avatar-menu-trigger"]').trigger('click')
+    const menu = wrapper.get('[data-testid="avatar-menu-panel"]')
+    expect(menu.text()).toContain(profile.fullName)
+    expect(menu.text()).toContain(profile.email)
 
     localStorage.clear()
     expect(consumeGithubSession()).toBe(false)
@@ -166,19 +216,51 @@ describe('GitHub session handoff', () => {
     expect(window.location.hash).toBe(hash === '#billing' ? '#billing' : '')
   })
 
-  it('preserves an original anchor and sends other landing pages to the dashboard', () => {
+  it('preserves an original anchor and sends other landing pages to the dashboard', async () => {
     window.history.replaceState(null, '', '/en/w/acme/settings#billing' + fragment().replace('#', '&'))
     expect(consumeGithubSession()).toBe(true)
     expect(window.location.hash).toBe('#billing')
+    await waitForGithubSession()
 
     window.history.replaceState(null, '', '/' + fragment())
     expect(consumeGithubSession()).toBe(true)
     expect(window.location.pathname).toBe('/dashboard')
+    await waitForGithubSession()
 
     window.history.replaceState(null, '', '/dashboard' + fragment('second'))
     expect(consumeGithubSession()).toBe(true)
     expect(getCurrentSession()?.token).toBe('second')
+    await waitForGithubSession()
+    expect(getCurrentSession()?.user).toEqual(profile)
   })
+
+  it.each(['unauthorized', 'server error', 'network error', 'invalid json', 'missing user'] as const)(
+    'clears the session and redirects when loading the current user fails: %s',
+    async failure => {
+      if (failure === 'unauthorized') vi.mocked(fetch).mockImplementation(async () => json({ success: false }, 401))
+      else if (failure === 'server error') vi.mocked(fetch).mockImplementation(async () => json({ success: false }, 500))
+      else if (failure === 'network error') vi.mocked(fetch).mockImplementation(async () => { throw new Error('offline') })
+      else if (failure === 'invalid json') vi.mocked(fetch).mockImplementation(async () => new Response('not json'))
+      else vi.mocked(fetch).mockImplementation(async () => json({ success: true }))
+
+      window.history.replaceState(null, '', '/en/dashboard' + fragment())
+      expect(consumeGithubSession()).toBe(true)
+      expect(getCurrentSession()?.token).toBe(token)
+      const router = createAppRouter(createMemoryHistory())
+      await router.push('/en/dashboard')
+      await router.isReady()
+
+      expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
+      }))
+      expect(localStorage.getItem('atlasmith-auth-session-v2')).toBeNull()
+      expect(getCurrentSession()).toBeNull()
+      expect(window.location.pathname + window.location.search).toBe('/auth?error=github_failed')
+      expect(router.currentRoute.value.path).toBe('/en/auth')
+      expect(router.currentRoute.value.query).toEqual({ error: 'github_failed' })
+    }
+  )
+
 
   it('handles unavailable browser storage without exposing the token', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('storage unavailable') })

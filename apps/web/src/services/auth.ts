@@ -120,12 +120,8 @@ export async function verifyOtp(email: string, code: string): Promise<AuthRespon
   return result
 }
 
-/**
- * The GitHub callback returns only a session token and its expiry.
- * Store the same session shape as email-code login; profile fields remain empty
- * because the current API does not expose the signed-in user's profile.
- */
-export function saveGithubSession(token: string, expiresAt: string): void {
+/** Save the GitHub session token first, then load the same user profile as email-code login. */
+export function saveGithubSession(token: string, expiresAt: string): Promise<boolean> {
   saveSession({
     success: true,
     message: '',
@@ -141,6 +137,33 @@ export function saveGithubSession(token: string, expiresAt: string): void {
       createdAt: ''
     }
   })
+  const initialSession = localStorage.getItem(SESSION_KEY)
+  return (async () => {
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        cache: 'no-store'
+      })
+      if (!response.ok) throw new Error('Unable to load the current user.')
+      const result = await response.json() as Partial<AuthResponse> | null
+      if (!result?.success || !result.user || typeof result.user !== 'object' || !result.user.id) {
+        throw new Error('Unable to load the current user.')
+      }
+      if (localStorage.getItem(SESSION_KEY) !== initialSession) return false
+      saveSession({ success: true, message: '', user: result.user, token, expiresAt })
+      return true
+    } catch {
+      try {
+        if (localStorage.getItem(SESSION_KEY) === initialSession) clearSession()
+      } catch {
+        // Browser storage may be unavailable; still leave the GitHub sign-in flow.
+      }
+      return false
+    }
+  })()
 }
 
 export async function deleteAccount(email: string, password: string): Promise<AuthResponse> {

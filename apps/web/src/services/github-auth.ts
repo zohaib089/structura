@@ -58,6 +58,22 @@ export async function preloadGithubLoginConfig(): Promise<void> {
   githubLoginConfig.value = await fetchGithubLoginEnabled()
 }
 
+let pendingGithubSession: Promise<boolean> | null = null
+
+export function waitForGithubSession(): Promise<boolean> | null {
+  return pendingGithubSession
+}
+
+/** Consume the initial GitHub handoff before routing to the application. */
+export async function takeGithubSessionFailure(): Promise<boolean> {
+  const pending = pendingGithubSession
+  if (!pending) return false
+  const success = await pending
+  if (pendingGithubSession !== pending) return false
+  pendingGithubSession = null
+  return !success
+}
+
 /** Consume the callback fragment once, before the router's authentication guards run. */
 export function consumeGithubSession(): boolean {
   const hash = window.location.hash
@@ -89,7 +105,19 @@ export function consumeGithubSession(): boolean {
     const expiry = Date.parse(expiresAt)
     if (!Number.isFinite(expiry) || expiry <= Date.now()) return false
 
-    saveGithubSession(token, expiresAt)
+    const loading = saveGithubSession(token, expiresAt)
+    const pending = loading.then(success => {
+      if (pendingGithubSession !== pending) return success
+      if (!success) {
+        try {
+          window.history.replaceState(window.history.state, '', '/auth?error=github_failed')
+        } catch {
+          // The router guard still redirects to the sign-in error page.
+        }
+      }
+      return success
+    })
+    pendingGithubSession = pending
 
     const segments = window.location.pathname.split('/').filter(Boolean)
     const hasLocale = isSupportedWebLocale(segments[0] ?? '')
