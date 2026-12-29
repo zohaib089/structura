@@ -37,25 +37,39 @@ export interface OAuthOptions {
 }
 
 /** Same-origin relative path only: no scheme, no `//`, no backslash or control characters. */
-export function safeReturnPath(raw: unknown): string {
-  if (typeof raw !== 'string') return DEFAULT_RETURN_PATH
+export function safeReturnPath(raw: unknown, fallback = DEFAULT_RETURN_PATH): string {
+  if (typeof raw !== 'string') return fallback
   const value = raw.trim()
-  if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//')) return DEFAULT_RETURN_PATH
-  if (value.includes('\\') || /[\u0000-\u001F\u007F]/.test(value)) return DEFAULT_RETURN_PATH
+  if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//')) return fallback
+  if (value.includes('\\') || /[\u0000-\u001F\u007F]/.test(value)) return fallback
   try {
     const parsed = new URL(value, 'https://atlasmith.invalid')
-    if (parsed.origin !== 'https://atlasmith.invalid') return DEFAULT_RETURN_PATH
+    if (parsed.origin !== 'https://atlasmith.invalid') return fallback
     try {
       const decoded = decodeURIComponent(parsed.pathname)
-      if (decoded.startsWith('//') || decoded.includes('\\')) return DEFAULT_RETURN_PATH
+      if (decoded.startsWith('//') || decoded.includes('\\')) return fallback
     } catch {
-      return DEFAULT_RETURN_PATH
+      return fallback
     }
-    if (/^\/[^/]*:/.test(parsed.pathname)) return DEFAULT_RETURN_PATH
+    if (/^\/[^/]*:/.test(parsed.pathname)) return fallback
     return `${parsed.pathname}${parsed.search}${parsed.hash}`
   } catch {
-    return DEFAULT_RETURN_PATH
+    return fallback
   }
+}
+
+const DEFAULT_LINK_RETURN = '/dashboard/settings'
+const LINK_STATE_PREFIX = 'link.'
+
+function linkRedirectPath(raw: unknown, key: 'linked' | 'error', value: string): string {
+  const path = safeReturnPath(raw, DEFAULT_LINK_RETURN)
+  const parsed = new URL(path, 'https://atlasmith.invalid')
+  const parameter = new URLSearchParams({ [key]: value }).toString()
+  let search: string
+  if (!parsed.search) search = `?${parameter}`
+  else if (parsed.search.endsWith('&')) search = `${parsed.search}${parameter}`
+  else search = `${parsed.search}&${parameter}`
+  return `${parsed.pathname}${search}${parsed.hash}`
 }
 
 const b64url = (data: Buffer) => data.toString('base64url')
@@ -261,7 +275,7 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
     returnPath: string,
     link?: { userId: string; sessionHash: string }
   ): string => {
-    const state = b64url(randomBytes(32))
+    const state = `${link ? LINK_STATE_PREFIX : ''}${b64url(randomBytes(32))}`
     const verifier = b64url(randomBytes(48))
     const challenge = b64url(createHash('sha256').update(verifier).digest())
     const stateData = { s: state, v: verifier, r: returnPath, e: now() + STATE_TTL_SECONDS * 1000 }
@@ -290,14 +304,14 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
     return reply.redirect(beginAuthorization(reply, cfg, returnPath), 302)
   })
 
-  app.get(`/api/auth/${name}/link/start`, async (request, reply) => {
+  app.get<{ Querystring: { return?: unknown } }>(`/api/auth/${name}/link/start`, async (request, reply) => {
     reply.header('Cache-Control', 'no-store')
     const userId = await authenticatedUserId(request.headers.authorization, database)
     if (!userId) return reply.code(401).send({ success: false, message: 'An active session is required.' })
     const cfg = providerConfig(provider, env)
     if (!cfg) return reply.code(404).send({ success: false, message: 'Not found.' })
     const token = request.headers.authorization!.slice(7).trim()
-    const authorizeUrl = beginAuthorization(reply, cfg, '/dashboard/settings', { userId, sessionHash: digest(token) })
+    const authorizeUrl = beginAuthorization(reply, cfg, safeReturnPath(request.query.return, DEFAULT_LINK_RETURN), { userId, sessionHash: digest(token) })
     return reply.send({ success: true, authorizeUrl })
   })
 
@@ -308,13 +322,22 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
     reply.header('Set-Cookie', cookie('', 0, cfg.secureCookies, name))
 
     const linking = stored?.intent !== undefined
+    const state = request.query.state
+    const markedLink = typeof state === 'string' && state.startsWith(LINK_STATE_PREFIX)
     const failFlow = linking
       ? (target: FastifyReply, config: OAuthConfig | null, code: string) =>
-          frontendRedirect(target, config, `/dashboard/settings?error=${code}`)
+          frontendRedirect(target, config, linkRedirectPath(stored?.r, 'error', code))
       : failTo
 
-    const state = request.query.state
-    if (!stored || typeof state !== 'string' || !safeEqual(stored.s, state)) return failFlow(reply, cfg, `${name}_state`)
+    const sameMode = stored !== null && (linking
+      ? stored.intent === 'link' && markedLink && stored.s.startsWith(LINK_STATE_PREFIX)
+      : !markedLink)
+    if (!stored || typeof state !== 'string' || !safeEqual(stored.s, state) || !sameMode) {
+      if (markedLink || linking) {
+        return frontendRedirect(reply, cfg, linkRedirectPath(DEFAULT_LINK_RETURN, 'error', `${name}_state`))
+      }
+      return failTo(reply, cfg, `${name}_state`)
+    }
 
     if (linking) {
       if (stored.intent !== 'link') return failFlow(reply, cfg, `${name}_state`)
@@ -410,7 +433,7 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
           return null
         })
         if (error) return failFlow(reply, cfg, error)
-        return frontendRedirect(reply, cfg, `/dashboard/settings?linked=${name}`)
+        return frontendRedirect(reply, cfg, linkRedirectPath(stored.r, 'linked', name))
       } catch {
         return failFlow(reply, cfg, `${name}_failed`)
       }
@@ -479,7 +502,7 @@ export function registerOAuthRoutes(app: FastifyInstance, database: WorkspaceDat
       await query('DELETE FROM user_identities WHERE user_id = $1 AND provider = $2', [userId, provider])
       await recordAuthEvent(query, userId, 'auth.identity_unlinked', provider)
       const remaining = await listIdentities(query, userId)
-      return { status: 200 as const, identities: remaining?.identities ?? [] }
+      return { status: 200 as const, identities: remaining?.identities ?? [], canUnlink: remaining?.canUnlink ?? {} }
     })
     if (result.status === 401) return unauthorized(reply)
     if (result.status === 404) return reply.code(404).send({ success: false, message: 'This provider is not linked.' })
@@ -490,7 +513,7 @@ export function registerOAuthRoutes(app: FastifyInstance, database: WorkspaceDat
         message: 'You cannot unlink your last sign-in method.'
       })
     }
-    return { success: true, identities: result.identities }
+    return { success: true, identities: result.identities, canUnlink: result.canUnlink }
   })
 
   for (const provider of Object.values(oauthProviders)) registerProviderRoutes(app, database, provider, options)

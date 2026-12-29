@@ -93,7 +93,10 @@ export async function fetchConnectedAccountConfig(): Promise<OAuthLoginConfig> {
 }
 
 export async function listConnectedAccounts(): Promise<ConnectedAccounts> {
-  const data = await authorized('/api/auth/identities')
+  return accountsFrom(await authorized('/api/auth/identities'))
+}
+
+function accountsFrom(data: Record<string, unknown>): ConnectedAccounts {
   const allowed = record(data.canUnlink)
   const canUnlink: ConnectedAccounts['canUnlink'] = {}
   for (const provider of OAUTH_PROVIDERS) {
@@ -121,8 +124,9 @@ export function safeAuthorizationUrl(value: unknown): string {
   return url.href
 }
 
-export async function startAccountLink(provider: OAuthProviderId): Promise<string> {
-  const data = await authorized(`/api/auth/${encodeURIComponent(provider)}/link/start`, 'GET', true)
+export async function startAccountLink(provider: OAuthProviderId, returnPath?: string): Promise<string> {
+  const query = returnPath ? `?${new URLSearchParams({ return: returnPath }).toString()}` : ''
+  const data = await authorized(`/api/auth/${encodeURIComponent(provider)}/link/start${query}`, 'GET', true)
   return safeAuthorizationUrl(data.authorizeUrl)
 }
 
@@ -132,9 +136,8 @@ export const accountLinkNavigation = {
   }
 }
 
-export async function unlinkConnectedAccount(provider: OAuthProviderId): Promise<ConnectedIdentity[]> {
-  const data = await authorized(`/api/auth/identities/${encodeURIComponent(provider)}`, 'DELETE')
-  return identitiesFrom(data)
+export async function unlinkConnectedAccount(provider: OAuthProviderId): Promise<ConnectedAccounts> {
+  return accountsFrom(await authorized(`/api/auth/identities/${encodeURIComponent(provider)}`, 'DELETE'))
 }
 
 export interface ConnectedAccountNotice {

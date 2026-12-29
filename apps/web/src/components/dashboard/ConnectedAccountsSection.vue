@@ -28,7 +28,6 @@ const identities = ref<ConnectedIdentity[]>([])
 const canUnlink = ref<ConnectedAccounts['canUnlink']>({})
 const loading = ref(true)
 const loadError = ref(false)
-const refreshError = ref(false)
 const busy = ref<OAuthProviderId | null>(null)
 const confirming = ref<OAuthProviderId | null>(null)
 const notice = ref<ConnectedAccountNotice | null>(null)
@@ -76,19 +75,6 @@ async function load() {
   }
 }
 
-async function refreshPermissions() {
-  try {
-    apply(await listConnectedAccounts())
-    refreshError.value = false
-  } catch {
-    refreshError.value = true
-    const distinct = new Set(identities.value.map(identity => identity.provider))
-    const next: ConnectedAccounts['canUnlink'] = {}
-    for (const provider of OAUTH_PROVIDERS) next[provider.id] = distinct.size > 1
-    canUnlink.value = next
-  }
-}
-
 function clearErrors() {
   notice.value = null
   for (const provider of OAUTH_PROVIDERS) delete rowErrors[provider.id]
@@ -110,7 +96,7 @@ async function link(id: OAuthProviderId) {
   confirming.value = null
   busy.value = id
   try {
-    const url = await startAccountLink(id)
+    const url = await startAccountLink(id, route.fullPath)
     accountLinkNavigation.assign(url)
   } catch (error) {
     const status = error instanceof ConnectedAccountsError ? error.status : 0
@@ -149,11 +135,9 @@ async function unlink(id: OAuthProviderId) {
   clearErrors()
   busy.value = id
   try {
-    identities.value = await unlinkConnectedAccount(id)
+    apply(await unlinkConnectedAccount(id))
     confirming.value = null
     notice.value = { kind: 'success', key: 'unlinkSuccess', provider: id }
-    // The delete response contains only the remaining identities.
-    await refreshPermissions()
   } catch (error) {
     if (error instanceof ConnectedAccountsError && error.status === 409 && error.code === 'LAST_SIGN_IN_METHOD') {
       confirming.value = null
@@ -252,10 +236,6 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', restoreFromHistory)
       <button type="button" class="connected__button" @click="load">{{ copy.retry }}</button>
     </div>
     <template v-else>
-      <div v-if="refreshError" class="connected__notice connected__notice--error" role="alert" aria-live="assertive">
-        <span>{{ copy.loadError }}</span>
-        <button type="button" class="connected__button" @click="refreshPermissions">{{ copy.retry }}</button>
-      </div>
       <ul v-if="rows.length" class="connected__list">
         <li
           v-for="row in rows"

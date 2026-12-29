@@ -61,7 +61,7 @@ beforeEach(() => {
         ? json(200, { success: true, identities: state.identities, canUnlink: state.canUnlink })
         : json(state.loadStatus, { success: false })
     }
-    if (input.endsWith('/link/start')) {
+    if (input.split('?')[0]?.endsWith('/link/start')) {
       return state.startStatus === 200
         ? json(200, { success: true, authorizeUrl: state.authorizeUrl })
         : json(state.startStatus, { success: false, message: 'Not found.' })
@@ -71,7 +71,7 @@ beforeEach(() => {
       if (state.deleteStatus !== 200) return json(state.deleteStatus, { success: false })
       const provider = input.split('/').pop()
       state.identities = state.identities.filter(identity => identity.provider !== provider)
-      return json(200, { success: true, identities: state.identities })
+      return json(200, { success: true, identities: state.identities, canUnlink: state.canUnlink })
     }
     throw new Error('Unexpected request: ' + input)
   })
@@ -123,8 +123,9 @@ describe('connected accounts service', () => {
   })
 
   it('starts linking with bearer credentials and accepts HTTPS or same-origin URLs', async () => {
-    expect(await startAccountLink('gitlab')).toBe(state.authorizeUrl)
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/gitlab/link/start', {
+    const returnPath = '/en/w/workspace-1/settings?tab=account#security'
+    expect(await startAccountLink('gitlab', returnPath)).toBe(state.authorizeUrl)
+    expect(fetchMock).toHaveBeenCalledWith(`/api/auth/gitlab/link/start?${new URLSearchParams({ return: returnPath })}`, {
       headers: { Authorization: 'Bearer session-token' },
       credentials: 'include'
     })
@@ -143,8 +144,12 @@ describe('connected accounts service', () => {
     await expect(startAccountLink('gitlab')).rejects.toBeInstanceOf(ConnectedAccountsError)
   })
 
-  it('unlinks with DELETE and returns remaining identities', async () => {
-    expect(await unlinkConnectedAccount('github')).toEqual([google])
+  it('unlinks with DELETE and returns remaining identities and unlink permissions', async () => {
+    state.canUnlink.google = false
+    expect(await unlinkConnectedAccount('github')).toEqual({
+      identities: [google],
+      canUnlink: { github: true, google: false, gitlab: false }
+    })
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/identities/github', expect.objectContaining({
       method: 'DELETE',
       headers: { Authorization: 'Bearer session-token' }
@@ -208,7 +213,7 @@ describe('ConnectedAccountsSection', () => {
     const gate = new Promise<void>(resolve => { release = resolve })
     const original = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<Response>
     fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
-      if (input.endsWith('/link/start')) await gate
+      if (input.split('?')[0]?.endsWith('/link/start')) await gate
       return original(input, init)
     })
     await get('connected-gitlab-link').trigger('click')
@@ -217,6 +222,9 @@ describe('ConnectedAccountsSection', () => {
     release()
     await flushPromises()
     expect(navigate).toHaveBeenCalledWith(state.authorizeUrl)
+    expect(fetchMock.mock.calls.map(call => call[0])).toContain(
+      '/api/auth/gitlab/link/start?' + new URLSearchParams({ return: '/en/w/workspace-1/settings' }).toString()
+    )
   })
 
   it.each([404, 500])('shows an inline error when linking fails with %s', async status => {
@@ -257,6 +265,7 @@ describe('ConnectedAccountsSection', () => {
     await get('connected-github-confirm').trigger('click')
     await flushPromises()
     expect(deletes()).toHaveLength(1)
+    expect(fetchMock.mock.calls.filter(call => call[0] === '/api/auth/identities')).toHaveLength(1)
     expect(get('connected-github').text()).toContain('Not connected')
     expect(get('connected-success').text()).toBe('GitHub has been unlinked.')
     expect(get('connected-google-unlink').attributes('disabled')).toBeDefined()

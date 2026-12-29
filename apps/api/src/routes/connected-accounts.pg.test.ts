@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import test, { after, before, beforeEach } from 'node:test'
 import Fastify, { type FastifyInstance } from 'fastify'
 import pg from 'pg'
@@ -330,7 +330,23 @@ suite('connected accounts: allows unlinking the only identity when the user has 
   await addIdentity('alice', 'gitlab')
   const res = await unlink('gitlab', token)
   assert.equal(res.statusCode, 200, res.body)
-  assert.deepEqual(res.json(), { success: true, identities: [] })
+  assert.deepEqual(res.json(), { success: true, identities: [], canUnlink: {} })
+})
+
+suite('connected accounts: DELETE returns unlink permissions for the remaining identities', async () => {
+  const token = await createUser('alice', 'alice@example.test', false)
+  await addIdentity('alice', 'github')
+  await addIdentity('alice', 'google')
+  await addIdentity('alice', 'gitlab')
+  const first = await unlink('github', token)
+  assert.equal(first.statusCode, 200, first.body)
+  assert.deepEqual(first.json().canUnlink, { google: true, gitlab: true })
+
+  const second = await unlink('google', token)
+  assert.equal(second.statusCode, 200, second.body)
+  assert.deepEqual(Object.keys(second.json()).sort(), ['canUnlink', 'identities', 'success'])
+  assert.deepEqual(second.json().canUnlink, { gitlab: false })
+  assert.deepEqual(second.json().identities.map((identity: { provider: string }) => identity.provider), ['gitlab'])
 })
 
 suite('connected accounts: link start returns 404 when the provider is off', async () => {
@@ -363,4 +379,135 @@ suite('connected accounts: all new routes reject missing, expired and revoked se
   }
   const output = logs.join('')
   for (const secret of [expired, revoked, accessToken]) assert.ok(!output.includes(secret))
+})
+
+async function customLinkStart(provider: Provider, token: string, query: URLSearchParams) {
+  const res = await app.inject({
+    method: 'GET',
+    url: `/api/auth/${provider}/link/start?${query.toString()}`,
+    headers: bearer(token)
+  })
+  assert.equal(res.statusCode, 200, res.body)
+  const cookie = String(res.headers['set-cookie']).split(';')[0] ?? ''
+  const value = cookie.slice(cookie.indexOf('=') + 1)
+  const payload = JSON.parse(Buffer.from(value.slice(0, value.lastIndexOf('.')), 'base64url').toString('utf8')) as Record<string, unknown>
+  return {
+    cookie,
+    payload,
+    state: new URL(res.json().authorizeUrl).searchParams.get('state') ?? ''
+  }
+}
+
+async function loginStart(provider: Provider) {
+  const res = await app.inject({ method: 'GET', url: `/api/auth/${provider}/start` })
+  assert.equal(res.statusCode, 302, res.body)
+  return {
+    cookie: String(res.headers['set-cookie']).split(';')[0] ?? '',
+    state: new URL(String(res.headers.location)).searchParams.get('state') ?? ''
+  }
+}
+
+async function rawCallback(provider: Provider, state: string, cookie?: string, extra: Record<string, string> = {}) {
+  const res = await app.inject({
+    method: 'GET',
+    url: `/api/auth/${provider}/callback?${new URLSearchParams({ code: 'link-code', state, ...extra }).toString()}`,
+    headers: cookie ? { cookie } : {}
+  })
+  assert.equal(res.statusCode, 302, res.body)
+  assert.ok(String(res.headers['set-cookie']).includes('Max-Age=0'))
+  return String(res.headers.location)
+}
+
+suite('connected accounts: returns to a custom path after linking succeeds or fails', async () => {
+  const token = await createUser('alice')
+  const returnPath = '/fr/w/workspace-2/settings'
+  const started = await customLinkStart('github', token, new URLSearchParams({ return: returnPath }))
+  assert.equal(started.payload.r, returnPath)
+  assert.match(started.state, /^link\.[A-Za-z0-9_-]+$/)
+  assert.equal(await callback('github', started), `https://app.atlasmith.test${returnPath}?linked=github`)
+
+  const failed = await customLinkStart('google', token, new URLSearchParams({
+    return: `${returnPath}?tab=account#security`
+  }))
+  assert.equal(failed.payload.r, `${returnPath}?tab=account#security`)
+  assert.equal(
+    await rawCallback('google', failed.state, failed.cookie, { error: 'access_denied' }),
+    `https://app.atlasmith.test${returnPath}?tab=account&error=google_denied#security`
+  )
+
+  const queried = await customLinkStart('gitlab', token, new URLSearchParams({ return: `${returnPath}?tab=account` }))
+  assert.equal(await callback('gitlab', queried), `https://app.atlasmith.test${returnPath}?tab=account&linked=gitlab`)
+})
+
+suite('connected accounts: unsafe or missing link return paths fall back to dashboard settings', async () => {
+  const token = await createUser('alice')
+  const queries = [
+    new URLSearchParams(),
+    ...['', 'https://evil.example.test/settings', '//evil.example.test', '/\\evil.example.test',
+      '/%2F%2Fevil.example.test', 'javascript:alert(1)', '/en/settings\r\nX-Test: 1', `/${'a'.repeat(2048)}`]
+      .map(value => new URLSearchParams({ return: value })),
+    new URLSearchParams([['return', '/one'], ['return', '/two']])
+  ]
+  for (const query of queries) {
+    const started = await customLinkStart('github', token, query)
+    assert.equal(started.payload.r, '/dashboard/settings', query.toString())
+    assert.equal(await callback('github', started), settings('linked=github'))
+  }
+  const failed = await customLinkStart('google', token, new URLSearchParams({ return: 'https://evil.example.test' }))
+  assert.equal(await rawCallback('google', failed.state, failed.cookie, { error: 'access_denied' }), settings('error=google_denied'))
+})
+
+suite('connected accounts: missing link cookie redirects to default settings', async () => {
+  const token = await createUser('alice')
+  for (const provider of providers) {
+    const started = await customLinkStart(provider, token, new URLSearchParams({ return: '/en/w/workspace-1/settings' }))
+    assert.equal(await rawCallback(provider, started.state), settings(`error=${provider}_state`))
+    assert.equal(await rawCallback(provider, started.state, `${started.cookie}x`), settings(`error=${provider}_state`))
+    assert.equal(await rawCallback(provider, `${started.state}x`, started.cookie), settings(`error=${provider}_state`))
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(Number((await pool.query('SELECT COUNT(*)::int AS n FROM user_identities')).rows[0].n), 0)
+})
+
+suite('connected accounts: normal sign-in with a missing cookie still redirects to auth', async () => {
+  for (const provider of providers) {
+    const started = await loginStart(provider)
+    assert.match(started.state, /^[A-Za-z0-9_-]+$/)
+    assert.equal(await rawCallback(provider, started.state), `https://app.atlasmith.test/auth?error=${provider}_state`)
+  }
+  assert.equal(calls.length, 0)
+})
+
+suite('connected accounts: rejects states used with the opposite OAuth flow', async () => {
+  const token = await createUser('alice')
+  for (const provider of providers) {
+    const linking = await linkStart(provider, token)
+    const login = await loginStart(provider)
+
+    assert.equal(await rawCallback(provider, linking.state, login.cookie), settings(`error=${provider}_state`))
+    assert.equal(await rawCallback(provider, login.state, linking.cookie), settings(`error=${provider}_state`))
+    assert.equal(await rawCallback(provider, linking.state.slice('link.'.length), linking.cookie), settings(`error=${provider}_state`))
+
+    // Even a matching signed state must agree with the cookie's flow.
+    const signed = (payload: Record<string, unknown>) => {
+      const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
+      const signature = createHmac('sha256', `${provider}-secret`).update(`${provider}-oauth-state:${encoded}`).digest('base64url')
+      return `atlasmith_${provider}_oauth=${encoded}.${signature}`
+    }
+    const loginPayload = { ...linking.payload }
+    delete loginPayload.intent
+    delete loginPayload.userId
+    delete loginPayload.sessionHash
+    assert.equal(
+      await rawCallback(provider, linking.state, signed(loginPayload)),
+      settings(`error=${provider}_state`)
+    )
+    assert.equal(
+      await rawCallback(provider, login.state, signed({ ...linking.payload, s: login.state })),
+      settings(`error=${provider}_state`)
+    )
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(Number((await pool.query('SELECT COUNT(*)::int AS n FROM user_identities')).rows[0].n), 0)
+  assert.equal(Number((await pool.query('SELECT COUNT(*)::int AS n FROM auth_sessions')).rows[0].n), 1)
 })

@@ -35,8 +35,9 @@ async function mockApi(page: Page, options: {
   const google: Identity = { provider: 'google', login: null, email: 'taylor.engineer@example.test', linkedAt: '2026-12-03T12:00:00.000Z' }
   const state = {
     identities: options.single ? [github] : [github, google],
-    starts: [] as { method: string; authorization: string | undefined; provider: string }[],
+    starts: [] as { method: string; authorization: string | undefined; provider: string; returnPath: string | null }[],
     deletes: [] as string[],
+    lists: 0,
   }
   const enabled = options.enabled ?? ['github', 'google', 'gitlab']
   const now = new Date().toISOString()
@@ -57,6 +58,7 @@ async function mockApi(page: Page, options: {
       return json({ success: true, githubLogin: enabled.includes('github'), googleLogin: enabled.includes('google'), gitlabLogin: enabled.includes('gitlab') })
     }
     if (path === '/api/auth/identities' && request.method() === 'GET') {
+      state.lists++
       const canUnlink = Object.fromEntries(state.identities.map(identity => [
         identity.provider, !options.single && state.identities.length > 1
       ]))
@@ -64,7 +66,7 @@ async function mockApi(page: Page, options: {
     }
     const start = path.match(/^\/api\/auth\/(github|google|gitlab)\/link\/start$/)
     if (start) {
-      state.starts.push({ method: request.method(), authorization: request.headers()['authorization'], provider: start[1]! })
+      state.starts.push({ method: request.method(), authorization: request.headers()['authorization'], provider: start[1]!, returnPath: new URL(request.url()).searchParams.get('return') })
       if (options.startStatus) return json({ success: false, message: 'Not found.' }, options.startStatus)
       return json({ success: true, authorizeUrl })
     }
@@ -75,7 +77,8 @@ async function mockApi(page: Page, options: {
         return json({ success: false, code: 'LAST_SIGN_IN_METHOD', message: 'You cannot unlink your last sign-in method.' }, 409)
       }
       state.identities = state.identities.filter(identity => identity.provider !== provider)
-      return json({ success: true, identities: state.identities })
+      const canUnlink = Object.fromEntries(state.identities.map(identity => [identity.provider, !options.single && state.identities.length > 1]))
+      return json({ success: true, identities: state.identities, canUnlink })
     }
     return json({ success: true, projects: [], members: [], invitations: [], events: [], scans: [], tokens: [], webhooks: [] })
   })
@@ -131,10 +134,10 @@ test('lists connected accounts and hides disabled providers', async ({ page }) =
 
 test('starts an authenticated link and navigates to the provider', async ({ page }) => {
   const state = await mockApi(page)
-  await openSettings(page)
+  await openSettings(page, '/en/w/workspace-2/settings?tab=account')
   await page.getByRole('button', { name: 'Link GitLab', exact: true }).click()
   await expect(page).toHaveURL(authorizeUrl)
-  expect(state.starts).toEqual([{ method: 'GET', authorization: 'Bearer e2e-session', provider: 'gitlab' }])
+  expect(state.starts).toEqual([{ method: 'GET', authorization: 'Bearer e2e-session', provider: 'gitlab', returnPath: '/en/w/workspace-2/settings?tab=account' }])
 })
 
 test('shows an inline error when the provider is no longer available', async ({ page }) => {
@@ -175,6 +178,7 @@ test('confirms or cancels unlinking inline with the keyboard', async ({ page }) 
   expect(state.deletes).toEqual(['github'])
   await expect(page.getByRole('button', { name: 'Link GitHub', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Unlink Google', exact: true })).toBeDisabled()
+  expect(state.lists).toBe(1)
 })
 
 test('prevents unlinking the last sign-in method', async ({ page }) => {
