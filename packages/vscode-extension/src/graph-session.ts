@@ -48,6 +48,8 @@ export class GraphSession {
   private mode: GraphMode = 'project'
   private ref: WorkspaceRef | undefined
   private cache: CachedScan | undefined
+  /** Workspace folder of the last graph rendered in this session. */
+  private renderedRoot: string | undefined
   private inflight: AbortController | undefined
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
   /** File whose dependents should be shown (saved file, or the file the user asked about). */
@@ -96,8 +98,14 @@ export class GraphSession {
       return
     }
 
+    const hadPanel = Boolean(this.panel)
     this.ensurePanel()
-    await this.runScanAndRender()
+    // Reopening or switching views after an edit: keep this workspace's graph on screen.
+    const quiet =
+      hadPanel &&
+      this.state.kind === 'graph' &&
+      this.renderedRoot === this.ref.folder.uri.fsPath
+    await this.runScanAndRender(quiet ? { quiet: true } : {})
   }
 
   async scanFromWebview(): Promise<void> {
@@ -406,6 +414,7 @@ export class GraphSession {
     }
 
     const theme = this.currentTheme()
+    this.renderedRoot = cache.root
     // File graphs always show impact for the focus file. Project graphs show it after a save
     // or when the user asks (impactPath).
     const impactSource = this.mode === 'file' ? (focusPath ?? this.impactPath) : this.impactPath

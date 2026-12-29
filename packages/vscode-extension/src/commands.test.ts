@@ -459,3 +459,74 @@ test('asking for impact without an open file explains what to do', async () => {
   assert.equal(vs._warnings.length, 1)
   assert.match(vs._warnings[0]!, /Open a file first/)
 })
+
+test('reopening or switching graph views after an edit keeps the current graph while scanning', async () => {
+  const base = fakeScanner()
+  let release: (() => void) | undefined
+  let hold = false
+  let fail = false
+  const scanner: Scanner = {
+    ...base,
+    async scan(options) {
+      if (hold) await new Promise<void>((resolve) => { release = resolve })
+      if (fail) throw new Error('disk busy')
+      return base.scan(options)
+    }
+  }
+  const { vs, session } = setup({ pregranted: true, scanner })
+  try {
+    await session.show('project')
+    const posted = postedOf(vs)
+    assert.equal(posted.some((m) => m.state?.kind === 'loading'), true, 'initial scan shows loading')
+
+    for (const mode of ['project', 'file'] as const) {
+      session.invalidate()
+      hold = true
+      const before = posted.length
+      const pending = session.show(mode)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      assert.equal(session.getState().kind, 'graph')
+      assert.equal(posted.slice(before).some((m) => m.type === 'busy' && m.busy === true), true)
+      hold = false
+      release?.()
+      await pending
+      assert.equal(posted.slice(before).some((m) => m.state?.kind === 'loading'), false)
+      const state = session.getState()
+      assert.equal(state.kind === 'graph' && state.mode, mode)
+      assert.equal(posted.at(-1)?.type, 'busy')
+      assert.equal(posted.at(-1)?.busy, false)
+    }
+
+    session.invalidate()
+    fail = true
+    await session.show('project')
+    assert.equal(session.getState().kind, 'graph', 'failed background scan keeps the last graph')
+    assert.equal(vs._warnings.length, 1)
+  } finally {
+    release?.()
+    session.dispose()
+  }
+})
+
+test('opening the graph in another workspace shows its own initial loading screen', async () => {
+  const { vs, session, context } = setup({ pregranted: true })
+  try {
+    await session.show('project')
+    const other = { uri: Uri.file('/repo/other'), name: 'other', index: 1 }
+    vs._setFolders([folder(), other])
+    await context.workspaceState.update(CONSENT_STATE_KEY, {
+      [Uri.file(workspaceRoot).toString()]: 'granted',
+      [other.uri.toString()]: 'granted'
+    })
+    vs._setActiveFile('/repo/other/src/app.ts')
+    const posted = postedOf(vs)
+    const before = posted.length
+    await session.show('project')
+    assert.deepEqual(
+      posted.slice(before).filter((m) => m.type === 'state').map((m) => m.state?.kind).slice(-2),
+      ['loading', 'graph']
+    )
+  } finally {
+    session.dispose()
+  }
+})

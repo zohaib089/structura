@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
+import { EDGE_SIGNALS_KEY } from '../../../apps/web/src/viewer/edge-signals'
 import BrandMark from '../../../apps/web/src/components/brand/BrandMark.vue'
 import ViewerApp from '../../../apps/web/src/viewer/ViewerApp.vue'
 import type { GraphDocument } from '../../../apps/web/src/viewer/graph-types'
@@ -10,6 +11,8 @@ import { getVsCodeApi } from './vscode-api'
 import { webviewCopy as copy } from './messages'
 
 const vscode = getVsCodeApi()
+// Enable the same living Nucleus orbits and edge pulses as the web dashboard workspace.
+provide(EDGE_SIGNALS_KEY, { fixedFiles: computed<ReadonlySet<string>>(() => new Set<string>()) })
 // The collapsed details panel is remembered in VS Code's webview state (survives hide/show).
 const panelPrefs = {
   read: () => {
@@ -160,7 +163,6 @@ watch(
       @rescan="rescan"
       @show-impact="showImpact"
     />
-
     <div v-else class="state-screen" role="status" :data-state="state.kind">
       <section class="state-card" :aria-busy="state.kind === 'loading' ? 'true' : undefined">
         <div class="nucleus" :class="{ 'nucleus--pulse': state.kind === 'loading', 'nucleus--alert': state.kind === 'error' || state.kind === 'file-missing' }" aria-hidden="true">
@@ -212,6 +214,11 @@ watch(
         </template>
       </section>
     </div>
+    <div v-if="busy && state.kind === 'graph'" class="extension-updating" role="status" data-testid="extension-updating">
+      <span class="extension-updating__dot" aria-hidden="true"></span>
+      {{ copy.updating }}
+    </div>
+
   </div>
 </template>
 
@@ -269,6 +276,54 @@ body {
     radial-gradient(ellipse 70% 55% at 50% -10%, rgb(117 158 218 / 0.2), transparent 75%),
     radial-gradient(ellipse 45% 40% at 100% 100%, rgb(224 160 64 / 0.1), transparent 72%),
     var(--vsc-obsidian);
+}
+
+.extension-app { position: relative; }
+.extension-updating {
+  position: absolute;
+  inset-block-end: calc(var(--viewer-statusbar-height, 2rem) + 0.75rem);
+  inset-inline-end: 4.5rem;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: calc(100% - 1.5rem);
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--color-border, var(--vsc-edge-strong));
+  border-radius: 999px;
+  background: var(--color-surface-raised, #181b20);
+  color: var(--color-text-primary, #e6e8eb);
+  box-shadow: var(--vsc-glass-shadow, none);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  letter-spacing: normal;
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .extension-updating {
+    inset-block-start: 7.5rem;
+    inset-block-end: auto;
+    inset-inline-end: auto;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+}
+.extension-updating__dot {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-brand-amber-ui, #e0a040);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .extension-updating__dot { animation: extension-updating-pulse 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .extension-updating, .extension-updating__dot { animation: none !important; transition: none !important; }
+}
+@keyframes extension-updating-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 .extension-app .viewer.viewer-embedded {
