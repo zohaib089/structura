@@ -664,6 +664,32 @@ const migrations: Migration[] = [
         'project.rules.updated', 'project.rules.cleared', 'webhook.secret_rotated', 'api_token.rotated'
       ));
     `
+  },
+  {
+    version: '032_user_identities',
+    sql: `
+      CREATE TABLE IF NOT EXISTS user_identities (
+        id TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        provider_user_id TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (provider, provider_user_id)
+      );
+      CREATE INDEX IF NOT EXISTS user_identities_user_id_idx ON user_identities (user_id);
+
+      -- Sign-in events are user-level: audit_events requires a workspace, which a new user may not have.
+      CREATE TABLE IF NOT EXISTS user_auth_events (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        action TEXT NOT NULL CHECK (action IN ('auth.github_login', 'auth.identity_linked')),
+        provider TEXT NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS user_auth_events_user_created_idx
+        ON user_auth_events (user_id, created_at DESC, id DESC);
+    `
   }
 ]
 
