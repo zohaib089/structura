@@ -1,3 +1,4 @@
+import './github-auth-bootstrap'
 import consola from 'consola'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'

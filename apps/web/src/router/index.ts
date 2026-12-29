@@ -10,6 +10,7 @@ import {
   webLocaleDirection
 } from '../services/locale'
 import { encodeAuthRedirect, safeRedirectPath } from './redirect'
+import { preloadGithubLoginConfig } from '../services/github-auth'
 
 const localePattern = WEB_LOCALES.map(locale => locale.tag).join('|')
 
@@ -274,6 +275,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         nextQuery.redirect = redirect
       }
       return { path: `/${routeLocale}/auth`, query: nextQuery, replace: true }
+    }
+
+    if (hostedAppEnabled && !session && to.meta.guestOnly) {
+      // Loading the config before rendering avoids a layout jump when the GitHub button appears.
+      const view = to.params.view
+      if (view === undefined || view === '' || view === 'login' || view === 'signup') {
+        return preloadGithubLoginConfig().then(() => true as const)
+      }
     }
 
     if (hostedAppEnabled && session && to.meta.guestOnly) {

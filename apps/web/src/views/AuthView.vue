@@ -3,6 +3,7 @@ import { Mail } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthField from '../components/auth/AuthField.vue'
+import GithubLoginButton from '../components/auth/GithubLoginButton.vue'
 import AuthNav from '../components/auth/AuthNav.vue'
 import AuthShell from '../components/auth/AuthShell.vue'
 import InlineAlert from '../components/ui/InlineAlert.vue'
@@ -22,6 +23,8 @@ import {
   type AuthAccountType
 } from '../services/auth'
 import { isSupportedWebLocale, localizedPath, readLocalePreference, resolvePreferredWebLocale } from '../services/locale'
+import { githubLoginConfig, githubStartUrl, preloadGithubLoginConfig } from '../services/github-auth'
+import { githubErrorKey, type GithubAuthMessageKey } from '../services/github-auth-messages'
 
 type AuthView = 'login' | 'signup' | 'forgot-password' | 'reset-password' | 'verify-email' | 'otp' | 'delete-account'
 
@@ -52,6 +55,11 @@ const verificationSent = ref(false)
 const isSubmitting = ref(false)
 const formMessage = ref('')
 const formError = ref('')
+const githubError = ref<GithubAuthMessageKey | null>(null)
+const githubEnabled = computed(() => githubLoginConfig.value === true)
+const githubHref = computed(() => githubStartUrl(routeLocale.value, route.query.redirect, route.query.invitation))
+
+if (githubLoginConfig.value === null) void preloadGithubLoginConfig()
 
 const activeView = computed<AuthView>(() => {
   const value = route.params.view
@@ -94,6 +102,7 @@ watch(
   () => {
     formMessage.value = ''
     formError.value = ''
+    githubError.value = null
     verificationSent.value = false
   },
   { immediate: true }
@@ -103,6 +112,18 @@ watch(
   () => route.query.notice,
   (notice) => {
     if (typeof notice === 'string') formMessage.value = notice
+  },
+  { immediate: true }
+)
+
+watch(
+  () => route.query.error,
+  (error) => {
+    if (error === undefined) return
+    githubError.value = githubErrorKey(error)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('error')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   },
   { immediate: true }
 )
@@ -186,6 +207,7 @@ async function handleOtpFlow() {
 
 async function handleSubmit() {
   formError.value = ''
+  githubError.value = null
   formMessage.value = ''
   isSubmitting.value = true
 
@@ -379,6 +401,15 @@ const activeEyebrow = computed(() => activeView.value === 'login'
       </div>
     </template>
 
+    <InlineAlert
+      v-if="githubError"
+      class="github-auth-error"
+      variant="error"
+      data-testid="github-auth-error"
+    >
+      <GithubLoginButton :locale="routeLocale" :error-key="githubError" />
+    </InlineAlert>
+
     <form v-if="activeView === 'login'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
       <InlineAlert v-if="formError" variant="error" :message="formError" data-testid="auth-form-error" />
       <InlineAlert v-if="formMessage" variant="success" :message="formMessage" data-testid="auth-form-success" />
@@ -421,6 +452,8 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         <Mail :size="15" aria-hidden="true" />
         <span>{{ coreMessages.emailCodeSignIn }}</span>
       </button>
+
+      <GithubLoginButton v-if="githubEnabled" :locale="routeLocale" :href="githubHref" />
 
       <p class="meta-copy">
         {{ coreMessages.teamAccessPrompt }}
@@ -479,6 +512,7 @@ const activeEyebrow = computed(() => activeView.value === 'login'
         <InlineSpinner v-if="isSubmitting" :size="15" />
         <span>{{ isSubmitting ? coreMessages.creatingAccount : accountType === 'enterprise' ? coreMessages.createEnterpriseAccount : coreMessages.createPersonalAccount }}</span>
       </button>
+      <GithubLoginButton v-if="githubEnabled" :locale="routeLocale" :href="githubHref" />
     </form>
 
     <form v-else-if="activeView === 'forgot-password'" class="auth-form" :data-auth-view="activeView" novalidate @submit.prevent="handleSubmit">
@@ -891,5 +925,20 @@ button {
   .two-col {
     flex-direction: column;
   }
+}
+.github-auth-error {
+  margin-block-end: 15px;
+}
+[lang='ur'] .github-auth-error,
+[lang='hi'] .github-auth-error {
+  letter-spacing: normal;
+  line-height: 1.9;
+  text-transform: none;
+}
+[lang='ur'] .github-auth-error :deep(*),
+[lang='hi'] .github-auth-error :deep(*) {
+  letter-spacing: normal;
+  line-height: inherit;
+  text-transform: none;
 }
 </style>

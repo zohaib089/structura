@@ -12,6 +12,7 @@ import { shareLinkMessages } from '../../src/services/share-link-messages'
 import { weeklyDigestMessages } from '../../src/services/weekly-digest-messages'
 import { apiTokenMessages } from '../../src/services/api-token-messages'
 import { workspaceUsageMessages } from '../../src/services/workspace-usage-messages'
+import { githubMessages } from '../../src/services/github-auth-messages'
 import { VIEWER_LABEL_KEYS } from '../../src/viewer/viewer-labels-locale-overrides'
 
 /** Flatten strings, arrays and plain objects to dotted/indexed leaf keys. Functions are leaves. */
@@ -55,6 +56,7 @@ function leafMap(value: unknown): Map<string, unknown> {
 
 const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = [
   { name: 'dashboard', read: dashboardMessages },
+  { name: 'github-auth', read: githubMessages },
   { name: 'scan-report', read: scanReportMessages },
   { name: 'scan', read: scanMessages },
   { name: 'compare-scans', read: compareScansMessages },

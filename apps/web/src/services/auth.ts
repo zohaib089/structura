@@ -120,6 +120,29 @@ export async function verifyOtp(email: string, code: string): Promise<AuthRespon
   return result
 }
 
+/**
+ * The GitHub callback returns only a session token and its expiry.
+ * Store the same session shape as email-code login; profile fields remain empty
+ * because the current API does not expose the signed-in user's profile.
+ */
+export function saveGithubSession(token: string, expiresAt: string): void {
+  saveSession({
+    success: true,
+    message: '',
+    token,
+    expiresAt,
+    user: {
+      id: '',
+      fullName: '',
+      email: '',
+      company: '',
+      accountType: 'individual',
+      verified: true,
+      createdAt: ''
+    }
+  })
+}
+
 export async function deleteAccount(email: string, password: string): Promise<AuthResponse> {
   const result = await request('delete-account', { email, password })
   if (result.success) clearSession()
