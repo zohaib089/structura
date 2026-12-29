@@ -19,7 +19,7 @@ import { registerDigestRoutes } from './routes/digest-routes.js'
 import { runDueWeeklyDigests, type DigestMailer } from './services/weekly-digest-runner.js'
 import { registerWorkspaceScanRoutes } from './routes/scan-routes.js'
 import { registerAuthRoutes } from './routes/auth-routes.js'
-import { registerGitHubOAuthRoutes } from './routes/github-oauth-routes.js'
+import { registerOAuthRoutes } from './routes/oauth-routes.js'
 import { registerBrowserScanRoutes } from './routes/browser-scan-routes.js'
 import { registerPlanRoutes } from './routes/plan-routes.js'
 import { registerUsageRoutes } from './routes/usage-routes.js'
@@ -125,7 +125,7 @@ registerAuthRoutes(app, {
   frontendUrl: config.frontendUrl,
   authRateLimiter
 })
-registerGitHubOAuthRoutes(app, workspaceDatabase)
+registerOAuthRoutes(app, workspaceDatabase)
 
 const start = async () => {
   try {
