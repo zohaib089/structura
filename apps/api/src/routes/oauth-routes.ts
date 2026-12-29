@@ -9,6 +9,7 @@ import {
 import { promisify } from 'node:util'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
+import { authenticatedUserId } from './workspace-routes.js'
 import {
   oauthProviders,
   providerConfig,
@@ -83,7 +84,16 @@ function cookie(value: string, maxAge: number, secure: boolean, provider: string
   return `atlasmith_${provider}_oauth=${value}; Path=/api/auth/${provider}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`
 }
 
-interface StatePayload { s: string; v: string; r: string; e: number; p?: string }
+interface StatePayload {
+  s: string
+  v: string
+  r: string
+  e: number
+  p?: string
+  intent?: string
+  userId?: string
+  sessionHash?: string
+}
 
 function openState(raw: string | null, secret: string, now: number, provider: string): StatePayload | null {
   if (!raw) return null
@@ -173,6 +183,58 @@ async function resolveUser(
   return typeof winner.rows[0]?.user_id === 'string' ? { userId: winner.rows[0].user_id, linked: false } : { conflict: true }
 }
 
+async function saveProfileDetails(query: WorkspaceQuery, userId: string, provider: string, profile: OAuthProfile, email: string) {
+  const login = provider === 'google' ? email : profile.providerLogin ?? null
+  await query(
+    `UPDATE user_identities SET provider_login = $1, provider_email = $2
+     WHERE provider = $3 AND provider_user_id = $4 AND user_id = $5`,
+    [login, email, provider, profile.providerUserId, userId]
+  )
+}
+
+interface ConnectedIdentity {
+  provider: string
+  login: string | null
+  email: string | null
+  linkedAt: string
+}
+
+async function listIdentities(query: WorkspaceQuery, userId: string, lock = false) {
+  const user = await query(
+    `SELECT email, verified FROM users WHERE id = $1${lock ? ' FOR NO KEY UPDATE' : ''}`,
+    [userId]
+  )
+  const rows = await query(
+    `SELECT id, provider, provider_login, provider_email, created_at
+     FROM user_identities WHERE user_id = $1 ORDER BY provider, created_at, id${lock ? ' FOR UPDATE' : ''}`,
+    [userId]
+  )
+  if (!user.rows[0]) return null
+  const email = user.rows[0].email
+  const emailLogin = user.rows[0].verified === true && typeof email === 'string' && email.trim() !== ''
+  const identities: ConnectedIdentity[] = rows.rows.map(row => ({
+    provider: String(row.provider),
+    login: typeof row.provider_login === 'string' ? row.provider_login : null,
+    email: typeof row.provider_email === 'string' ? row.provider_email : null,
+    linkedAt: new Date(row.created_at as string | Date).toISOString()
+  }))
+  const canUnlink: Record<string, boolean> = {}
+  for (const identity of identities) {
+    canUnlink[identity.provider] = emailLogin || identities.some(other => other.provider !== identity.provider)
+  }
+  return { identities, canUnlink }
+}
+
+async function linkSessionActive(query: WorkspaceQuery, stored: StatePayload, lock = false): Promise<boolean> {
+  if (typeof stored.userId !== 'string' || !stored.userId || typeof stored.sessionHash !== 'string' || !stored.sessionHash) return false
+  const result = await query(
+    `SELECT user_id FROM auth_sessions
+     WHERE token_hash = $1 AND user_id = $2 AND expires_at > NOW()${lock ? ' FOR SHARE' : ''}`,
+    [stored.sessionHash, stored.userId]
+  )
+  return result.rows[0]?.user_id === stored.userId
+}
+
 async function recordAuthEvent(query: WorkspaceQuery, userId: string, action: string, provider: string) {
   await query(
     `INSERT INTO user_auth_events (id, user_id, action, provider) VALUES ($1, $2, $3, $4)`,
@@ -193,15 +255,20 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
   const failTo = (reply: FastifyReply, cfg: OAuthConfig | null, code: string) =>
     frontendRedirect(reply, cfg, `${LOGIN_PATH}?error=${code}`)
 
-  app.get<{ Querystring: { return?: string; redirect?: string } }>(`/api/auth/${name}/start`, async (request, reply) => {
-    const cfg = providerConfig(provider, env)
-    if (!cfg) return reply.code(404).send({ success: false, message: 'Not found.' })
+  const beginAuthorization = (
+    reply: FastifyReply,
+    cfg: OAuthConfig,
+    returnPath: string,
+    link?: { userId: string; sessionHash: string }
+  ): string => {
     const state = b64url(randomBytes(32))
     const verifier = b64url(randomBytes(48))
     const challenge = b64url(createHash('sha256').update(verifier).digest())
-    const returnPath = safeReturnPath(request.query.return ?? request.query.redirect)
     const stateData = { s: state, v: verifier, r: returnPath, e: now() + STATE_TTL_SECONDS * 1000 }
-    const payload = b64url(Buffer.from(JSON.stringify(name === 'github' ? stateData : { ...stateData, p: name })))
+    const data = name === 'github' ? stateData : { ...stateData, p: name }
+    const payload = b64url(Buffer.from(JSON.stringify(link
+      ? { ...data, intent: 'link', userId: link.userId, sessionHash: link.sessionHash }
+      : data)))
     const authorize = new URL(providerEndpoint(provider.authorizeUrl, cfg))
     authorize.searchParams.set('client_id', cfg.clientId)
     authorize.searchParams.set('redirect_uri', cfg.redirectUri)
@@ -210,10 +277,28 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
     authorize.searchParams.set('state', state)
     authorize.searchParams.set('code_challenge', challenge)
     authorize.searchParams.set('code_challenge_method', 'S256')
-    return reply
+    reply
       .header('Set-Cookie', cookie(`${payload}.${sign(payload, cfg.clientSecret, name)}`, STATE_TTL_SECONDS, cfg.secureCookies, name))
       .header('Cache-Control', 'no-store')
-      .redirect(authorize.toString(), 302)
+    return authorize.toString()
+  }
+
+  app.get<{ Querystring: { return?: string; redirect?: string } }>(`/api/auth/${name}/start`, async (request, reply) => {
+    const cfg = providerConfig(provider, env)
+    if (!cfg) return reply.code(404).send({ success: false, message: 'Not found.' })
+    const returnPath = safeReturnPath(request.query.return ?? request.query.redirect)
+    return reply.redirect(beginAuthorization(reply, cfg, returnPath), 302)
+  })
+
+  app.get(`/api/auth/${name}/link/start`, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const userId = await authenticatedUserId(request.headers.authorization, database)
+    if (!userId) return reply.code(401).send({ success: false, message: 'An active session is required.' })
+    const cfg = providerConfig(provider, env)
+    if (!cfg) return reply.code(404).send({ success: false, message: 'Not found.' })
+    const token = request.headers.authorization!.slice(7).trim()
+    const authorizeUrl = beginAuthorization(reply, cfg, '/dashboard/settings', { userId, sessionHash: digest(token) })
+    return reply.send({ success: true, authorizeUrl })
   })
 
   app.get<{ Querystring: { code?: string; state?: string; error?: string } }>(`/api/auth/${name}/callback`, async (request: FastifyRequest<{ Querystring: { code?: string; state?: string; error?: string } }>, reply) => {
@@ -222,10 +307,25 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
     const stored = openState(readCookie(request.headers.cookie, `atlasmith_${name}_oauth`), cfg.clientSecret, now(), name)
     reply.header('Set-Cookie', cookie('', 0, cfg.secureCookies, name))
 
+    const linking = stored?.intent !== undefined
+    const failFlow = linking
+      ? (target: FastifyReply, config: OAuthConfig | null, code: string) =>
+          frontendRedirect(target, config, `/dashboard/settings?error=${code}`)
+      : failTo
+
     const state = request.query.state
-    if (!stored || typeof state !== 'string' || !safeEqual(stored.s, state)) return failTo(reply, cfg, `${name}_state`)
+    if (!stored || typeof state !== 'string' || !safeEqual(stored.s, state)) return failFlow(reply, cfg, `${name}_state`)
+
+    if (linking) {
+      if (stored.intent !== 'link') return failFlow(reply, cfg, `${name}_state`)
+      try {
+        if (!await linkSessionActive(database.query, stored)) return failFlow(reply, cfg, `${name}_link_session`)
+      } catch {
+        return failFlow(reply, cfg, `${name}_failed`)
+      }
+    }
     const code = request.query.code
-    if (request.query.error || typeof code !== 'string' || !code || code.length > provider.maxCodeLength) return failTo(reply, cfg, `${name}_denied`)
+    if (request.query.error || typeof code !== 'string' || !code || code.length > provider.maxCodeLength) return failFlow(reply, cfg, `${name}_denied`)
 
     const requestInit = (init: RequestInit): RequestInit => ({
       ...init,
@@ -249,10 +349,10 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
         body: body.toString()
       }))
       const tokenBody = await readJson(tokenResponse) as { access_token?: unknown } | null
-      if (typeof tokenBody?.access_token !== 'string' || !tokenBody.access_token) return failTo(reply, cfg, `${name}_exchange_failed`)
+      if (typeof tokenBody?.access_token !== 'string' || !tokenBody.access_token) return failFlow(reply, cfg, `${name}_exchange_failed`)
       accessToken = tokenBody.access_token
     } catch {
-      return failTo(reply, cfg, `${name}_exchange_failed`)
+      return failFlow(reply, cfg, `${name}_exchange_failed`)
     }
 
     let profile: OAuthProfile
@@ -263,23 +363,66 @@ function registerProviderRoutes(app: FastifyInstance, database: WorkspaceDatabas
         cfg
       )
     } catch {
-      return failTo(reply, cfg, `${name}_profile_failed`)
+      return failFlow(reply, cfg, `${name}_profile_failed`)
     } finally {
       accessToken = ''
     }
 
     const providerUserId = profile.providerUserId
-    if (!providerUserId) return failTo(reply, cfg, `${name}_profile_failed`)
+    if (!providerUserId) return failFlow(reply, cfg, `${name}_profile_failed`)
     if (!profile.emailVerified || typeof profile.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())) {
-      return failTo(reply, cfg, `${name}_unverified_email`)
+      return failFlow(reply, cfg, `${name}_unverified_email`)
     }
     const email = profile.email.trim().toLowerCase()
+
+    if (linking) {
+      try {
+        const error = await database.transaction(async query => {
+          const userId = stored.userId!
+          const user = await query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId])
+          if (!user.rows[0] || !await linkSessionActive(query, stored, true)) return `${name}_link_session`
+          const existing = await query(
+            `SELECT id, provider_user_id FROM user_identities
+             WHERE user_id = $1 AND provider = $2 FOR UPDATE`,
+            [userId, name]
+          )
+          const owner = await query(
+            'SELECT user_id FROM user_identities WHERE provider = $1 AND provider_user_id = $2 FOR UPDATE',
+            [name, providerUserId]
+          )
+          const ownerId = owner.rows[0]?.user_id
+          if (ownerId !== undefined && ownerId !== userId) return `${name}_account_conflict`
+          if (ownerId === userId) {
+            await saveProfileDetails(query, userId, name, profile, email)
+            await recordAuthEvent(query, userId, 'auth.identity_linked', name)
+            return null
+          }
+          if (existing.rows.length > 0) return `${name}_already_linked`
+          const inserted = await query(
+            `INSERT INTO user_identities (id, provider, provider_user_id, user_id, provider_login, provider_email)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (provider, provider_user_id) DO NOTHING
+             RETURNING user_id`,
+            [randomUUID(), name, providerUserId, userId, name === 'google' ? email : profile.providerLogin ?? null, email]
+          )
+          if (!inserted.rows[0]) return `${name}_account_conflict`
+          await recordAuthEvent(query, userId, 'auth.identity_linked', name)
+          return null
+        })
+        if (error) return failFlow(reply, cfg, error)
+        return frontendRedirect(reply, cfg, `/dashboard/settings?linked=${name}`)
+      } catch {
+        return failFlow(reply, cfg, `${name}_failed`)
+      }
+    }
+
     const fullName = profile.name || email
 
     try {
       const session = await database.transaction(async query => {
         const linked = await resolveUser(query, name, providerUserId, email, fullName)
         if ('conflict' in linked) return null
+        await saveProfileDetails(query, linked.userId, name, profile, email)
         if (linked.linked) await recordAuthEvent(query, linked.userId, 'auth.identity_linked', name)
         await recordAuthEvent(query, linked.userId, `auth.${name}_login`, name)
         const token = randomBytes(32).toString('base64url')
@@ -308,5 +451,47 @@ export function registerOAuthRoutes(app: FastifyInstance, database: WorkspaceDat
     googleLogin: providerConfig(oauthProviders.google, env) !== null,
     gitlabLogin: providerConfig(oauthProviders.gitlab, env) !== null
   }))
+  const unauthorized = (reply: FastifyReply) =>
+    reply.code(401).send({ success: false, message: 'An active session is required.' })
+
+  app.get('/api/auth/identities', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const userId = await authenticatedUserId(request.headers.authorization, database)
+    if (!userId) return unauthorized(reply)
+    const result = await listIdentities(database.query, userId)
+    if (!result) return unauthorized(reply)
+    return { success: true, ...result }
+  })
+
+  app.delete<{ Params: { provider: string } }>('/api/auth/identities/:provider', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const userId = await authenticatedUserId(request.headers.authorization, database)
+    if (!userId) return unauthorized(reply)
+    const provider = request.params.provider
+    if (!Object.prototype.hasOwnProperty.call(oauthProviders, provider)) {
+      return reply.code(400).send({ success: false, message: 'Unknown identity provider.' })
+    }
+    const result = await database.transaction(async query => {
+      const current = await listIdentities(query, userId, true)
+      if (!current) return { status: 401 as const }
+      if (!current.identities.some(identity => identity.provider === provider)) return { status: 404 as const }
+      if (!current.canUnlink[provider]) return { status: 409 as const }
+      await query('DELETE FROM user_identities WHERE user_id = $1 AND provider = $2', [userId, provider])
+      await recordAuthEvent(query, userId, 'auth.identity_unlinked', provider)
+      const remaining = await listIdentities(query, userId)
+      return { status: 200 as const, identities: remaining?.identities ?? [] }
+    })
+    if (result.status === 401) return unauthorized(reply)
+    if (result.status === 404) return reply.code(404).send({ success: false, message: 'This provider is not linked.' })
+    if (result.status === 409) {
+      return reply.code(409).send({
+        success: false,
+        code: 'LAST_SIGN_IN_METHOD',
+        message: 'You cannot unlink your last sign-in method.'
+      })
+    }
+    return { success: true, identities: result.identities }
+  })
+
   for (const provider of Object.values(oauthProviders)) registerProviderRoutes(app, database, provider, options)
 }
