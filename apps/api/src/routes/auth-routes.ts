@@ -16,6 +16,7 @@ import {
 } from '../services/auth-email.js'
 import { AuthRateLimiter, sendTooManyRequests } from '../services/auth-rate-limit.js'
 import { logger } from '../logger.js'
+import { authenticatedUserId } from './workspace-routes.js'
 
 const scrypt = promisify(scryptCallback)
 
@@ -381,6 +382,21 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
     await query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = $1', [user.id])
     const session = await issueSession(user)
     return { success: true, message: 'OTP verified successfully.', ...session }
+  })
+
+  app.get('/api/auth/me', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const userId = await authenticatedUserId(request.headers.authorization, {
+      query: (text, params) => query(text, params)
+    })
+    const result = userId
+      ? await query<AuthUserRow>('SELECT * FROM users WHERE id = $1 LIMIT 1', [userId])
+      : null
+    const user = result?.rows[0]
+    if (!user) {
+      return reply.code(401).send({ success: false, message: 'An active session is required.' })
+    }
+    return { success: true, user: sanitizeUser(user) }
   })
 
   app.post('/api/auth/logout', async (request, reply) => {

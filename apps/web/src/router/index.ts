@@ -10,6 +10,7 @@ import {
   webLocaleDirection
 } from '../services/locale'
 import { encodeAuthRedirect, safeRedirectPath } from './redirect'
+import { preloadGithubLoginConfig, takeGithubSessionFailure, waitForGithubSession } from '../services/github-auth'
 
 const localePattern = WEB_LOCALES.map(locale => locale.tag).join('|')
 
@@ -239,6 +240,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
     ]
   })
 
+  appRouter.beforeEach(async () => {
+    if (waitForGithubSession() && await takeGithubSessionFailure()) {
+      return { path: '/auth', query: { error: 'github_failed' }, replace: true }
+    }
+    return true
+  })
+
   appRouter.beforeEach((to) => {
     const routeLocale = typeof to.params.locale === 'string' ? to.params.locale : null
     if (!routeLocale) {
@@ -274,6 +282,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
         nextQuery.redirect = redirect
       }
       return { path: `/${routeLocale}/auth`, query: nextQuery, replace: true }
+    }
+
+    if (hostedAppEnabled && !session && to.meta.guestOnly) {
+      // Loading the config before rendering avoids a layout jump when the GitHub button appears.
+      const view = to.params.view
+      if (view === undefined || view === '' || view === 'login' || view === 'signup') {
+        return preloadGithubLoginConfig().then(() => true as const)
+      }
     }
 
     if (hostedAppEnabled && session && to.meta.guestOnly) {

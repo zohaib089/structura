@@ -50,9 +50,9 @@ function normalizeEmail(value: string) {
   return value.trim().toLowerCase()
 }
 
-async function authenticatedUserId(
+export async function authenticatedUserId(
   authorization: string | undefined,
-  database: WorkspaceDatabase
+  database: Pick<WorkspaceDatabase, 'query'>
 ) {
   const token = sessionToken(authorization)
   if (!token) return null

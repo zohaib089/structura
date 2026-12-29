@@ -120,6 +120,52 @@ export async function verifyOtp(email: string, code: string): Promise<AuthRespon
   return result
 }
 
+/** Save the GitHub session token first, then load the same user profile as email-code login. */
+export function saveGithubSession(token: string, expiresAt: string): Promise<boolean> {
+  saveSession({
+    success: true,
+    message: '',
+    token,
+    expiresAt,
+    user: {
+      id: '',
+      fullName: '',
+      email: '',
+      company: '',
+      accountType: 'individual',
+      verified: true,
+      createdAt: ''
+    }
+  })
+  const initialSession = localStorage.getItem(SESSION_KEY)
+  return (async () => {
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        cache: 'no-store'
+      })
+      if (!response.ok) throw new Error('Unable to load the current user.')
+      const result = await response.json() as Partial<AuthResponse> | null
+      if (!result?.success || !result.user || typeof result.user !== 'object' || !result.user.id) {
+        throw new Error('Unable to load the current user.')
+      }
+      if (localStorage.getItem(SESSION_KEY) !== initialSession) return false
+      saveSession({ success: true, message: '', user: result.user, token, expiresAt })
+      return true
+    } catch {
+      try {
+        if (localStorage.getItem(SESSION_KEY) === initialSession) clearSession()
+      } catch {
+        // Browser storage may be unavailable; still leave the GitHub sign-in flow.
+      }
+      return false
+    }
+  })()
+}
+
 export async function deleteAccount(email: string, password: string): Promise<AuthResponse> {
   const result = await request('delete-account', { email, password })
   if (result.success) clearSession()
