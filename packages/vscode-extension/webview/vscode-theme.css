@@ -282,3 +282,24 @@ body.vscode-dark .viewer-embedded .graph-style-picker .style-menu {
 body.vscode-light .viewer-embedded .graph-style-picker .style-menu {
   background: rgba(255, 255, 255, 0.98);
 }
+
+/* Living Nucleus palette on light VS Code themes, matching the web dashboard workspace. */
+:root[data-theme='light'] .extension-app .living-nucleus {
+  --living-amber: #b87512;
+  --living-sapphire: #2563c7;
+  --living-mint: #07866a;
+  --living-guide: #5276aa;
+}
+:root[data-theme='light'] .extension-app .living-nucleus__amber { stop-opacity: 0.3; }
+:root[data-theme='light'] .extension-app .living-nucleus__sapphire { stop-color: #5276aa; stop-opacity: 0.22; }
+:root[data-theme='light'] .extension-app .living-nucleus__fade { stop-color: #5276aa; }
+
+@media (prefers-reduced-motion: reduce) {
+  .extension-app :is(.canvas, .living-nucleus) *,
+  .extension-app :is(.canvas, .living-nucleus) *::before,
+  .extension-app :is(.canvas, .living-nucleus) *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .extension-app .graph-pulse-track { display: none; }
+}

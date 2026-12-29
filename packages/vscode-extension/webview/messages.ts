@@ -14,6 +14,7 @@ export const webviewCopy = {
   declinedAction: 'Scan this project',
   loadingTitle: 'Scanning this project on your computer…',
   loadingBody: 'This can take a minute the first time. You can keep working in the editor.',
+  updating: 'Updating…',
   errorTitle: 'The scan could not finish',
   errorRetry: 'Try again',
   fileMissingTitle: 'This file is not in the graph',
