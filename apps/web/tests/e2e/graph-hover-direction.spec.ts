@@ -27,11 +27,16 @@ async function mockApp(page: Page, theme: 'dark' | 'light') {
   })
 }
 
-async function open(page: Page, locale = 'en', theme: 'dark' | 'light' = 'dark') {
+async function open(page: Page, locale = 'en', theme: 'dark' | 'light' = 'dark', initialStyle?: 'cluster') {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockApp(page, theme)
+  if (initialStyle) {
+    // mockApp clears the saved style; set it afterwards so the graph renders this style first.
+    await page.addInitScript(style => localStorage.setItem('atlasmith.viewer.graphStyle', style), initialStyle)
+  }
   await page.goto('/' + locale + '/w/ws-1/projects/proj-1/graph?scan=scan-1')
   await page.getByTestId('graph-canvas').waitFor({ timeout: 20000 })
+  if (initialStyle) return
   await page.waitForTimeout(1500)
 }
 
@@ -247,10 +252,16 @@ test('large graph (78 files, 1000+ links): hover and pin stay responsive and kee
   graph.summary = { nodes: 78, edges: 1357, files: 78 }
   delete graph.architecture
   try {
-    await page.addInitScript(() => localStorage.setItem('atlasmith.viewer.graphStyle', 'cluster'))
-    await open(page)
-    await choose(page, 'cluster')
+    await open(page, 'en', 'dark', 'cluster')
     const canvas = page.getByTestId('graph-canvas')
+    await expect(canvas).toHaveAttribute('data-layout', 'cluster')
+    await expect(canvas.locator('.fit-frame')).toHaveAttribute('data-fitted-layout', 'cluster', { timeout: 20000 })
+    await expect.poll(() => canvas.evaluate(el => {
+      const edges = el.querySelectorAll('.vue-flow__edge').length
+      const rendered = el.querySelectorAll('.vue-flow__edge .vue-flow__edge-path').length
+      const files = el.querySelectorAll('.vue-flow__node[data-node-kind="file"]').length
+      return files === 78 && edges > 0 && edges === Number(el.getAttribute('data-visible-edges')) && rendered === edges
+    })).toBe(true)
     expect(await page.locator('.vue-flow__edge').count()).toBeLessThanOrEqual(1000)
     const stable = await canvas.evaluate(el => { (el as any).__e = el.querySelector('.vue-flow__edge'); return Boolean((el as any).__e) })
     expect(stable).toBe(true)
@@ -260,8 +271,17 @@ test('large graph (78 files, 1000+ links): hover and pin stay responsive and kee
     await target.click({ force: true })
     await page.mouse.move(4, 890)
     await expect(canvas).toHaveAttribute('data-direction-pinned', 'true')
+    await expect(page.getByTestId('direction-legend')).toHaveAttribute('data-pinned', 'true')
+    await expect(canvas.locator('.fit-frame')).toHaveAttribute('data-fitted-layout', 'cluster')
+    const zoom = () => canvas.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el.querySelector('.vue-flow__transformationpane')!).transform).a)
+    const beforeZoom = await zoom()
+    expect(beforeZoom).toBeGreaterThan(0)
+    const fitFrame = canvas.locator('.fit-frame')
+    await fitFrame.evaluate(el => el.removeAttribute('data-zoom-settled'))
     await page.getByTestId('zoom-in').click()
-    await page.waitForTimeout(300)
+    await expect.poll(zoom).toBeGreaterThan(beforeZoom)
+    await expect(fitFrame).toHaveAttribute('data-zoom-settled', 'true')
+    await expect(canvas).toHaveAttribute('data-direction-pinned', 'true')
     expect(await canvas.evaluate(el => (el as any).__e.isConnected)).toBe(true)
     expect(await page.locator('.vue-flow__edge').count()).toBeLessThanOrEqual(1000)
   } finally {

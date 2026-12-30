@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useVueFlow } from '@vue-flow/core'
-import { inject, onBeforeUnmount, onMounted, watch } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RADIAL_RING_GAP } from '../overview'
 import { radialFitViewport, type FitBox } from '../radial-fit'
 import { motionMs } from '../motion'
@@ -305,6 +305,7 @@ function scheduleDeclutter() {
 }
 
 function scheduleZoomSettle() {
+  zoomSettled.value = false
   window.clearTimeout(declutterTimer)
   declutterTimer = 0
   zoomSettler.schedule(() => {
@@ -320,9 +321,11 @@ function scheduleZoomSettle() {
         settleRaf2 = requestAnimationFrame(() => {
           settleRaf2 = 0
           declutter()
+          zoomSettled.value = true
         })
       } else {
         declutter()
+        zoomSettled.value = true
       }
     })
   })
@@ -1202,6 +1205,8 @@ function declutterEmbedded(
 }
 
 let fitGen = 0
+const fittedLayout = ref('')
+const zoomSettled = ref(false)
 /** Signature already settled by a Back restore or a kept anchor: a late nodes-initialized must not refit it. */
 let settledSignature = ''
 let restoredToken = 0
@@ -1242,6 +1247,7 @@ let dismissedCenterToken = 0
 async function centerOnRequest(request: { token: number; id: string; x: number; y: number }) {
   cancelPendingSettle()
   isFitting = true
+  fittedLayout.value = ''
   const gen = ++fitGen
   try {
     let canvas = flow.vueFlowRef.value
@@ -1305,6 +1311,7 @@ async function centerOnRequest(request: { token: number; id: string; x: number; 
     rememberFitSize(canvas)
     attachCanvasObserver()
     declutter()
+    fittedLayout.value = (props.layout ?? 'radial') + '|' + props.signature
   } finally {
     if (gen === fitGen) isFitting = false
   }
@@ -1321,6 +1328,7 @@ async function fit(opts: { duration?: number; resetCenter?: boolean } = {}) {
   }
   cancelPendingSettle()
   isFitting = true
+  fittedLayout.value = ''
   try {
     settledSignature = ''
     const gen = ++fitGen
@@ -1342,6 +1350,7 @@ async function fit(opts: { duration?: number; resetCenter?: boolean } = {}) {
       await frame(); await frame()
       if (stale()) return
       declutter()
+      fittedLayout.value = (props.layout ?? 'radial') + '|' + props.signature
       return
     }
     const anchor = anchorBefore
@@ -1360,6 +1369,7 @@ async function fit(opts: { duration?: number; resetCenter?: boolean } = {}) {
         await frame(); await frame()
         if (stale()) return
         declutter()
+        fittedLayout.value = (props.layout ?? 'radial') + '|' + props.signature
         return
       }
     }
@@ -1408,6 +1418,8 @@ async function fit(opts: { duration?: number; resetCenter?: boolean } = {}) {
     // The pane changed while this fit was running: go again with the real size.
     if (canvas && canvas.clientWidth > 0 && (Math.abs(canvas.clientWidth - startSize.width) >= 2 || Math.abs(canvas.clientHeight - startSize.height) >= 2)) {
       queueFit()
+    } else {
+      fittedLayout.value = (props.layout ?? 'radial') + '|' + props.signature
     }
   } finally {
     isFitting = false
@@ -1445,6 +1457,7 @@ function attachCanvasObserver() {
 
 let fitQueued = false
 function queueFit() {
+  fittedLayout.value = ''
   if (fitQueued) return
   fitQueued = true
   queueMicrotask(() => {
@@ -1480,7 +1493,12 @@ watch(() => props.centerRequest?.token, token => {
   if (token) void fit()
 }, { flush: 'post' })
 onMounted(() => {
-  if (props.centerRequest) void fit()
+  if (props.centerRequest) {
+    void fit()
+  } else if (props.signature) {
+    // A saved layout can mount after Vue Flow has already initialised its nodes.
+    queueFit()
+  }
 })
 // Side panel opens / closes: refit into the free area with the panel's slide timing (instant under
 // reduced motion), but only while the view is still the automatic fit. A view the person zoomed or
@@ -1523,7 +1541,7 @@ defineExpose({ fit, getViewport })
 </script>
 
 <template>
-  <span class="fit-frame" aria-hidden="true"></span>
+  <span class="fit-frame" aria-hidden="true" :data-fitted-layout="fittedLayout && fittedLayout === (layout ?? 'radial') + '|' + signature ? (layout ?? 'radial') : undefined" :data-zoom-settled="zoomSettled ? 'true' : undefined"></span>
 </template>
 
 <style scoped>
