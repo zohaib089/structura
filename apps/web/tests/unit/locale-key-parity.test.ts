@@ -15,6 +15,7 @@ import { workspaceUsageMessages } from '../../src/services/workspace-usage-messa
 import { githubMessages } from '../../src/services/github-auth-messages'
 import { oauthMessages } from '../../src/services/oauth-auth-messages'
 import { directionMessages } from '../../src/viewer/direction-messages'
+import { connectedAccountMessages } from '../../src/services/connected-accounts-messages'
 import { VIEWER_LABEL_KEYS } from '../../src/viewer/viewer-labels-locale-overrides'
 
 /** Flatten strings, arrays and plain objects to dotted/indexed leaf keys. Functions are leaves. */
@@ -60,6 +61,7 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
   { name: 'dashboard', read: dashboardMessages },
   { name: 'github-auth', read: githubMessages },
   { name: 'oauth-auth', read: oauthMessages },
+  { name: 'connected-accounts', read: connectedAccountMessages },
   { name: 'scan-report', read: scanReportMessages },
   { name: 'scan', read: scanMessages },
   { name: 'compare-scans', read: compareScansMessages },

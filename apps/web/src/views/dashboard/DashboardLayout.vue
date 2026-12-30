@@ -16,6 +16,7 @@ import { isSupportedWebLocale, readLocalePreference, resolvePreferredWebLocale }
 import { listWorkspaces, type Workspace } from '../../services/workspaces'
 import {
   openProjectPath,
+  readLastWorkspaceId,
   rememberLastWorkspaceId,
   workspaceActivityPath,
   workspaceBillingPath,
@@ -227,6 +228,21 @@ async function loadWorkspaces() {
   try {
     workspaces.value = await listWorkspaces()
     if (workspaceParam.value === 'pending' && workspaces.value[0]) {
+      if (route.meta.dashboardSection === 'settings') {
+        let remembered: string | null = null
+        try {
+          remembered = readLastWorkspaceId()
+        } catch {
+          // Fall back to the first workspace when storage is unavailable.
+        }
+        const target = workspaces.value.find(workspace => workspace.id === remembered) ?? workspaces.value[0]
+        await router.replace({
+          path: workspaceSettingsPath(locale.value, target.id),
+          query: route.query,
+          hash: route.hash
+        })
+        return
+      }
       await router.replace({
         path: workspaceRootPath(locale.value, workspaces.value[0].id),
         query: route.query,

@@ -8,6 +8,7 @@ export interface OAuthProfile {
   emailVerified: boolean
   name: string
   avatarUrl?: string
+  providerLogin?: string | null
 }
 
 export interface OAuthConfig {
@@ -40,6 +41,10 @@ function displayName(...values: unknown[]): string {
     if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 200)
   }
   return ''
+}
+
+function providerLogin(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
 function avatar(value: unknown): { avatarUrl?: string } {
@@ -79,6 +84,7 @@ export const oauthProviders: Record<OAuthProviderName, OAuthProvider> = {
         : undefined
       return {
         providerUserId,
+        providerLogin: providerLogin(profile?.login),
         email: primary?.email,
         emailVerified: Boolean(primary && primary.verified === true),
         name: displayName(profile?.name, profile?.login),
@@ -101,6 +107,7 @@ export const oauthProviders: Record<OAuthProviderName, OAuthProvider> = {
       if (!profile || typeof profile.sub !== 'string' || !profile.sub) throw new Error('Unable to load the provider profile.')
       return {
         providerUserId: profile.sub,
+        providerLogin: providerLogin(profile.email),
         email: profile.email,
         emailVerified: profile.email_verified === true,
         name: displayName(profile.name),
@@ -126,6 +133,7 @@ export const oauthProviders: Record<OAuthProviderName, OAuthProvider> = {
       }
       return {
         providerUserId: String(profile.id),
+        providerLogin: providerLogin(profile.username),
         email: profile.email,
         emailVerified: typeof profile.confirmed_at === 'string' && profile.confirmed_at.trim() !== ''
           && typeof profile.email === 'string' && profile.email.trim() !== '',

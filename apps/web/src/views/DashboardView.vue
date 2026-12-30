@@ -16,6 +16,7 @@ import ScanComparePanel from '../components/dashboard/ScanComparePanel.vue'
 import ProUpgradePrompt from '../components/dashboard/ProUpgradePrompt.vue'
 import WorkspaceBillingView from './dashboard/WorkspaceBillingView.vue'
 import WeeklyDigestSection from '../components/dashboard/WeeklyDigestSection.vue'
+import ConnectedAccountsSection from '../components/dashboard/ConnectedAccountsSection.vue'
 import ApiTokensSection from '../components/dashboard/ApiTokensSection.vue'
 import WorkspaceWebhooksSection from '../components/dashboard/WorkspaceWebhooksSection.vue'
 import WorkspaceDangerZone from '../components/dashboard/WorkspaceDangerZone.vue'
@@ -297,6 +298,11 @@ onMounted(loadDashboard)
         </div>
 
         <template v-else-if="!loading">
+          <ConnectedAccountsSection
+            v-if="workspaces.length === 0 && activeSection === 'settings'"
+            :locale="locale"
+          />
+
           <section v-if="workspaces.length === 0" class="state-card">
             <p class="eyebrow">{{ messages.getStarted }}</p>
             <h2>{{ messages.createFirstWorkspace }}</h2>
@@ -420,6 +426,7 @@ onMounted(loadDashboard)
               <p>{{ messages.settingsDescription }}</p>
             </header>
             <div class="settings-grid">
+              <ConnectedAccountsSection class="settings-grid__full" :locale="locale" />
               <WeeklyDigestSection
                 v-if="selectedWorkspaceId && selectedWorkspace && (selectedWorkspace.role === 'owner' || selectedWorkspace.role === 'admin')"
                 :locale="locale"

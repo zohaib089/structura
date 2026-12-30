@@ -98,9 +98,13 @@ test('applies the versioned auth, workspace, invitation, and analysis metadata m
     '030_webhook_project_filter',
     '031_api_token_rotated_audit',
     '032_user_identities',
-    '033_google_gitlab_auth_events'
+    '033_google_gitlab_auth_events',
+    '034_connected_accounts'
   ])
   assert.deepEqual(secondRun, [])
+  assert.match(database.statements.join('\n'), /ADD COLUMN IF NOT EXISTS provider_login TEXT/)
+  assert.match(database.statements.join('\n'), /ADD COLUMN IF NOT EXISTS provider_email TEXT/)
+  assert.match(database.statements.join('\n'), /'auth\.identity_unlinked'/)
   assert.match(database.statements.join('\n'), /'auth\.github_login', 'auth\.google_login', 'auth\.gitlab_login', 'auth\.identity_linked'/)
   assert.match(database.statements.join('\n'), /CREATE TABLE IF NOT EXISTS workspace_members/)
   assert.match(database.statements.join('\n'), /CREATE TABLE IF NOT EXISTS audit_events/)
