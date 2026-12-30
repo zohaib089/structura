@@ -60,6 +60,35 @@ async function shot(page: Page, name: string, clip?: { x: number; y: number; wid
   await page.screenshot({ path: join(dir, name), clip, animations: 'allow' })
 }
 
+async function expectLegendClear(page: Page, id = ROUTER) {
+  await expect.poll(async () => {
+    return page.evaluate((nodeId) => {
+      const legend = document.querySelector('[data-testid="direction-legend"]')
+      const canvas = document.querySelector('.canvas[data-testid="graph-canvas"]')
+      const el = document.querySelector('.vue-flow__node[data-id="' + CSS.escape(nodeId) + '"]')
+      if (!legend || !canvas || !el) return ['legend, canvas or node missing']
+      const l = legend.getBoundingClientRect()
+      const c = canvas.getBoundingClientRect()
+      const problems: string[] = []
+      if (l.left < c.left - 1 || l.top < c.top - 1 || l.right > c.right + 1 || l.bottom > c.bottom + 1) problems.push('legend outside canvas')
+      for (const part of el.querySelectorAll('.kind-mark, .style-node, .linear-pill, .label, .entry-tag, .role-caption')) {
+        const r = part.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        let visible = true
+        for (let p: Element | null = part; p && p !== el; p = p.parentElement) {
+          const style = getComputedStyle(p)
+          if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') visible = false
+        }
+        if (!visible) continue
+        if (l.left < r.right && l.right > r.left && l.top < r.bottom && l.bottom > r.top) {
+          problems.push('legend overlaps ' + part.getAttribute('class'))
+        }
+      }
+      return problems
+    }, id)
+  }).toEqual([])
+}
+
 async function expectRouterDirections(page: Page, usedBy = '1') {
   // A click on Radial re-centres the view on the file, which redraws its links; elsewhere the
   // same drawn links carry the direction classes.
@@ -77,6 +106,7 @@ async function expectRouterDirections(page: Page, usedBy = '1') {
   await expect(legend).toBeVisible()
   await expect(page.getByTestId('direction-legend-uses')).toContainText('6')
   await expect(page.getByTestId('direction-legend-usedby')).toContainText(usedBy)
+  await expectLegendClear(page)
   // Arrowheads on highlighted edges.
   await expect(edge(page, ROUTER, 'file:src/views/HomeView.vue').locator('path.dir-arrow')).toHaveCount(1)
 }
@@ -122,8 +152,9 @@ test('click pins the highlight; it survives mouse-out and zoom; Esc, empty click
   await node(page, ROUTER).click()
   await page.mouse.move(4, 890)
   await expect(canvas).toHaveAttribute('data-direction-pinned', 'true')
-  // Radial click re-centres on the file and shows its uses side; counts follow the drawn links.
-  await expectRouterDirections(page, '0')
+  // Radial click re-centres on the file and shows its uses side; counts still use the full graph.
+  await expectRouterDirections(page, '1')
+  await expect(page.getByTestId('direction-legend-hidden')).toHaveText('1 link not shown here')
   // Existing click behaviour: the details panel opens for the clicked file.
   await expect(page.getByTestId('node-detail')).toContainText('index.ts')
   await expect(page.getByTestId('direction-legend')).toHaveAttribute('data-pinned', 'true')
@@ -238,6 +269,53 @@ test('large graph (78 files, 1000+ links): hover and pin stay responsive and kee
     graph.edges = originalEdges
     graph.summary = originalSummary
   }
+})
+
+test('the full-graph counts and legend stay clear on hover, when panning and in Urdu', async ({ page }) => {
+  await open(page)
+  await node(page, ROUTER).hover()
+  await expect(page.getByTestId('direction-legend-usedby')).toContainText('1')
+  await expect(page.getByTestId('direction-legend-hidden')).toHaveCount(0)
+
+  await node(page, ROUTER).click()
+  await page.mouse.move(4, 890)
+  await expect(page.getByTestId('direction-legend-hidden')).toHaveText('1 link not shown here')
+  await page.waitForTimeout(700)
+  await expectLegendClear(page)
+
+  // Clearing the pin and hovering the same file in the recentred view reports the same full counts.
+  await page.keyboard.press('Escape')
+  await inner(page, ROUTER).locator('.kind-mark').hover({ force: true })
+  await expect(page.getByTestId('direction-legend')).toHaveAttribute('data-pinned', 'false')
+  await expect(page.getByTestId('direction-legend-usedby')).toContainText('1')
+  await expect(page.getByTestId('direction-legend-hidden')).toHaveText('1 link not shown here')
+  await expectLegendClear(page)
+
+  await node(page, ROUTER).click()
+  await page.mouse.move(4, 890)
+  await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-direction-pinned', 'true')
+
+  // Pan the pinned file toward the top of the canvas: the legend must flip or move aside.
+  const canvas = (await page.getByTestId('graph-canvas').boundingBox())!
+  const before = (await inner(page, ROUTER).locator('.kind-mark').boundingBox())!
+  const startX = canvas.x + 40, startY = canvas.y + canvas.height - 140
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, startY - Math.max(0, before.y - canvas.y - 30), { steps: 12 })
+  await page.mouse.up()
+  await page.mouse.move(4, 890)
+  await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-direction-pinned', 'true')
+  await expectLegendClear(page)
+
+  await open(page, 'ur', 'dark')
+  await choose(page, 'layered')
+  await node(page, ROUTER).hover()
+  await expect(page.getByTestId('direction-legend')).toHaveAttribute('dir', 'rtl')
+  await expectLegendClear(page)
+  await node(page, ROUTER).click()
+  await page.mouse.move(4, 890)
+  await expect(page.getByTestId('direction-legend')).toHaveAttribute('data-pinned', 'true')
+  await expectLegendClear(page)
 })
 
 test('screenshots', async ({ page }) => {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { hotPathBetween } from '../hot-path'
 import { isLinearControlId } from '../linear'
-import { directionAdjacency, directionAnchor, directionFlowEnabled, directionHighlight, prunePin, reducePin, EMPTY_PIN, type PinState } from '../direction-highlight'
+import { directionAdjacency, directionAnchor, directionFlowEnabled, directionHighlight, prunePin, reducePin, EMPTY_PIN, type PinState, type DirectionHighlight } from '../direction-highlight'
 import DirectionLegend from './DirectionLegend.vue'
+import { chooseLegendPosition, fullDirectionCounts, type DirectionCounts } from '../direction-legend-layout'
 import { isolatedChordPath } from '../layout/chord-flow'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
@@ -23,7 +24,7 @@ import RadialRingGuides from './RadialRingGuides.vue'
 import StyleGraphGuides from './StyleGraphGuides.vue'
 import StyleGraphNode from './StyleGraphNode.vue'
 import GraphPulseLayer from './GraphPulseLayer.vue'
-import type { GraphLayout } from '../overview'
+import type { GraphIndex, GraphLayout } from '../overview'
 import type { StyleDecoration } from '../layout/graph-styles'
 import type { GraphStyleMessages } from '../graph-style-messages'
 import { hotspotBand } from '../hotspot-band'
@@ -35,6 +36,8 @@ import { disambiguatedLabels } from '../label-disambiguate'
 const props = defineProps<{
   nodes: OverviewNodeModel[]
   edges: OverviewEdgeModel[]
+  /** Full graph index, shared with the details panel. */
+  graphIndex?: GraphIndex | null
   positions: Map<string, { x: number; y: number }>
   totalNodes: number
   totalEdges: number
@@ -357,7 +360,29 @@ const activeId = computed(() => hoverId.value ?? focusedId.value ?? props.select
 /* Incoming / outgoing highlight: pin > hover > keyboard focus. Adjacency is memoised per edge array. */
 const pin = ref<PinState>(EMPTY_PIN)
 const anchor = computed(() => directionAnchor(pin.value.pinned, hoverId.value, focusedId.value))
-const direction = computed(() => directionHighlight(directionAdjacency(props.edges), anchor.value.id))
+const direction = computed<DirectionHighlight | null>(() => {
+  const id = anchor.value.id
+  const shown = directionHighlight(directionAdjacency(props.edges), id)
+  if (shown || !id || !props.graphIndex) return shown
+  // The file may still be visible when none of its links are drawn in this view.
+  const index = props.graphIndex
+  const node = index.nodesById.get(id)
+  if (!node || node.kind === 'directory' || !isSelectableNodeId(id)) return null
+  if (!props.nodes.some((n) => n.id === id)) return null
+  if (!(index.outgoing.get(id)?.length || index.incoming.get(id)?.length)) return null
+  return { id, edges: new Map(), nodes: new Map([[id, 'anchor']]), uses: 0, usedBy: 0 }
+})
+const legendVisibleNodes = computed(() => new Set(props.nodes.map((n) => n.id)))
+const emptyNeighbours: ReadonlySet<string> = new Set<string>()
+const legendCounts = computed<DirectionCounts | null>(() => {
+  const d = direction.value
+  if (!d) return null
+  const adj = directionAdjacency(props.edges)
+  return fullDirectionCounts(props.graphIndex, d.id, {
+    outgoing: adj.outgoingNodes.get(d.id) ?? emptyNeighbours,
+    incoming: adj.incomingNodes.get(d.id) ?? emptyNeighbours
+  }, legendVisibleNodes.value) ?? { uses: d.uses, usedBy: d.usedBy, hidden: 0 }
+})
 const reducedMotion = ref(prefersReducedMotion())
 let motionQuery: MediaQueryList | null = null
 const onMotionChange = () => { reducedMotion.value = Boolean(motionQuery?.matches) }
@@ -416,49 +441,62 @@ function placeLegend() {
   if (!el) { legendPos.value = null; return }
   const mark = el.querySelector<HTMLElement>('.kind-mark, .style-node, .linear-pill') ?? el
   const h = host.getBoundingClientRect()
-  const m = mark.getBoundingClientRect()
-  // Include the visible name, which can sit above, below or beside the mark.
-  let top = m.top, bottom = m.bottom, left = m.left, right = m.right
-  for (const lab of el.querySelectorAll<HTMLElement>('.label, .style-node__label, .linear-pill__label')) {
-    const lr = lab.getBoundingClientRect()
-    if (lr.width === 0 || lr.height === 0 || getComputedStyle(lab).visibility === 'hidden') continue
-    top = Math.min(top, lr.top); bottom = Math.max(bottom, lr.bottom)
-    left = Math.min(left, lr.left); right = Math.max(right, lr.right)
+  let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity
+  const include = (r: DOMRect) => {
+    if (r.width === 0 || r.height === 0) return
+    top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom)
+    left = Math.min(left, r.left); right = Math.max(right, r.right)
   }
-  const b = { top, bottom }
-  const x = Math.max(90, Math.min(h.width - 90, m.left - h.left + m.width / 2))
-  if (props.layout === 'linear') {
-    // Linear pills stack tightly in columns, so the legend parks in the canvas's top-start corner,
-    // under the floating toolbar, where it covers no pills.
-    const legend = host.querySelector<HTMLElement>('.direction-legend')
-    const w = legend?.getBoundingClientRect().width ?? 190
-    const bar = host.closest('.stage')?.querySelector<HTMLElement>('.floating-bar')
-    const top = bar ? Math.max(12, bar.getBoundingClientRect().bottom - h.top + 10) : 12
-    legendPos.value = { x: 16 + w / 2, y: top, placement: 'below' }
-    return
+  include(mark.getBoundingClientRect())
+  // Include every visible name and caption, wherever the layout puts it around the node.
+  const isVisible = (part: Element) => {
+    for (let p: Element | null = part; p && p !== el; p = p.parentElement) {
+      const c = getComputedStyle(p)
+      if (c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') return false
+    }
+    return true
   }
-  if (props.layout === 'layered' || props.layout === 'tree' || props.layout === 'flow') {
-    // Tier layouts run edges vertically into the top and bottom of each node, so a legend above or
-    // below would cover the incoming/outgoing edge and its arrow. Park it beside the node instead.
-    const legend = host.querySelector<HTMLElement>('.direction-legend')
-    const lr = legend?.getBoundingClientRect()
-    const w = lr?.width || 200
-    let cx = right - h.left + 16 + w / 2
-    if (cx + w / 2 > h.width - 8) cx = left - h.left - 16 - w / 2
-    cx = Math.max(w / 2 + 8, Math.min(h.width - w / 2 - 8, cx))
-    legendPos.value = { x: cx, y: (top + bottom) / 2 - h.top, placement: 'middle' }
-    return
+  for (const lab of el.querySelectorAll<HTMLElement>('.label, .style-node, .linear-pill, .entry-tag, .role-caption')) {
+    if (isVisible(lab)) include(lab.getBoundingClientRect())
   }
-  const above = b.top - h.top > 64
-  legendPos.value = above
-    ? { x, y: b.top - h.top - 12, placement: 'above' }
-    : { x, y: b.bottom - h.top + 12, placement: 'below' }
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const parent = text.parentElement
+    if (!parent || !text.textContent?.trim() || !isVisible(parent)) continue
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    include(range.getBoundingClientRect())
+  }
+  if (!Number.isFinite(top)) { legendPos.value = null; return }
+  const legend = host.querySelector<HTMLElement>('.direction-legend')
+  const lr = legend?.getBoundingClientRect()
+  const w = lr?.width || 200
+  const height = lr?.height || 32
+  const rtl = props.locale === 'ur'
+  const ox = h.left + host.clientLeft, oy = h.top + host.clientTop
+  const bar = host.closest('.stage')?.querySelector<HTMLElement>('.floating-bar')
+  const br = bar?.getBoundingClientRect()
+  const barRect = br ? { left: br.left - ox, top: br.top - oy, right: br.right - ox, bottom: br.bottom - oy } : null
+  const canvasWidth = host.clientWidth
+  const canvasHeight = host.clientHeight
+  const bounds = { left: left - ox, top: top - oy, right: right - ox, bottom: bottom - oy }
+  // Linear pills stack tightly, so park the legend in the top-start corner unless that covers the node.
+  const preferred = props.layout === 'linear'
+    ? { left: rtl ? canvasWidth - w - 16 : 16, top: barRect ? Math.max(12, barRect.bottom + 10) : 12 }
+    : undefined
+  const pos = chooseLegendPosition({
+    bounds, width: w, height, canvasWidth, canvasHeight, rtl,
+    preferSide: props.layout === 'layered' || props.layout === 'tree' || props.layout === 'flow',
+    obstacles: barRect ? [barRect] : [],
+    preferred
+  })
+  legendPos.value = { x: pos.left + w / 2, y: pos.top, placement: 'below' }
 }
 function scheduleLegend() {
   if (legendFrame) return
   legendFrame = requestAnimationFrame(placeLegend)
 }
-watch([direction, () => props.positions], () => { void nextTick(scheduleLegend) }, { flush: 'post' })
+watch([direction, () => props.positions, rootWidth, () => props.panelInset], () => { void nextTick(scheduleLegend) }, { flush: 'post' })
 // The first placement uses an estimated width; measure again once the legend is rendered or its
 // pinned state changes, since translated text (notably Urdu) can be considerably wider.
 watch([() => Boolean(legendPos.value), () => anchor.value.pinned], ([visible]) => {
@@ -744,13 +782,15 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
     <DirectionLegend
       v-if="direction && legendPos"
       :name="legendName"
-      :uses="numbers.format(direction.uses)"
-      :used-by="numbers.format(direction.usedBy)"
+      :uses="numbers.format(legendCounts?.uses ?? direction.uses)"
+      :used-by="numbers.format(legendCounts?.usedBy ?? direction.usedBy)"
+      :hidden="legendCounts?.hidden ?? 0"
       :pinned="anchor.pinned"
       :locale="locale"
       :x="legendPos.x"
       :y="legendPos.y"
       :placement="legendPos.placement"
+      @resize="scheduleLegend"
       @clear="clearPin"
     />
     <!-- G02: every file in the view by name, for assistive tech always and as a tappable list on phones

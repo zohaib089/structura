@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { viewerMessages } from '../messages'
 import type { WebLocale } from '../../services/locale'
-import { directionMessages } from '../direction-messages'
+import { directionMessages, directionNotShown } from '../direction-messages'
 
 const props = defineProps<{
   name: string
@@ -10,11 +10,25 @@ const props = defineProps<{
   usedBy: string
   pinned: boolean
   locale?: string
+  hidden?: number
   x: number
   y: number
   placement: 'above' | 'below' | 'middle'
 }>()
-const emit = defineEmits<{ clear: [] }>()
+const emit = defineEmits<{ clear: []; resize: [] }>()
+const note = computed(() => directionNotShown(props.locale, props.hidden ?? 0))
+const hiddenText = computed(() => new Intl.NumberFormat(props.locale || 'en').format(props.hidden ?? 0))
+const element = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  emit('resize')
+  if (typeof ResizeObserver !== 'undefined' && element.value) {
+    observer = new ResizeObserver(() => emit('resize'))
+    observer.observe(element.value)
+  }
+})
+watch([() => props.hidden, () => props.uses, () => props.usedBy, () => props.pinned, () => props.locale], () => emit('resize'), { flush: 'post' })
+onBeforeUnmount(() => observer?.disconnect())
 const vm = computed(() => viewerMessages(((props.locale as WebLocale) || 'en')))
 const dm = computed(() => directionMessages(props.locale))
 const rtl = computed(() => props.locale === 'ur')
@@ -22,6 +36,7 @@ const rtl = computed(() => props.locale === 'ur')
 
 <template>
   <div
+    ref="element"
     class="direction-legend"
     :class="{ 'is-pinned': pinned, 'is-below': placement === 'below', 'is-middle': placement === 'middle' }"
     :style="{ left: x + 'px', top: y + 'px' }"
@@ -56,6 +71,7 @@ const rtl = computed(() => props.locale === 'ur')
         <span>{{ vm.depsInLabel }}</span> <bdi dir="ltr">{{ usedBy }}</bdi>
       </span>
     </div>
+    <div v-if="hidden" class="direction-legend__note" data-testid="direction-legend-hidden">{{ note[0] }}<bdi dir="ltr">{{ hiddenText }}</bdi>{{ note[1] }}</div>
   </div>
 </template>
 
@@ -81,6 +97,7 @@ const rtl = computed(() => props.locale === 'ur')
   --dir-out: var(--color-brand-amber-ui, #e0a040);
   --dir-in: var(--sev-low-fg, #6cb6ff);
 }
+.direction-legend__note { color: var(--color-text-secondary); font-size: 11px; }
 .direction-legend.is-below { transform: translate(-50%, 0); }
 .direction-legend.is-middle { transform: translate(-50%, -50%); }
 .direction-legend.is-pinned { pointer-events: auto; border-color: var(--color-text-secondary); }

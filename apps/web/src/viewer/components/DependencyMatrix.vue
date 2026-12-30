@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DirectionLegend from './DirectionLegend.vue'
+import { fullDirectionCounts } from '../direction-legend-layout'
+import type { GraphIndex } from '../overview'
 import { EMPTY_PIN, matrixDirectionCounts, reducePin, type PinState } from '../direction-highlight'
 import {
   buildDependencyMatrix, defaultMatrixMode, matrixKey, matrixWindow,
@@ -11,6 +13,7 @@ import type { ClusterMatrixMessages } from '../cluster-matrix-messages'
 import type { GraphStyleMessages } from '../graph-style-messages'
 
 const props = defineProps<{
+  graphIndex?: GraphIndex | null
   source: ReturnType<typeof buildMatrixOverview>['matrixSource']
   messages: ClusterMatrixMessages
   styleMessages: GraphStyleMessages
@@ -91,6 +94,30 @@ const dirCounts = computed(() => {
   if (i === null) return null
   const ids = axes.value.map((a) => a.id)
   return matrixDirectionCounts(matrix.value.cells, (s, t) => matrixKey(ids[s]!, ids[t]!), i, ids.length)
+})
+const dirLegendCounts = computed(() => {
+  const i = dirIndex.value
+  const shown = dirCounts.value
+  if (i === null || !shown) return null
+  const axis = axes.value[i]!
+  const outgoing = new Set<string>()
+  const incoming = new Set<string>()
+  if (props.graphIndex && axis.kind !== 'group') {
+    axes.value.forEach((other, j) => {
+      if (i === j) return
+      if (matrix.value.cells.has(matrixKey(axis.id, other.id))) {
+        outgoing.add(other.id)
+        if (other.kind === 'group') other.members.forEach((id) => outgoing.add(id))
+      }
+      if (matrix.value.cells.has(matrixKey(other.id, axis.id))) {
+        incoming.add(other.id)
+        if (other.kind === 'group') other.members.forEach((id) => incoming.add(id))
+      }
+    })
+    const full = fullDirectionCounts(props.graphIndex, axis.id, { outgoing, incoming })
+    if (full) return full
+  }
+  return { ...shown, hidden: 0 }
 })
 function toggleDirPin(a: MatrixAxis) {
   dirPin.value = reducePin(dirPin.value, { type: 'activate', id: a.id })
@@ -551,13 +578,15 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
     <DirectionLegend
       v-if="dirIndex !== null && dirCounts"
       :name="axisPath(axes[dirIndex]!)"
-      :uses="num(dirCounts.uses)"
-      :used-by="num(dirCounts.usedBy)"
+      :uses="num((dirLegendCounts ?? dirCounts).uses)"
+      :used-by="num((dirLegendCounts ?? dirCounts).usedBy)"
+      :hidden="dirLegendCounts?.hidden ?? 0"
       :pinned="dirPinned"
       :locale="locale"
       :x="dirLegendPos.x"
       :y="dirLegendPos.y"
       :placement="dirLegendPos.placement"
+      @resize="placeDirLegend"
       @clear="clearDirPin"
     />
 
