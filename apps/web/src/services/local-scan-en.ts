@@ -17,7 +17,7 @@ export const localScanEn = {
   localScanDoneStats: '{files} files read, {skipped} skipped. Took {seconds} s.',
   localScanAgain: 'Scan another project',
   localScanErrorTitle: 'We could not scan this project',
-  localScanErrTooManyFiles: 'This project has {count} files to scan. {name} in the browser handles up to {limit}. For a project this big, use the {name} CLI: {command}',
+  localScanErrTooManyFiles: 'This project has more than {limit} files to scan. {name} in the browser handles up to {limit}. For a project this big, use the {name} CLI: {command}',
   localScanErrTooLarge: 'This project has {size} of source. {name} in the browser handles up to {limit}. For a project this big, use the {name} CLI: {command}',
   localScanErrEmpty: 'There are no files to scan in this selection. Folders like node_modules and files that may hold secrets are skipped.',
   localScanEmptyFolder: "This folder has no files {name} can read.",

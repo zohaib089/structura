@@ -205,8 +205,11 @@ export class GraphSession {
   workspaceFoldersChanged(event: vscode.WorkspaceFoldersChangeEvent): void {
     const current = this.ref?.folder.uri.fsPath ?? this.diagnosticRoot
     if (!current) return
-    const removed = event.removed.some((folder) => folder.uri.fsPath === current)
-    if (!removed) return
+    const folders = this.deps.vscode.workspace.workspaceFolders
+    const removed = event.removed.some((folder) => folder.uri.fsPath === current) ||
+      !folders?.some((folder) => folder.uri.fsPath === current)
+    const nextRoot = resolveWorkspaceRef(this.deps.vscode)?.folder.uri.fsPath
+    if (!removed && nextRoot === current) return
     this.inflight?.abort()
     this.inflight = undefined
     if (this.refreshTimer) clearTimeout(this.refreshTimer)

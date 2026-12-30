@@ -90,7 +90,7 @@ onMounted(() => input.value?.focus())
 </script>
 
 <template>
-  <div class="scrim" :class="{ 'is-solid': prefersReducedTransparency() }" @click.self="emit('close')">
+  <div class="scrim search-scrim" :class="{ 'is-solid': prefersReducedTransparency() }" @click.self="emit('close')">
     <div
       class="palette"
       role="dialog"
@@ -142,18 +142,24 @@ onMounted(() => input.value?.focus())
 </template>
 
 <style scoped>
-.scrim {
-  position: fixed;
+.scrim.search-scrim {
+  position: absolute;
   inset: 0;
   z-index: var(--z-palette);
   display: grid;
   place-items: start center;
-  padding-block-start: var(--space-8);
+  box-sizing: border-box;
+  padding: var(--space-8) var(--space-2) var(--space-2);
   background: color-mix(in srgb, var(--color-canvas) var(--alpha-60), transparent);
 }
 .scrim:not(.is-solid) { backdrop-filter: blur(4px); }
 .palette {
-  inline-size: min(var(--viewer-palette-width), 92vw);
+  inline-size: min(var(--viewer-palette-width), 92vw, 100%);
+  min-inline-size: 0;
+  max-block-size: 100%;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
   background: var(--color-surface-raised);
   padding: var(--space-3);
   display: grid;
@@ -184,6 +190,7 @@ h3 {
 ul { list-style: none; margin: 0; padding: 0; }
 #search-results { max-block-size: 18rem; overflow: auto; }
 button { display: flex; inline-size: 100%; justify-content: space-between; gap: var(--space-2); background: transparent; color: inherit; border: 0; }
+.palette button > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .path { color: var(--color-text-secondary); unicode-bidi: isolate; font-family: var(--font-family-mono); }
 mark { background: transparent; color: var(--color-brand-amber-ui); text-decoration: underline; }
 [aria-selected='true'] button { background: var(--surface-tint); }
