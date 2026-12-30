@@ -14,6 +14,8 @@ export interface DirectionEdge {
   id: string
   source: string
   target: string
+  /** Folder containment: structure, not a dependency. */
+  hierarchy?: boolean
 }
 
 export interface DirectionAdjacency {
@@ -61,6 +63,7 @@ export function buildDirectionAdjacency(edges: readonly DirectionEdge[]): Direct
     nodes: new Set()
   }
   for (const edge of edges) {
+    if (edge.hierarchy) continue
     adj.nodes.add(edge.source)
     adj.nodes.add(edge.target)
     push(adj.outgoingEdges, edge.source, edge.id)
