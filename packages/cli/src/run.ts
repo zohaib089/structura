@@ -1,5 +1,5 @@
 import { dirname, resolve, join } from 'node:path'
-import { access, writeFile } from 'node:fs/promises'
+import { access, stat, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { CLI_BIN, CONFIG_FILE, ENV_PREFIX, GRAPH_FILE, OUT_DIR, PRODUCT_NAME, RECEIPT_FILE, RUN_FILE } from '@atlasmith/engine'
 import { runScanAnalysis } from '@atlasmith/scan-analysis'
@@ -149,10 +149,54 @@ function helpText(): string {
 
 function integerFlag(value: string | undefined, flag: string): number | undefined {
   if (value === undefined) return undefined
-  if (!/^[0-9]+$/.test(value) || value === '0') throw new UsageError(`${flag} expects a positive integer`)
+  if (!/^[0-9]+$/.test(value)) throw new UsageError(`${flag} expects a positive integer`)
   const parsed = Number(value)
+  if (parsed <= 0) throw new UsageError(`${flag} expects a positive integer`)
   if (!Number.isSafeInteger(parsed)) throw new UsageError(`${flag} is out of range`)
   return parsed
+}
+
+const SCAN_NUMERIC_FLAGS = new Set(['--max-file-size', '--parse-timeout', '--max-files', '--max-depth', '--jobs'])
+const SCAN_VALUE_FLAGS = new Set(['out', 'meta', 'receipt', 'receipt-key-file', 'config', 'include', 'cache-dir', 'cache', 'max-file-size', 'parse-timeout', 'max-files', 'max-depth', 'jobs', 'branch', 'scope-plan', 'scope-diff', 'scope-range', 'scope-base-graph', 'scope-base'].map(name => `--${name}`))
+
+/** Report invalid numeric values before parseArgs rejects negative values as ambiguous. */
+function checkScanNumericArgs(args: readonly string[]): void {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string
+    if (arg === '--') break
+    const equals = arg.indexOf('=')
+    const flag = equals < 0 ? arg : arg.slice(0, equals)
+    if (SCAN_NUMERIC_FLAGS.has(flag)) {
+      const value = equals < 0 ? args[++i] : arg.slice(equals + 1)
+      if (value === undefined) throw new UsageError(`${flag} expects a positive integer`)
+      integerFlag(value, flag)
+    } else if (equals < 0 && SCAN_VALUE_FLAGS.has(flag)) {
+      i++
+    }
+  }
+}
+
+async function checkScanOutputDirectory(outDir: string, requested: string): Promise<void> {
+  let current = outDir
+  for (;;) {
+    try {
+      const info = await stat(current)
+      if (!info.isDirectory()) {
+        if (current === outDir) {
+          throw new UsageError(`--out "${requested}" must be a directory, but it is an existing file`)
+        }
+        throw new UsageError(`--out "${requested}" cannot be used because its parent "${current}" is not a directory`)
+      }
+      return
+    } catch (error) {
+      if (error instanceof UsageError) throw error
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return
+    }
+    const parent = dirname(current)
+    if (parent === current) return
+    current = parent
+  }
 }
 
 export async function run(argv: readonly string[], io: RunIo = {
@@ -187,6 +231,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command !== 'scan') {
       throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp, init-config, compare, export-html, export-sarif, export-docs`)
     }
+    checkScanNumericArgs(rest)
     let parsed
     try {
       parsed = parseArgs({
@@ -281,6 +326,7 @@ export async function run(argv: readonly string[], io: RunIo = {
         outDir = resolvedOut
       }
     }
+    if (outDir !== undefined && parsed.values.out) await checkScanOutputDirectory(outDir, parsed.values.out)
     const scanOptions: ScanOptions = {
       outDir,
       graphPath,
@@ -311,6 +357,11 @@ export async function run(argv: readonly string[], io: RunIo = {
     let output
     try {
       output = await scanRepository(resolved.path, scanOptions)
+    } catch (error) {
+      if (outDir !== undefined && parsed.values.out && error && typeof error === 'object' && 'code' in error && error.code === 'ENOTDIR') {
+        await checkScanOutputDirectory(outDir, parsed.values.out)
+      }
+      throw error
     } finally {
       process.off('SIGINT', onInterrupt)
       await cleanupClone()

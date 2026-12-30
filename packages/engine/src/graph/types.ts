@@ -53,6 +53,7 @@ export const SKIP_REASONS = [
   'max-depth',
   'not-regular-file',
   'path-too-long',
+  'permission-denied',
   'sensitive-file',
   'symlink',
   'symlink-outside-root',

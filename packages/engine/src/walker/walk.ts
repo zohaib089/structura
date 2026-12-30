@@ -88,6 +88,11 @@ export class ScanRootError extends Error {
   readonly code = 'SCAN_ROOT_INVALID'
 }
 
+function inaccessibleReason(error: unknown): SkipReason {
+  const code = error && typeof error === 'object' && 'code' in error ? (error as NodeJS.ErrnoException).code : undefined
+  return code === 'EACCES' || code === 'EPERM' ? 'permission-denied' : 'not-regular-file'
+}
+
 const insideWith = (sep: string) => (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(root.endsWith(sep) ? root : root + sep)
 
 async function probeFirstLine(absPath: string, fs: SourceFs): Promise<string | undefined> {
@@ -207,7 +212,7 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
       names = (await fs.readdir(dirAbs)).sort(compareStrings)
     } catch (error) {
       if (isRoot) throw new ScanRootError(`Cannot read scan root "${root}": ${(error as NodeJS.ErrnoException).code ?? 'error'}`)
-      unnodedSkips.push({ reason: 'not-regular-file', language: null })
+      unnodedSkips.push({ reason: inaccessibleReason(error), language: null })
       continue
     }
     // A directory that was successfully entered is a container, not an entry.
@@ -240,8 +245,8 @@ export async function walkRepository(root: string, options: WalkOptions = {}): P
       let stats
       try {
         stats = await fs.lstat(abs)
-      } catch {
-        unnodedSkips.push({ reason: 'not-regular-file', language: null })
+      } catch (error) {
+        unnodedSkips.push({ reason: inaccessibleReason(error), language: null })
         continue
       }
       const isDir = stats.isDirectory()

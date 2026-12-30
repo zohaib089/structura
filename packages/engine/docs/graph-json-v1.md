@@ -132,7 +132,7 @@ This is the only named exception to the source-text-free rule: doc comments only
 
 Skipped (`parse.status: skipped`, and the same strings in `coverage.skipped`):
 
-`binary`, `id-collision`, `locked`, `max-depth`, `memory-limit`, `not-regular-file`, `path-too-long`, `sensitive-file`, `symlink`, `symlink-outside-root`, `timeout`, `too-large`, `unrepresentable-path`, `unsupported-language`.
+`binary`, `id-collision`, `locked`, `max-depth`, `memory-limit`, `not-regular-file`, `path-too-long`, `permission-denied`, `sensitive-file`, `symlink`, `symlink-outside-root`, `timeout`, `too-large`, `unrepresentable-path`, `unsupported-language`.
 
 Failed (`parse.status: failed`, and the same strings in `coverage.failed`):
 
