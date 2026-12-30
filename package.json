@@ -15,7 +15,7 @@
     "typescript-eslint": "^8.46.2"
   },
   "scripts": {
-    "build": "npm run build -w packages/engine && npm run build -w packages/cli",
+    "build": "npm run build -w packages/engine && npm run build -w packages/source-ingest && npm run build -w packages/scan-analysis && npm run build -w packages/cli",
     "typecheck": "npm run typecheck -w packages/engine && npm run build -w packages/engine && npm run typecheck -w packages/cli && npm run typecheck -w packages/vscode-extension",
     "lint": "tsx packages/engine/scripts/lint-restrictions.ts && eslint packages/engine/src packages/cli/src",
     "test": "npm run build && npm test -w packages/engine -w packages/cli -w packages/vscode-extension",
