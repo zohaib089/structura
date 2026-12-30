@@ -78,6 +78,18 @@ async function mockApi(page: Page, mode: Mode, log: string[]) {
   })
 }
 
+async function clickFittedNode(page: Page, id: string) {
+  const node = page.locator('.overview-node[data-node-id="' + id + '"]')
+  await expect(node).toBeVisible()
+  // Fitting can move the node between mouse down and mouse up and lose the click.
+  await expect.poll(async () => node.evaluate(el => {
+    const canvas = el.closest('[data-testid="graph-canvas"]')
+    const fitted = canvas?.querySelector('.fit-frame')?.getAttribute('data-fitted-layout')
+    return Boolean(fitted) && fitted === canvas?.getAttribute('data-layout')
+  })).toBe(true)
+  await node.click()
+}
+
 async function openModuleOverview(page: Page, locale: string, depth: 1 | 2 | 3) {
   await page.goto('/' + locale + '/w/workspace-1/projects/project-1/graph')
   await page.getByTestId('graph-level-module').click()
@@ -87,7 +99,7 @@ async function openModuleOverview(page: Page, locale: string, depth: 1 | 2 | 3) 
     await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
   }
   await expect(page.getByTestId('graph-open-module')).toHaveCount(0)
-  await page.locator('.overview-node[data-node-id="module:apps/web"]').click()
+  await clickFittedNode(page, 'module:apps/web')
   await expect(page.getByTestId('graph-open-module')).toBeVisible()
 }
 
@@ -123,7 +135,7 @@ test('Module overview -> Open module -> breadcrumb -> back preserves depth', asy
   await expect(page.getByTestId('graph-depth-3')).toHaveAttribute('aria-pressed', 'true')
   expect(log.at(-1)).toBe('?level=module&depth=3')
 
-  await page.locator('.overview-node[data-node-id="module:apps/web"]').click()
+  await clickFittedNode(page, 'module:apps/web')
   await page.getByTestId('graph-open-module').click()
   await expect(crumb).toBeVisible()
   await page.getByTestId('graph-level-full').click()
@@ -178,7 +190,7 @@ test('boundary node jumps straight to its neighbouring module', async ({ page })
   const jump = page.getByTestId('graph-jump-module')
   // Default selection is the internal entry file: no cross-module jump offered.
   await expect(jump).toHaveCount(0)
-  await page.locator('.overview-node[data-node-id="file:packages/engine/src/index.ts"]').click()
+  await clickFittedNode(page, 'file:packages/engine/src/index.ts')
   await expect(jump).toContainText('Open module')
   await expect(jump.locator('bdi')).toHaveText('packages/engine')
   await page.waitForTimeout(300)
