@@ -38,10 +38,14 @@ describe('browser scan text', () => {
     }
   })
 
+  it.each(WEB_LOCALES.map(locale => locale.tag))('shows the real file limit in %s', tag => {
+    const number = new Intl.NumberFormat(tag)
+    const text = inputErrorText({ type: 'input-error', code: 'too-many-files', count: 5_001, limit: 5_000 }, localScanMessages(tag), tag)
+    expect(text).toContain(number.format(5_000))
+    expect(text).not.toContain(number.format(5_001))
+  })
+
   it('shows the limit numbers in the sentence', () => {
-    const text = inputErrorText({ type: 'input-error', code: 'too-many-files', count: 51_234, limit: 50_000 }, localScanMessages('en'), 'en')
-    expect(text).toContain('51,234')
-    expect(text).toContain('50,000')
     expect(inputErrorText({ type: 'input-error', code: 'too-large', bytes: 1.5 * 1024 ** 3, limit: 1024 ** 3 }, localScanMessages('en'), 'en')).toContain('1.5 GB')
   })
 

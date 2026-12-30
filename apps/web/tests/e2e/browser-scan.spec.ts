@@ -106,7 +106,7 @@ test.describe('scan in the browser', () => {
     await page.goto('/en/scan')
     await page.getByTestId('zip-input').setInputFiles({ name: 'many.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(many, { level: 0 })) })
     const error = page.getByTestId('scan-error')
-    await expect(error).toContainText('5,001 files', { timeout: 60_000 })
+    await expect(error).toContainText('more than 5,000 files', { timeout: 60_000 })
     await expect(error).toContainText('up to 5,000')
     await expect(error).toContainText('npx atlasmith scan .')
   })

@@ -12,7 +12,7 @@ export function inputErrorText(error: InputError, messages: LocalScanMessages, l
   const common = { name: BRAND.name, command: isolate(quickstartCommand()) }
   switch (error.code) {
     case 'too-many-files':
-      return fillLocalScanText(messages.localScanErrTooManyFiles, { ...common, count: number.format(error.count ?? 0), limit: number.format(error.limit ?? BROWSER_SCAN_LIMITS.maxFiles) })
+      return fillLocalScanText(messages.localScanErrTooManyFiles, { ...common, limit: number.format(error.limit ?? BROWSER_SCAN_LIMITS.maxFiles) })
     case 'too-large':
       return fillLocalScanText(messages.localScanErrTooLarge, { ...common, size: formatBytes(error.bytes ?? 0, locale), limit: formatBytes(error.limit ?? BROWSER_SCAN_LIMITS.maxSourceBytes, locale) })
     case 'zip-too-large':

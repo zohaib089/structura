@@ -1,3 +1,4 @@
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkspaceMembersPanel from '../../src/components/dashboard/WorkspaceMembersPanel.vue'
@@ -151,6 +152,47 @@ describe('WorkspaceMembersPanel', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     expect(updateWorkspaceMemberRole).not.toHaveBeenCalled()
     expect((roleSelect!.element as HTMLSelectElement).value).toBe('member')
+    wrapper.unmount()
+  })
+
+  it('shows an inline upgrade link and keeps the member unchanged when Admin requires a paid plan', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }]
+    })
+    await router.push('/')
+    const wrapper = mount(WorkspaceMembersPanel, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+      props: {
+        locale: 'en',
+        workspaceId: 'workspace-1',
+        workspaceName: 'Platform team',
+        currentRole: 'owner',
+        currentUserId: 'user-1'
+      }
+    })
+    await flushPromises()
+    const row = wrapper.findAll('.members-card--people .team-item')[1]
+    await row.get('select').setValue('admin')
+    updateWorkspaceMemberRole.mockRejectedValue(
+      new WorkspaceApiError('This feature is not included in the workspace plan.', 403, 'PLAN_UPGRADE_REQUIRED')
+    )
+    await flushPromises()
+    ;(document.body.querySelector('[data-testid="confirm-accept"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    expect(updateWorkspaceMemberRole).toHaveBeenCalledWith('workspace-1', 'user-2', 'admin')
+    const upsell = row.get('[data-testid="member-role-upgrade"]')
+    expect(upsell.text().replace(/\s+/g, ' ')).toBe('Admin roles are on Team. Upgrade')
+    expect(upsell.get('a').attributes('href')).toBe('/en/w/workspace-1/billing')
+    expect(wrapper.findAll('[data-testid="member-role-upgrade"]')).toHaveLength(1)
+    expect((row.get('select').element as HTMLSelectElement).value).toBe('member')
+    expect(wrapper.get('.members-grid').text()).toContain('Jordan Writer')
+    expect(wrapper.find('form.invite-form').isVisible()).toBe(true)
+    expect(wrapper.find('.error-state').exists()).toBe(false)
+    await row.get('select').setValue('admin')
+    expect(wrapper.find('[data-testid="member-role-upgrade"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

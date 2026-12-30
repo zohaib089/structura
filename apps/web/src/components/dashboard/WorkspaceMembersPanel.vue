@@ -3,6 +3,10 @@ import { computed, ref, watch } from 'vue'
 import HexLoader from '../ui/HexLoader.vue'
 import Button from '../ui/Button.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
+import { RouterLink } from 'vue-router'
+import { workspaceBillingPath } from '../../services/dashboard-routes'
+import { memberUpgradeMessages } from '../../services/member-upgrade-messages'
+import { PLAN_NAMES } from '../../config/pricing'
 import { useToast } from '../../composables/useToast'
 import { dashboardMessages } from '../../services/dashboard-messages'
 import type { WebLocale } from '../../services/locale'
@@ -53,6 +57,9 @@ type PendingAction =
   | null
 
 const pending = ref<PendingAction>(null)
+const upgradeMemberId = ref<string | null>(null)
+const upgradeCopy = computed(() => memberUpgradeMessages(props.locale))
+const upgradeParts = computed(() => upgradeCopy.value.adminRoles.split('{plan}'))
 const stayAsAdmin = ref(true)
 
 const dialogTitle = computed(() => {
@@ -169,6 +176,7 @@ function onRoleInput(member: WorkspaceMember, event: Event) {
   const select = event.target as HTMLSelectElement
   const value = select.value
   select.value = member.role
+  upgradeMemberId.value = null
   if (value === member.role || (value !== 'owner' && value !== 'admin' && value !== 'member')) {
     return
   }
@@ -238,7 +246,17 @@ async function confirmPending() {
     }
     pending.value = null
   } catch (cause) {
-    error.value = friendlyError(cause, messages.value.loadProjectsError)
+    if (
+      action.type === 'role' &&
+      action.role === 'admin' &&
+      cause instanceof WorkspaceApiError &&
+      cause.status === 403 &&
+      cause.code === 'PLAN_UPGRADE_REQUIRED'
+    ) {
+      upgradeMemberId.value = action.member.id
+    } else {
+      error.value = friendlyError(cause, messages.value.loadProjectsError)
+    }
     pending.value = null
   } finally {
     submitting.value = false
@@ -246,6 +264,7 @@ async function confirmPending() {
 }
 
 watch(() => props.workspaceId, () => {
+  upgradeMemberId.value = null
   void loadTeam()
 }, { immediate: true })
 </script>
@@ -299,7 +318,7 @@ watch(() => props.workspaceId, () => {
         </header>
         <p v-if="members.length === 0" class="members-card__empty">{{ messages.noTeamMembers }}</p>
         <ul v-else class="team-list">
-          <li v-for="member in members" :key="member.id" class="team-item">
+          <li v-for="member in members" :key="member.id" class="team-item" :class="{ 'team-item--upgrade': upgradeMemberId === member.id }">
             <div>
               <strong>
                 {{ member.full_name }}
@@ -350,6 +369,16 @@ watch(() => props.workspaceId, () => {
                 {{ messages.leaveWorkspace }}
               </Button>
             </div>
+            <p
+              v-if="upgradeMemberId === member.id"
+              class="role-upgrade"
+              role="alert"
+              data-testid="member-role-upgrade"
+              :lang="locale"
+            >
+              {{ upgradeParts[0] }}<bdi dir="ltr">{{ PLAN_NAMES.team }}</bdi>{{ upgradeParts[1] }}
+              <RouterLink class="role-upgrade__link" :to="workspaceBillingPath(locale, workspaceId)">{{ upgradeCopy.upgrade }}</RouterLink>
+            </p>
           </li>
         </ul>
       </section>
@@ -575,6 +604,52 @@ watch(() => props.workspaceId, () => {
   padding: var(--space-3) var(--space-4);
   border-block-end: 1px solid var(--color-border);
   transition: background-color 150ms ease;
+}
+
+.team-item--upgrade {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.role-upgrade {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: var(--text-14);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.role-upgrade__link {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.role-upgrade__link:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+
+.role-upgrade[lang='ur'],
+.role-upgrade[lang='hi'],
+.role-upgrade[lang='ur'] *,
+.role-upgrade[lang='hi'] * {
+  letter-spacing: normal;
+  line-height: 1.9;
+  text-transform: none;
+}
+
+@media (max-width: 720px) {
+  .role-upgrade {
+    align-self: stretch;
+  }
 }
 
 .team-item:hover {
