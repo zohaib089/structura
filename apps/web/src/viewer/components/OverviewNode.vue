@@ -185,7 +185,8 @@ function onSpace(event: KeyboardEvent) {
       'is-plain': plainMarks,
       'is-highlight-path': highlights?.nodes.value.has(id),
       'is-highlight-active': highlights?.nodes.value.has(id) && highlights?.active.value === id,
-      'is-highlight-impact': highlights?.impact.value.has(id)
+      'is-highlight-impact': highlights?.impact.value.has(id),
+      ...(highlights?.direction ? { [highlights.direction.value?.nodes.get(id) ? 'is-dir-' + highlights.direction.value.nodes.get(id) : 'is-dir-none']: Boolean(highlights.direction.value) } : {})
     }"
     :style="{ '--node-layer': discColor, '--hotspot-t': hotspotT, animationDelay: `${enterDelay ?? 0}ms` }"
     :data-node-id="id"

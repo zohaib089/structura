@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { hotPathBetween } from '../hot-path'
+import { isLinearControlId } from '../linear'
+import { directionAdjacency, directionAnchor, directionFlowEnabled, directionHighlight, prunePin, reducePin, EMPTY_PIN, type PinState } from '../direction-highlight'
+import DirectionLegend from './DirectionLegend.vue'
 import { isolatedChordPath } from '../layout/chord-flow'
 import { GUIDES_NODE_ID, isSelectableNodeId } from '../radial-guides'
 import { Background } from '@vue-flow/background'
@@ -350,6 +353,125 @@ const radialCentre = computed(() => discCentre(props.positions.get(props.nucleus
  */
 const focusedId = ref<string | null>(null)
 const activeId = computed(() => hoverId.value ?? focusedId.value ?? props.selectedId ?? null)
+
+/* Incoming / outgoing highlight: pin > hover > keyboard focus. Adjacency is memoised per edge array. */
+const pin = ref<PinState>(EMPTY_PIN)
+const anchor = computed(() => directionAnchor(pin.value.pinned, hoverId.value, focusedId.value))
+const direction = computed(() => directionHighlight(directionAdjacency(props.edges), anchor.value.id))
+const reducedMotion = ref(prefersReducedMotion())
+let motionQuery: MediaQueryList | null = null
+const onMotionChange = () => { reducedMotion.value = Boolean(motionQuery?.matches) }
+onMounted(() => {
+  if (typeof matchMedia !== 'function') return
+  motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
+  motionQuery.addEventListener('change', onMotionChange)
+  onMotionChange()
+})
+onBeforeUnmount(() => motionQuery?.removeEventListener('change', onMotionChange))
+const directionFlow = computed(() => directionFlowEnabled(reducedMotion.value))
+watch(() => props.edges, () => {
+  const ids = new Set(props.nodes.map((n) => n.id))
+  pin.value = prunePin(pin.value, (id) => ids.has(id))
+})
+function activatePin(id: string) {
+  if (!isSelectableNodeId(id)) return
+  const node = props.nodes.find((n) => n.id === id)
+  if (!node || node.more || isLinearControlId(id) || id.startsWith('gtree-folder:')) return
+  pin.value = reducePin(pin.value, { type: 'activate', id })
+}
+function clearPin() {
+  pin.value = reducePin(pin.value, { type: 'clear' })
+}
+/** One user click = one toggle, whichever inner handler (node body or Vue Flow wrapper) selects. */
+function onRootClickCapture(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('.direction-legend')) return
+  const wrapper = target.closest<HTMLElement>('.vue-flow__node')
+  if (wrapper) {
+    const id = wrapper.dataset.id
+    if (id && isSelectableNodeId(id)) activatePin(id)
+    return
+  }
+  if (target.closest('.vue-flow__pane') && !target.closest('.vue-flow__edge')) clearPin()
+}
+function onRootKeydownCapture(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    if (pin.value.pinned) clearPin()
+    return
+  }
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const el = (event.target as HTMLElement | null)?.closest<HTMLElement>('.overview-node, .linear-pill, .style-node')
+  const id = el?.dataset.nodeId
+  if (id) activatePin(id)
+}
+const legendPos = ref<{ x: number; y: number; placement: 'above' | 'below' | 'middle' } | null>(null)
+let legendFrame = 0
+function placeLegend() {
+  legendFrame = 0
+  const id = direction.value?.id
+  const host = root.value
+  if (!id || !host) { legendPos.value = null; return }
+  const el = host.querySelector<HTMLElement>('.vue-flow__node[data-id="' + CSS.escape(id) + '"]')
+  if (!el) { legendPos.value = null; return }
+  const mark = el.querySelector<HTMLElement>('.kind-mark, .style-node, .linear-pill') ?? el
+  const h = host.getBoundingClientRect()
+  const m = mark.getBoundingClientRect()
+  // Include the visible name, which can sit above, below or beside the mark.
+  let top = m.top, bottom = m.bottom, left = m.left, right = m.right
+  for (const lab of el.querySelectorAll<HTMLElement>('.label, .style-node__label, .linear-pill__label')) {
+    const lr = lab.getBoundingClientRect()
+    if (lr.width === 0 || lr.height === 0 || getComputedStyle(lab).visibility === 'hidden') continue
+    top = Math.min(top, lr.top); bottom = Math.max(bottom, lr.bottom)
+    left = Math.min(left, lr.left); right = Math.max(right, lr.right)
+  }
+  const b = { top, bottom }
+  const x = Math.max(90, Math.min(h.width - 90, m.left - h.left + m.width / 2))
+  if (props.layout === 'linear') {
+    // Linear pills stack tightly in columns, so the legend parks in the canvas's top-start corner,
+    // under the floating toolbar, where it covers no pills.
+    const legend = host.querySelector<HTMLElement>('.direction-legend')
+    const w = legend?.getBoundingClientRect().width ?? 190
+    const bar = host.closest('.stage')?.querySelector<HTMLElement>('.floating-bar')
+    const top = bar ? Math.max(12, bar.getBoundingClientRect().bottom - h.top + 10) : 12
+    legendPos.value = { x: 16 + w / 2, y: top, placement: 'below' }
+    return
+  }
+  if (props.layout === 'layered' || props.layout === 'tree' || props.layout === 'flow') {
+    // Tier layouts run edges vertically into the top and bottom of each node, so a legend above or
+    // below would cover the incoming/outgoing edge and its arrow. Park it beside the node instead.
+    const legend = host.querySelector<HTMLElement>('.direction-legend')
+    const lr = legend?.getBoundingClientRect()
+    const w = lr?.width || 200
+    let cx = right - h.left + 16 + w / 2
+    if (cx + w / 2 > h.width - 8) cx = left - h.left - 16 - w / 2
+    cx = Math.max(w / 2 + 8, Math.min(h.width - w / 2 - 8, cx))
+    legendPos.value = { x: cx, y: (top + bottom) / 2 - h.top, placement: 'middle' }
+    return
+  }
+  const above = b.top - h.top > 64
+  legendPos.value = above
+    ? { x, y: b.top - h.top - 12, placement: 'above' }
+    : { x, y: b.bottom - h.top + 12, placement: 'below' }
+}
+function scheduleLegend() {
+  if (legendFrame) return
+  legendFrame = requestAnimationFrame(placeLegend)
+}
+watch([direction, () => props.positions], () => { void nextTick(scheduleLegend) }, { flush: 'post' })
+// The first placement uses an estimated width; measure again once the legend is rendered or its
+// pinned state changes, since translated text (notably Urdu) can be considerably wider.
+watch([() => Boolean(legendPos.value), () => anchor.value.pinned], ([visible]) => {
+  if (visible) void nextTick(scheduleLegend)
+}, { flush: 'post' })
+onBeforeUnmount(() => { if (legendFrame) cancelAnimationFrame(legendFrame) })
+const legendName = computed(() => {
+  const id = direction.value?.id
+  if (!id) return ''
+  const node = props.nodes.find((n) => n.id === id)
+  return node?.path || node?.label || id
+})
+const numbers = computed(() => new Intl.NumberFormat(props.locale || 'en'))
 // Radial and Linear both light the route back to the centre file (Linear matched to Radial in ext-g2).
 const hotPath = computed(() => {
   const path = hotPathBetween(props.edges, props.nucleusId ?? null, activeId.value)
@@ -366,7 +488,9 @@ provide(CANVAS_HIGHLIGHTS_KEY, {
   selected: computed(() => props.selectedId),
   hovered: hoverId,
   hoveredEdge: hoverEdgeId,
-  impact: impactIdSet
+  impact: impactIdSet,
+  direction,
+  directionFlow
 })
 const violationNodes = computed(() => {
   const ids = new Set<string>()
@@ -456,6 +580,10 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
     :data-path-active="pathActive ? 'true' : undefined"
     :data-moving="motionPaused ? 'true' : undefined"
     data-testid="graph-canvas"
+    :data-direction-active="direction ? 'true' : undefined"
+    :data-direction-pinned="anchor.pinned ? 'true' : undefined"
+    @click.capture="onRootClickCapture"
+    @keydown.capture="onRootKeydownCapture"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
     role="application"
@@ -488,6 +616,7 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       @node-mouse-leave="onNodeLeave"
       @move-start="pauseMotion"
       @move="pauseMotion"
+      @viewport-change="scheduleLegend"
       @move-end="resumeMotion"
       @edge-mouse-enter="onEdgeEnter"
       @edge-mouse-leave="onEdgeLeave"
@@ -612,6 +741,18 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
       />
       <ZoomPad ref="zoomPad" :zoom-in="zoomIn" :zoom-out="zoomOut" :zoom-fit="zoomFit" :zoom-fit-short="zoomFitShort" :fit="fitNow" />
     </VueFlow>
+    <DirectionLegend
+      v-if="direction && legendPos"
+      :name="legendName"
+      :uses="numbers.format(direction.uses)"
+      :used-by="numbers.format(direction.usedBy)"
+      :pinned="anchor.pinned"
+      :locale="locale"
+      :x="legendPos.x"
+      :y="legendPos.y"
+      :placement="legendPos.placement"
+      @clear="clearPin"
+    />
     <!-- G02: every file in the view by name, for assistive tech always and as a tappable list on phones
          (dense phone rings hide some names; the list replaces them). -->
     <div v-if="listedFiles.length > 0" class="file-list" :class="{ 'is-phone': isPhoneCanvas(rootWidth) }" data-testid="graph-file-list">
@@ -632,6 +773,85 @@ defineExpose({ root, getViewport, zoomBy, fitNow })
 </template>
 
 <style scoped>
+/* Incoming / outgoing highlight. Outgoing (this file uses) = warm amber, solid; incoming (files that
+   use this one) = cool blue, dashed. Arrowheads point along the dependency (source → target).
+   A neighbour that is both gets a split ring: amber left half, blue right half. */
+.canvas {
+  --dir-out: var(--color-brand-amber-ui, #e0a040);
+  --dir-in: var(--sev-low-fg, #6cb6ff);
+}
+.canvas[data-direction-active='true'] :deep(.vue-flow__node:not([data-id="__radial-guides__"]):has(.is-dir-none)) { opacity: 0.22 !important; }
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge:has(> .is-dir-edge:not(.is-dir-out):not(.is-dir-in):not(.is-dir-both)) .vue-flow__edge-path) { stroke-opacity: 0.1; }
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-out .vue-flow__edge-path),
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-both .vue-flow__edge-path) {
+  stroke: var(--dir-out) !important;
+  stroke-width: calc(2.2px * var(--graph-disc-scale, 1)) !important;
+  stroke-opacity: 1 !important;
+  opacity: 1 !important;
+}
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-out .vue-flow__edge-path) { stroke-dasharray: none !important; }
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-in .vue-flow__edge-path) {
+  stroke: var(--dir-in) !important;
+  stroke-width: calc(2.2px * var(--graph-disc-scale, 1)) !important;
+  stroke-dasharray: 6 4 !important;
+  stroke-opacity: 1 !important;
+  opacity: 1 !important;
+}
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-both .vue-flow__edge-path) { stroke-dasharray: 6 4 !important; }
+/* Flow cycle back-edges keep their own dashed return style; direction colour still applies above. */
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-out.is-style-reverse .vue-flow__edge-path),
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-in.is-style-reverse .vue-flow__edge-path) { stroke-dasharray: 7 4 !important; }
+.canvas[data-direction-active='true'] :deep(path.dir-arrow) { fill: context-stroke; stroke: none; }
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-in path.dir-arrow) { fill: var(--dir-in); }
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-out path.dir-arrow),
+.canvas[data-direction-active='true'] :deep(.vue-flow__edge > .is-dir-edge.is-dir-both path.dir-arrow) { fill: var(--dir-out); }
+.canvas[data-direction-active='true'] :deep(.dir-flow) {
+  fill: #ffffff;
+  stroke: none;
+  pointer-events: none;
+  opacity: 0.95;
+  offset-rotate: 0deg;
+}
+[data-theme='light'] .canvas[data-direction-active='true'] :deep(.dir-flow) { fill: #0b1628; opacity: 0.7; }
+@media (prefers-reduced-motion: no-preference) {
+  .canvas[data-direction-active='true'] :deep(.dir-flow) { animation: dir-flow-travel 1.5s linear infinite; }
+}
+/* Travels from the source end to the target end, i.e. along the dependency direction. */
+@keyframes dir-flow-travel {
+  from { offset-distance: 0%; opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.95; }
+  to { offset-distance: 100%; opacity: 0; }
+}
+/* Neighbour nodes tinted by relation. */
+.canvas :deep(.is-dir-out .kind-mark) { outline: calc(2px * var(--graph-disc-scale, 1)) solid var(--dir-out); outline-offset: calc(4px * var(--graph-disc-scale, 1)); border-radius: 50%; }
+.canvas :deep(.is-dir-in .kind-mark) { outline: calc(2px * var(--graph-disc-scale, 1)) dashed var(--dir-in); outline-offset: calc(4px * var(--graph-disc-scale, 1)); border-radius: 50%; }
+.canvas :deep(.is-dir-both .kind-mark) {
+  border-radius: 50%;
+  box-shadow:
+    calc(-3px * var(--graph-disc-scale, 1)) 0 0 calc(1px * var(--graph-disc-scale, 1)) var(--dir-out),
+    calc(3px * var(--graph-disc-scale, 1)) 0 0 calc(1px * var(--graph-disc-scale, 1)) var(--dir-in);
+}
+.canvas :deep(.is-dir-anchor .kind-mark) {
+  outline: calc(2.5px * var(--graph-disc-scale, 1)) solid var(--color-text-primary);
+  outline-offset: calc(5px * var(--graph-disc-scale, 1));
+  border-radius: 50%;
+}
+.canvas[data-direction-pinned='true'] :deep(.is-dir-anchor .kind-mark) {
+  outline-width: calc(3px * var(--graph-disc-scale, 1));
+  box-shadow: 0 0 0 calc(7px * var(--graph-disc-scale, 1)) color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+}
+.canvas :deep(.linear-pill.is-dir-out), .canvas :deep(.style-node.is-dir-out) { border-color: var(--dir-out); box-shadow: 0 0 0 2px var(--dir-out); }
+.canvas :deep(.linear-pill.is-dir-in), .canvas :deep(.style-node.is-dir-in) { border-color: var(--dir-in); box-shadow: 0 0 0 2px var(--dir-in); border-style: dashed; }
+.canvas :deep(.linear-pill.is-dir-both), .canvas :deep(.style-node.is-dir-both) { box-shadow: -3px 0 0 1px var(--dir-out), 3px 0 0 1px var(--dir-in); }
+.canvas :deep(.linear-pill.is-dir-anchor), .canvas :deep(.style-node.is-dir-anchor) { outline: 2.5px solid var(--color-text-primary); outline-offset: 3px; }
+.canvas[data-direction-pinned='true'] :deep(.linear-pill.is-dir-anchor),
+.canvas[data-direction-pinned='true'] :deep(.style-node.is-dir-anchor) { outline-width: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-text-primary) 20%, transparent); }
+.canvas :deep(.vue-flow__node:has(.is-dir-anchor)),
+.canvas :deep(.vue-flow__node:has(.is-dir-out)),
+.canvas :deep(.vue-flow__node:has(.is-dir-in)),
+.canvas :deep(.vue-flow__node:has(.is-dir-both)) { opacity: 1; }
+
 .canvas { position: relative; flex: 1; block-size: 100%; min-block-size: 0; direction: ltr; }
 .canvas {
   /* Canvas surface painted by the canvas itself, so Vue Flow never covers it: navy well in the dark

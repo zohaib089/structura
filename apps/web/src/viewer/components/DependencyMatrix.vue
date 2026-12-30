@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import DirectionLegend from './DirectionLegend.vue'
+import { EMPTY_PIN, matrixDirectionCounts, reducePin, type PinState } from '../direction-highlight'
 import {
   buildDependencyMatrix, defaultMatrixMode, matrixKey, matrixWindow,
   type MatrixAxis, type MatrixCell, type MatrixMode, type MatrixRelation
@@ -65,6 +67,70 @@ const tooltipPos = ref({ x: 0, y: 0 })
 const cursor = ref({ row: 0, col: 0 })
 const chosen = ref<MatrixCell | null>(null)
 const focused = ref<string | null>(null)
+
+/* Incoming / outgoing highlight. Row i = axis i's outgoing links (amber), column i = its incoming
+   links (blue). Pin wins over hover/focus; nothing is persisted. */
+const dirPin = ref<PinState>(EMPTY_PIN)
+const dirHoverIndex = computed<number | null>(() => {
+  const h = hover.value
+  if (!h) return null
+  const i = h.row ?? h.col
+  return i === null || i === undefined ? null : i
+})
+const dirIndex = computed<number | null>(() => {
+  const pinned = dirPin.value.pinned
+  if (pinned) {
+    const i = axisIndex.value.get(pinned)
+    if (i !== undefined) return i
+  }
+  return dirHoverIndex.value
+})
+const dirPinned = computed(() => Boolean(dirPin.value.pinned && axisIndex.value.has(dirPin.value.pinned)))
+const dirCounts = computed(() => {
+  const i = dirIndex.value
+  if (i === null) return null
+  const ids = axes.value.map((a) => a.id)
+  return matrixDirectionCounts(matrix.value.cells, (s, t) => matrixKey(ids[s]!, ids[t]!), i, ids.length)
+})
+function toggleDirPin(a: MatrixAxis) {
+  dirPin.value = reducePin(dirPin.value, { type: 'activate', id: a.id })
+}
+function clearDirPin() {
+  dirPin.value = reducePin(dirPin.value, { type: 'clear' })
+}
+function onDirKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && dirPin.value.pinned) clearDirPin()
+}
+function onDirRootClick(event: MouseEvent) {
+  const t = event.target as HTMLElement | null
+  if (!t || !dirPin.value.pinned) return
+  if (t.closest('.direction-legend') || t.closest('[data-testid="matrix-row"], [data-testid="matrix-col"], .mx-cell')) return
+  clearDirPin()
+}
+const dirLegendPos = ref<{ x: number; y: number; placement: 'above' | 'below' }>({ x: 0, y: 0, placement: 'below' })
+async function placeDirLegend() {
+  await nextTick()
+  const host = root.value
+  if (dirIndex.value === null || !host) return
+  // Park the legend in the toolbar row, opposite the Files/Groups toggle, so it never covers cells.
+  const h = host.getBoundingClientRect()
+  const bar = host.querySelector<HTMLElement>('.mx-toolbar')
+  const toggle = host.querySelector<HTMLElement>('.mx-toggle')
+  const legend = host.querySelector<HTMLElement>('.direction-legend')
+  const w = legend?.getBoundingClientRect().width ?? 220
+  let x = h.width - w / 2 - 12
+  if (toggle) {
+    const t = toggle.getBoundingClientRect()
+    x = props.rtl ? t.right - h.left + 12 + w / 2 : t.left - h.left - 12 - w / 2
+  }
+  const y = bar ? bar.getBoundingClientRect().top - h.top + bar.getBoundingClientRect().height / 2 : topOffset.value
+  dirLegendPos.value = { x: Math.max(w / 2 + 8, Math.min(h.width - w / 2 - 8, x)), y, placement: 'middle' as 'below' }
+}
+watch([dirIndex, dirPinned], () => { void placeDirLegend() }, { flush: 'post' })
+watch(axes, () => {
+  const pinned = dirPin.value.pinned
+  if (pinned && !axisIndex.value.has(pinned)) clearDirPin()
+})
 
 function groupName(a: MatrixAxis): string {
   if (a.groupKind === 'external') return props.styleMessages.external
@@ -132,6 +198,7 @@ function representative(a: MatrixAxis): string {
   return a.members[0] ?? a.id
 }
 function selectAxis(a: MatrixAxis) {
+  toggleDirPin(a)
   chosen.value = null
   focused.value = a.id
   emit('select', representative(a))
@@ -325,6 +392,10 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
     :dir="rtl ? 'rtl' : 'ltr'"
     :aria-label="messages.matrix"
     :style="{ paddingBlockStart: topOffset + 'px' }"
+    :data-direction-active="dirIndex !== null ? 'true' : undefined"
+    :data-direction-pinned="dirPinned ? 'true' : undefined"
+    @keydown="onDirKeydown"
+    @click="onDirRootClick"
   >
     <div class="mx-toolbar">
       <div class="mx-heading">
@@ -373,7 +444,7 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
             :key="axes[c]!.id"
             role="columnheader"
             class="mx-col"
-            :class="{ 'is-cross': hover?.col === c, 'is-selected': axisSelected(axes[c]!), 'group-start': c > 0 && axes[c]!.group !== axes[c - 1]!.group }"
+            :class="{ 'is-cross': hover?.col === c, 'is-selected': axisSelected(axes[c]!), 'group-start': c > 0 && axes[c]!.group !== axes[c - 1]!.group, 'is-dir-in': dirIndex === c, 'is-dir-anchor-col': dirIndex === c }"
             :aria-colindex="c + 2"
           >
             <button
@@ -402,7 +473,7 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
           :aria-rowindex="r + 2"
           :class="{ 'group-start': r > 0 && axes[r]!.group !== axes[r - 1]!.group }"
         >
-          <div class="mx-row-head" role="rowheader" :class="{ 'is-cross': hover?.row === r, 'is-selected': axisSelected(axes[r]!) }">
+          <div class="mx-row-head" role="rowheader" :class="{ 'is-cross': hover?.row === r, 'is-selected': axisSelected(axes[r]!), 'is-dir-out': dirIndex === r }">
             <button
               type="button"
               data-testid="matrix-row"
@@ -442,6 +513,9 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
                 'is-cross-center': hover?.row === r && hover?.col === c,
                 'is-selected': cellSelected(cellAt(r, c)),
                 'is-diagonal': r === c,
+                'is-dir-out': dirIndex === r && dirIndex !== c,
+                'is-dir-in': dirIndex === c && dirIndex !== r,
+                'is-dir-both': dirIndex === r && dirIndex === c,
                 'is-same-group': axes[r]!.group === axes[c]!.group,
                 'group-start': c > 0 && axes[c]!.group !== axes[c - 1]!.group
               }
@@ -473,6 +547,19 @@ function nameOf(id: string): string { return nodeLookup.value.get(id) ?? id }
       </div>
     </div>
     <p v-else class="mx-empty">{{ messages.empty }}</p>
+
+    <DirectionLegend
+      v-if="dirIndex !== null && dirCounts"
+      :name="axisPath(axes[dirIndex]!)"
+      :uses="num(dirCounts.uses)"
+      :used-by="num(dirCounts.usedBy)"
+      :pinned="dirPinned"
+      :locale="locale"
+      :x="dirLegendPos.x"
+      :y="dirLegendPos.y"
+      :placement="dirLegendPos.placement"
+      @clear="clearDirPin"
+    />
 
     <div v-if="chosen && chosen.links.length > 1" class="mx-selection" data-testid="matrix-selection">
       <div class="mx-selection-head">
@@ -674,6 +761,16 @@ button { font: inherit; color: inherit; }
 .rel-violation { --rel: var(--mx-violation); }
 .mx-mark.rel-uncertain, .rel-uncertain .mx-mark { border-style: dashed; }
 .mx-cell.is-cross { background: var(--mx-cross); }
+/* Direction highlight: the axis row (outgoing, amber, solid) and its column (incoming, blue, dashed). */
+.dependency-matrix { --dir-out: var(--color-brand-amber-ui, #e0a040); --dir-in: var(--sev-low-fg, #6cb6ff); }
+.mx-cell.is-dir-out { background: color-mix(in srgb, var(--dir-out) 22%, transparent); box-shadow: inset 0 2px 0 var(--dir-out), inset 0 -2px 0 var(--dir-out); }
+.mx-cell.is-dir-in { background: color-mix(in srgb, var(--dir-in) 22%, transparent); box-shadow: inset 2px 0 0 var(--dir-in), inset -2px 0 0 var(--dir-in); outline: 1px dashed var(--dir-in); outline-offset: -3px; }
+.mx-cell.is-dir-both { box-shadow: inset 0 0 0 2px var(--dir-out); }
+.mx-row-head.is-dir-out { background: color-mix(in srgb, var(--dir-out) 26%, var(--mx-head-bg)); box-shadow: inset 3px 0 0 var(--dir-out); }
+.mx-col.is-dir-in { background: color-mix(in srgb, var(--dir-in) 26%, var(--mx-head-bg)); box-shadow: inset 0 -3px 0 var(--dir-in); outline: 1px dashed var(--dir-in); outline-offset: -3px; }
+.dependency-matrix[data-direction-pinned='true'] .mx-row-head.is-dir-out { box-shadow: inset 5px 0 0 var(--dir-out), inset 0 0 0 1px var(--dir-out); }
+.dependency-matrix[data-direction-pinned='true'] .mx-col.is-dir-in { box-shadow: inset 0 -5px 0 var(--dir-in), inset 0 0 0 1px var(--dir-in); }
+.dependency-matrix[data-direction-active='true'] .mx-cell:not(.is-dir-out):not(.is-dir-in):not(.is-dir-both) .mx-mark { opacity: 0.35; }
 .mx-cell.is-cross-center { outline: 2px solid var(--mx-accent); outline-offset: -2px; position: relative; z-index: 1; }
 .mx-col.is-cross, .mx-row-head.is-cross { background: var(--mx-cross-head); }
 .mx-col.is-selected, .mx-row-head.is-selected { background: var(--mx-cross-head); box-shadow: inset 0 0 0 1px var(--mx-accent); font-weight: 700; }

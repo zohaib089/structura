@@ -38,6 +38,7 @@ function radiusAt(x: number, y: number): number {
 }
 const highlights = inject(CANVAS_HIGHLIGHTS_KEY, null)
 const emphasized = computed(() => {
+  if (highlights?.direction?.value?.edges.has(props.id)) return true
   if (!highlights) return Boolean(props.data?.emphasized)
   const s = props.source, t = props.target
   return Boolean(
@@ -46,6 +47,12 @@ const emphasized = computed(() => {
   )
 })
 const onPath = computed(() => Boolean(highlights?.edges.value.has(props.id)))
+const direction = computed(() => highlights?.direction?.value ?? null)
+const dirClass = computed(() => {
+  const d = direction.value?.edges.get(props.id)
+  return d ? 'is-dir-' + d : null
+})
+const dirFlow = computed(() => Boolean(dirClass.value) && Boolean(highlights?.directionFlow?.value) && visual.value !== 'unresolved')
 const onImpact = computed(() => Boolean(highlights?.impact.value.has(props.source) && highlights.impact.value.has(props.target)))
 const revealed = computed(
   () => emphasized.value || Boolean(props.data?.showAllCross) || props.selected
@@ -87,6 +94,27 @@ const endPoint = computed(() => {
   if (!nums || nums.length < 2) return { x: toX.value, y: toY.value }
   return { x: Number(nums[nums.length - 2]), y: Number(nums[nums.length - 1]) }
 })
+/** Arrowhead at the target end, pointing along the dependency (source → target). */
+const dirArrow = computed(() => {
+  const d = path.value?.path ?? ''
+  const nums = (d.match(/-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number)
+  if (nums.length < 4) return ''
+  const ex = nums[nums.length - 2]!, ey = nums[nums.length - 1]!
+  let px = nums[nums.length - 4]!, py = nums[nums.length - 3]!
+  // A trailing curve control point can coincide with the end; walk back to a distinct point.
+  for (let i = nums.length - 6; (Math.hypot(ex - px, ey - py) < 0.5) && i >= 0; i -= 2) {
+    px = nums[i]!; py = nums[i + 1]!
+  }
+  const len = Math.hypot(ex - px, ey - py)
+  if (len < 0.5) return ''
+  const ux = (ex - px) / len, uy = (ey - py) / len
+  const zoom = canvasZoom.value > 0 ? canvasZoom.value : 1
+  const size = Math.max(9, Math.min(70, 12 / zoom))
+  const bx = ex - ux * size, by = ey - uy * size
+  const wx = -uy * size * 0.5, wy = ux * size * 0.5
+  const f = (v: number) => String(Math.round(v * 100) / 100)
+  return 'M' + f(ex) + ',' + f(ey) + ' L' + f(bx + wx) + ',' + f(by + wy) + ' L' + f(bx - wx) + ',' + f(by - wy) + ' Z'
+})
 const flowing = computed(() => Boolean(props.data?.flowing) && visual.value !== 'unresolved')
 const style = computed(() => ({
   stroke: violation.value ? 'var(--graph-style-violation, #ff6b8a)'
@@ -107,7 +135,7 @@ const style = computed(() => ({
 
 <template>
   <g
-    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross, 'is-healed': healed, 'is-highlight-path': onPath, 'is-highlight-impact': onImpact, 'is-style-violation': violation, 'is-style-reverse': reverse }]"
+    :class="[edgeClass(visual), `edge-role-${role}`, { 'is-flowing': flowing, 'is-revealed': revealed, 'is-cross-hidden': hiddenCross, 'is-healed': healed, 'is-highlight-path': onPath, 'is-highlight-impact': onImpact, 'is-style-violation': violation, 'is-style-reverse': reverse, 'is-dir-edge': Boolean(direction), [dirClass ?? '']: Boolean(dirClass) }]"
     :data-provenance="data?.provenance"
     :data-resolved="data?.resolved ? 'true' : 'false'"
     :data-weight="String(data?.weight ?? 1)"
@@ -127,6 +155,20 @@ const style = computed(() => ({
       :label-y="path.labelY"
       :label="showLabel && !hiddenCross ? (data?.label ?? '') : ''"
       :style="style"
+    />
+    <path
+      v-if="dirClass && dirArrow"
+      class="dir-arrow"
+      :d="dirArrow"
+      aria-hidden="true"
+    />
+    <circle
+      v-for="k in dirFlow && path ? 3 : 0"
+      :key="'flow-' + k"
+      class="dir-flow"
+      r="2.6"
+      :style="{ offsetPath: 'path(\'' + path!.path + '\')', animationDelay: ((k - 1) * -0.5) + 's' }"
+      aria-hidden="true"
     />
     <circle
       v-if="path && visual === 'unresolved'"
