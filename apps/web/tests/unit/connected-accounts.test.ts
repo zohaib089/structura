@@ -8,6 +8,10 @@ vi.mock('../../src/services/auth', () => ({
   getCurrentSession: () => session.token ? { token: session.token } : null
 }))
 
+// The routing test only checks redirects; don't load the whole dashboard to resolve them.
+vi.mock('../../src/views/DashboardView.vue', () => ({ default: defineComponent({ render: () => null }) }))
+vi.mock('../../src/views/dashboard/DashboardLayout.vue', () => ({ default: defineComponent({ render: () => null }) }))
+
 import ConnectedAccountsSection from '../../src/components/dashboard/ConnectedAccountsSection.vue'
 import {
   ConnectedAccountsError,

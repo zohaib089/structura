@@ -60,6 +60,32 @@ describe('direction highlight adjacency', () => {
     expect(nodeRelationClass(h, 'z')).toBe('is-dir-in')
   })
 
+  it('does not highlight or count folder containment as an incoming or outgoing dependency', () => {
+    const file = 'file:src/router/index.ts'
+    const folder = 'dir:src/router'
+    const containment = { ...e(folder, file), hierarchy: true }
+    const adj = buildDirectionAdjacency([
+      containment,
+      e('file:src/main.ts', file),
+      e(file, 'file:src/router/guards.ts')
+    ])
+    const h = directionHighlight(adj, file)!
+    expect(edgeDirectionClass(h, containment.id)).toBeNull()
+    expect(nodeRelationClass(h, folder)).toBeNull()
+    expect(edgeDirectionClass(h, 'file:src/main.ts>' + file)).toBe('is-dir-in')
+    expect(edgeDirectionClass(h, file + '>file:src/router/guards.ts')).toBe('is-dir-out')
+    expect(h.uses).toBe(1)
+    expect(h.usedBy).toBe(1)
+
+    const folderHighlight = directionHighlight(buildDirectionAdjacency([
+      containment,
+      e(folder, 'file:src/main.ts')
+    ]), folder)!
+    expect(edgeDirectionClass(folderHighlight, containment.id)).toBeNull()
+    expect(folderHighlight.uses).toBe(1)
+    expect(folderHighlight.usedBy).toBe(0)
+  })
+
   it('counts parallel edges to the same neighbour once', () => {
     const h = directionHighlight(buildDirectionAdjacency([e('a', 'b'), { id: 'a>b#2', source: 'a', target: 'b' }]), 'a')!
     expect(h.uses).toBe(1)
