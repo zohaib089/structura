@@ -174,3 +174,53 @@ test('session drives the status bar through scan, failure, workspace removal and
   session.dispose()
   assert.equal(item.text, '$(pulse) Atlasmith')
 })
+
+test('status bar resets when folder changes select another workspace and shows its new cycle count', async () => {
+  const first = { uri: Uri.file(root), name: 'demo', index: 0 }
+  const second = { uri: Uri.file('/repo/second'), name: 'second', index: 1 }
+  const vs = createVsCodeMock({ folders: [first] })
+  const api = vs as unknown as typeof import('vscode')
+  const bar = new HealthStatusBar(api)
+  const item = vs._statusBarItems[0]!
+  let cyclicSecond = false
+  const session = new GraphSession({
+    vscode: api,
+    context: createExtensionContext(vs) as unknown as import('vscode').ExtensionContext,
+    consent: { get: () => 'granted', set: () => {} },
+    scanner: {
+      scan: async ({ root: scanned }) => output(graph(scanned === root || cyclicSecond, 0)),
+      fileInGraph: (_g, path) => ({ found: true, path }),
+      toGraphPayload: (g) => g as unknown as ReturnType<Scanner['toGraphPayload']>
+    },
+    statusBar: bar
+  })
+  api.workspace.onDidChangeWorkspaceFolders((event) => session.workspaceFoldersChanged(event))
+  await session.show('project')
+  assert.equal(item.text, '$(warning) Atlasmith: 1 cycle')
+
+  // Adding a folder after the current one leaves the selected workspace unchanged.
+  vs._changeFolders([first, second])
+  assert.equal(item.text, '$(warning) Atlasmith: 1 cycle')
+
+  // Adding or moving another folder to the front changes the selected workspace.
+  vs._changeFolders([{ ...second, index: 0 }, { ...first, index: 1 }])
+  assert.equal(item.text, '$(pulse) Atlasmith')
+  assert.equal(session.latestHealth(), null)
+  await session.show('project')
+  assert.equal(item.text, '$(pulse) Atlasmith: 100/100')
+  assert.equal(session.latestHealth()?.root, '/repo/second')
+
+  cyclicSecond = true
+  vs._changeFolders([first])
+  assert.equal(item.text, '$(pulse) Atlasmith')
+  await session.show('project')
+  assert.equal(item.text, '$(warning) Atlasmith: 1 cycle')
+
+  vs._changeFolders([{ ...second, index: 0 }])
+  assert.equal(item.text, '$(pulse) Atlasmith')
+  await session.show('project')
+  assert.equal(item.text, '$(warning) Atlasmith: 1 cycle')
+  assert.match(String(item.tooltip), /second/)
+  session.dispose()
+  bar.dispose()
+})
