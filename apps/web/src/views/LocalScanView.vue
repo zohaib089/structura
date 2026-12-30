@@ -25,7 +25,9 @@ import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 import '../viewer/viewer-base.css'
 
-type Status = 'idle' | 'working' | 'done' | 'error' | 'cancelled'
+type Status = 'idle' | 'working' | 'done' | 'error' | 'cancelled' | 'empty'
+
+const supportedLanguages = 'TypeScript, JavaScript, Vue, Python, Go, Java, Rust, C#, Kotlin, PHP, C, C++, Swift, Dart, Ruby, Scala, Lua'
 
 const route = useRoute()
 const themeStore = useThemeStore()
@@ -82,6 +84,23 @@ const homeLabel = computed(() => fillLocalScanText(messages.value.localScanHome,
 const introText = computed(() => fillLocalScanText(messages.value.localScanIntro, { name: BRAND.name }))
 const busy = computed(() => status.value === 'working')
 const errorDialogOpen = ref(false)
+const emptyFolder = ref<'empty' | 'unsupported'>('empty')
+const emptyFolderCount = ref(0)
+
+function emptyFolderParts(template: string): { text: string; ltr: boolean }[] {
+  const values: Record<string, string> = { '{name}': BRAND.name, '{languages}': supportedLanguages }
+  return template.split(/(\{name\}|\{languages\})/).filter(Boolean).map(part =>
+    part in values ? { text: values[part] as string, ltr: true } : { text: part, ltr: false }
+  )
+}
+const emptyFolderTitle = computed(() => emptyFolderParts(emptyFolder.value === 'unsupported' ? messages.value.localScanNoSupportedLanguage : messages.value.localScanEmptyFolder))
+const emptyFolderBody = computed(() => emptyFolderParts(messages.value.localScanSupportedLanguages))
+
+function showEmptyFolder(kind: 'empty' | 'unsupported') {
+  emptyFolder.value = kind
+  emptyFolderCount.value += 1
+  status.value = 'empty'
+}
 // Scan failures, empty selections and limit errors open in a styled popup instead of only an inline note.
 watch(status, (next) => {
   if (next === 'error') errorDialogOpen.value = true
@@ -108,6 +127,10 @@ async function run(request: Parameters<typeof startScan>[0]) {
     return
   }
   if (reply.type === 'input-error') {
+    if (reply.code === 'empty' && request.kind !== 'zip') {
+      showEmptyFolder('empty')
+      return
+    }
     errorText.value = inputErrorText(reply, messages.value, locale.value)
     status.value = 'error'
     return
@@ -129,6 +152,22 @@ async function run(request: Parameters<typeof startScan>[0]) {
       : messages.value.localScanErrGraph
     status.value = 'error'
     return
+  }
+  if (request.kind !== 'zip') {
+    let hasFiles = false
+    let hasSupported = false
+    for (const node of parsed.graph.nodes) {
+      if (node.kind !== 'file') continue
+      hasFiles = true
+      if (!('language' in node) || (node.language !== null && !('parse' in node && node.parse.status === 'skipped' && node.parse.reason === 'unsupported-language'))) {
+        hasSupported = true
+        break
+      }
+    }
+    if (!hasSupported) {
+      showEmptyFolder(hasFiles ? 'unsupported' : 'empty')
+      return
+    }
   }
   graph.value = parsed.graph
   graphBytes.value = reply.graphBytes
@@ -159,6 +198,7 @@ function onFolderChosen(event: Event) {
   const files = [...(input.files ?? [])]
   input.value = ''
   if (files.length > 0) void run({ kind: 'files', files })
+  else showEmptyFolder('empty')
 }
 
 function onZipChosen(event: Event) {
@@ -201,6 +241,19 @@ onBeforeUnmount(() => cancelScan?.())
           <button type="button" class="secondary-button" data-testid="pick-zip" :disabled="busy" @click="zipInput?.click()">{{ messages.localScanPickZip }}</button>
           <input ref="folderInput" class="file-input" data-testid="folder-input" type="file" webkitdirectory multiple tabindex="-1" :aria-label="messages.localScanPickFolder" @change="onFolderChosen" />
           <input ref="zipInput" class="file-input" data-testid="zip-input" type="file" accept=".zip,application/zip" tabindex="-1" :aria-label="messages.localScanPickZip" @change="onZipChosen" />
+        </div>
+
+        <div
+          v-if="status === 'empty'"
+          class="notice empty-scan"
+          :class="{ 'empty-scan-spaced': locale === 'ur' || locale === 'hi' }"
+          data-testid="scan-empty"
+        >
+          <div :key="emptyFolderCount" role="status" aria-live="polite" aria-atomic="true">
+            <p id="scan-empty-message" class="error-title"><template v-for="(part, index) in emptyFolderTitle" :key="index"><bdi v-if="part.ltr" dir="ltr">{{ part.text }}</bdi><template v-else>{{ part.text }}</template></template></p>
+            <p class="error-body"><template v-for="(part, index) in emptyFolderBody" :key="index"><bdi v-if="part.ltr" dir="ltr">{{ part.text }}</bdi><template v-else>{{ part.text }}</template></template></p>
+          </div>
+          <button type="button" class="secondary-button" data-testid="pick-another-folder" aria-describedby="scan-empty-message" @click="pickFolder">{{ messages.localScanPickAnotherFolder }}</button>
         </div>
 
         <p class="note" data-testid="scan-limits">{{ limitsText }}</p>
@@ -378,6 +431,29 @@ onBeforeUnmount(() => cancelScan?.())
   background: var(--color-surface-raised);
   font-size: var(--text-14);
   line-height: var(--text-14-lh);
+}
+.empty-scan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  overflow-wrap: anywhere;
+}
+.empty-scan button {
+  min-block-size: 44px;
+}
+.empty-scan button:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 2px;
+}
+.empty-scan.empty-scan-spaced,
+.empty-scan.empty-scan-spaced p,
+.empty-scan.empty-scan-spaced bdi,
+.empty-scan.empty-scan-spaced button {
+  letter-spacing: normal;
+  line-height: 2;
+  text-transform: none;
 }
 .notice.error {
   border-color: var(--sev-high-border);
