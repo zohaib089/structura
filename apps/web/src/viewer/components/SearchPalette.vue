@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { SearchHit } from '../overview'
 import { highlightParts } from '../text'
 import { prefersReducedTransparency } from '../motion'
+import { useDialogFocusTrap } from '../dialog-focus'
 
 const props = defineProps<{
   label: string
@@ -21,6 +22,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ input: [value: string]; choose: [id: string]; close: [] }>()
 const input = ref<HTMLInputElement | null>(null)
+const dialog = ref<HTMLElement | null>(null)
+useDialogFocusTrap(dialog)
 const active = ref(0)
 
 function bucket(kind: string): 'clusters' | 'files' | 'symbols' {
@@ -92,9 +95,11 @@ onMounted(() => input.value?.focus())
 <template>
   <div class="scrim" :class="{ 'is-solid': prefersReducedTransparency() }" @click.self="emit('close')">
     <div
+      ref="dialog"
       class="palette"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-label="label"
       @keydown="onKey"
     >
@@ -183,6 +188,10 @@ h3 {
 }
 ul { list-style: none; margin: 0; padding: 0; }
 #search-results { max-block-size: 18rem; overflow: auto; }
+button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 button { display: flex; inline-size: 100%; justify-content: space-between; gap: var(--space-2); background: transparent; color: inherit; border: 0; }
 .path { color: var(--color-text-secondary); unicode-bidi: isolate; font-family: var(--font-family-mono); }
 mark { background: transparent; color: var(--color-brand-amber-ui); text-decoration: underline; }

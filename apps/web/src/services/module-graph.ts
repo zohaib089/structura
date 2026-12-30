@@ -67,7 +67,8 @@ export function parseModuleRollup(raw: unknown): ModuleRollup | null {
   }
 }
 
-export const moduleNodeId = (id: string) => 'module:' + id
+// The API already prefixes module and edge ids with 'module:'; accept unprefixed ids too.
+export const moduleNodeId = (id: string) => 'module:' + (modulePathFromNodeId(id) ?? id)
 
 export function moduleCountsSummary(m: ModuleRollupNode): string {
   return `${m.fileCount} files · ${m.symbolCount} symbols · ${m.findingCount} findings`
