@@ -14,6 +14,7 @@ import { apiTokenMessages } from '../../src/services/api-token-messages'
 import { workspaceUsageMessages } from '../../src/services/workspace-usage-messages'
 import { githubMessages } from '../../src/services/github-auth-messages'
 import { oauthMessages } from '../../src/services/oauth-auth-messages'
+import { directionMessages } from '../../src/viewer/direction-messages'
 import { connectedAccountMessages } from '../../src/services/connected-accounts-messages'
 import { VIEWER_LABEL_KEYS } from '../../src/viewer/viewer-labels-locale-overrides'
 
@@ -68,6 +69,7 @@ const catalogs: Array<{ name: string; read: (locale: WebLocale) => unknown }> = 
   { name: 'pricing', read: pricingMessages },
   { name: 'billing', read: billingMessages },
   { name: 'viewer', read: viewerMessages },
+  { name: 'viewer-direction-legend', read: directionMessages },
   { name: 'share-links', read: shareLinkMessages },
   { name: 'weekly-digest', read: weeklyDigestMessages },
   { name: 'api-tokens', read: apiTokenMessages },

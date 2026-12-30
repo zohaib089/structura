@@ -1741,6 +1741,7 @@ const snippet = 'layers: []\nrules: []\n'
         </div>
       </aside>
       <DependencyMatrix
+        :graph-index="index"
         v-if="layout === 'matrix' && matrixOverview && graph && graph.nodes.length > 0"
         :source="matrixOverview.matrixSource"
         :messages="matrixMessages"
@@ -1755,6 +1756,7 @@ const snippet = 'layers: []\nrules: []\n'
         @ready="ready = true"
       />
       <GraphCanvas
+        :graph-index="index"
         v-else-if="overview && graph && graph.nodes.length > 0"
         ref="graphCanvas"
         :restore-view="restoreView"

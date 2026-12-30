@@ -52,7 +52,8 @@ function activate() {
       'is-external': node.kind === 'external' || node.kind === 'unresolved',
       'is-highlight-path': highlights?.nodes.value.has(node.id),
       'is-highlight-active': highlights?.nodes.value.has(node.id) && highlights?.active.value === node.id,
-      'is-highlight-impact': highlights?.impact.value.has(node.id)
+      'is-highlight-impact': highlights?.impact.value.has(node.id),
+      ...(highlights?.direction ? { [highlights.direction.value?.nodes.get(node.id) ? 'is-dir-' + highlights.direction.value.nodes.get(node.id) : 'is-dir-none']: Boolean(highlights.direction.value) } : {})
     }"
     :data-testid="node.styleFolder ? 'style-folder' : node.more ? 'style-more' : 'style-node'"
     :data-node-id="node.id"
