@@ -39,6 +39,13 @@ test('MCP server registers entry_points and the upgraded tools as read-only', as
     assert.ok(healthParsed.topHubs.length <= 2)
     const badHealth = await client.callTool({ name: 'project_health', arguments: { limit: 21 } })
     assert.equal(badHealth.isError, true)
+    assert.equal(byName.get('git_history')?.annotations?.readOnlyHint, true)
+    const history = await client.callTool({ name: 'git_history', arguments: { limit: 3 } })
+    const historyParsed = JSON.parse((history.content as Array<{ text: string }>)[0]?.text ?? '') as { schemaVersion: string; warnings: unknown[]; churn: unknown[] }
+    assert.equal(historyParsed.schemaVersion, '1.0.0')
+    assert.ok(Array.isArray(historyParsed.warnings) && Array.isArray(historyParsed.churn))
+    const badHistory = await client.callTool({ name: 'git_history', arguments: { limit: 0 } })
+    assert.equal(badHistory.isError, true)
     const bad = await client.callTool({ name: 'symbol_lookup', arguments: {} })
     assert.equal(bad.isError, true)
   } finally {

@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CLI_BIN, GRAPH_FILE, PRODUCT_NAME, type Graph } from '@atlasmith/engine'
 import { z } from 'zod'
+import { buildHistoryInsights } from '../history-command.js'
 import { PLAN_IMPORTS_MAX_ENTRIES, planImports } from './plan-imports.js'
 import {
   architectureFindings,
@@ -42,6 +43,7 @@ export interface GraphMcpServerOptions {
 }
 
 export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOptions = {}): McpServer {
+  const root = options.root
   const server = new McpServer(
     { name: `${CLI_BIN}-graph`, version: '0.1.0' },
     {
@@ -243,6 +245,36 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     async ({ limit }) => {
       try {
         return jsonText(projectHealth(graph, limit))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'git_history',
+    {
+      description:
+        'Local-first git-history insights from git log only (no network): per-file churn, co-change pairs (flagged when no import edge links them), ' +
+        'bus-factor files owned mostly by one author, bug-fix hotspots, and risky files crossing churn with the graph hotspot score. ' +
+        'Secret-shaped files and ignored/library folders are excluded. Shallow clones and non-git directories return a warning instead of failing.',
+      annotations: readOnly,
+      inputSchema: {
+        sinceDays: z.number().int().min(1).max(36500).optional().describe('History window in days (default 180)'),
+        maxCommits: z.number().int().min(1).max(100000).optional().describe('Maximum commits to read (default 2000)'),
+        limit: z.number().int().min(1).max(1000).optional().describe('Max items per list (default 10)')
+      }
+    },
+    async ({ sinceDays, maxCommits, limit }) => {
+      try {
+        return jsonText(
+          await buildHistoryInsights({
+            dir: root ?? process.cwd(),
+            ...(sinceDays !== undefined ? { sinceDays } : {}),
+            ...(maxCommits !== undefined ? { maxCommits } : {}),
+            ...(limit !== undefined ? { limit } : {})
+          })
+        )
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }
