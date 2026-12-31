@@ -32,6 +32,7 @@ import {
   type ChangeScopeSource
 } from './change-scope-command.js'
 import { runDiff } from './diff-command.js'
+import { runCi } from './ci-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { runInitConfig } from './init-config-command.js'
 import { runCompare } from './compare-command.js'
@@ -91,6 +92,7 @@ function helpText(): string {
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
     `       ${CLI_BIN} change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>) [--graph <path>] [--base-graph <graph.json> | --base <ref>] [--depth <n>] [--top <n>] [--json] [--warn-only]`,
     `       ${CLI_BIN} diff --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--json] [--max-edges <n>] [--fail-on-new-cycles] [--fail-on-new-violations]`,
+    `       ${CLI_BIN} ci --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--out <file>] [--fail-on-rule-breaks]`,
     `       ${CLI_BIN} verify <receipt> [--path <dir>] [--key-file <path>] [--require-signature] [--skip-outputs] [--json]`,
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
@@ -138,6 +140,7 @@ function helpText(): string {
     'Export converts graph.json into mermaid, Structurizr DSL, LikeC4, Obsidian notes, or SVG.',
     'Change-scope compares a plan (paths, globs or a plan file) with a diff or git range: files changed outside the plan, their dependents, and untouched plan entries. Exit ' + String(EXIT.scope) + ' when files changed outside the plan; --warn-only exits 0.',
     'Impact walks import/reexport paths upstream and downstream of a file or symbol (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
+    'CI renders a plain-English pull request feedback comment comparing base and head (git refs, directories, or graph.json files): new and resolved rule breaks, circular links and hotspots, and the quality score change. --head defaults to the current directory; --fail-on-rule-breaks exits ' + String(EXIT.strict) + ' when the head adds rule breaks.',
     'Diff compares two graphs (a graph.json, a directory, or a git ref) and reports dependency, cycle, rule-violation and coupling changes. --head defaults to the current directory; exit ' + String(EXIT.strict) + ' with a --fail-on-new-* flag when it trips.',
     `Default export graph path: <cwd>/${OUT_DIR}/${GRAPH_FILE}. Obsidian requires --out directory.`,
     'MCP runs a read-only Model Context Protocol server over graph.json on stdio (default graph: <cwd>/' + OUT_DIR + '/' + GRAPH_FILE + ').',
@@ -220,6 +223,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'impact') return await runImpact(rest, io)
     if (command === 'change-scope') return await runChangeScope(rest, io)
     if (command === 'diff') return await runDiff(rest, io)
+    if (command === 'ci') return await runCi(rest, io)
     if (command === 'verify') return await runVerify(rest, io)
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
@@ -229,7 +233,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'export-sarif') return await runExportSarif(rest, io)
     if (command === 'export-docs') return await runExportDocs(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, verify, bench, mcp, init-config, compare, export-html, export-sarif, export-docs`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, compare, export-html, export-sarif, export-docs`)
     }
     checkScanNumericArgs(rest)
     let parsed
