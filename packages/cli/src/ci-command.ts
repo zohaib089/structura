@@ -16,7 +16,7 @@ import {
   type GraphDiffFinding
 } from '@atlasmith/engine'
 import { code, explainFinding } from './pr-comment.js'
-import { EXIT, UsageError, type RunIo } from './run.js'
+import { EXIT, UsageError, type RunIo } from './cli-io.js'
 
 /** Hidden marker that identifies the one sticky pull request feedback comment. */
 export const PR_FEEDBACK_MARKER = `<!-- ${PRODUCT_SLUG}-pr-feedback -->`
