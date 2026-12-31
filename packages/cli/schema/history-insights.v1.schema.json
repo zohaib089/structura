@@ -16,6 +16,7 @@
     "filesAnalysed",
     "excludedPaths",
     "graphLoaded",
+    "showEmails",
     "projectBusFactor",
     "thresholds",
     "warnings",
@@ -82,6 +83,10 @@
     },
     "graphLoaded": {
       "type": "boolean"
+    },
+    "showEmails": {
+      "type": "boolean",
+      "description": "True only for CLI output produced with the explicit --show-emails option. Always false for the MCP git_history tool."
     },
     "projectBusFactor": {
       "type": [
@@ -271,7 +276,7 @@
           "additionalProperties": false,
           "required": [
             "name",
-            "email",
+            "id",
             "commits",
             "share"
           ],
@@ -279,8 +284,14 @@
             "name": {
               "type": "string"
             },
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$",
+              "description": "First 12 hex characters of SHA-256 of the trimmed, lower-cased, mailmap-normalised author email. Same id as git-insight owners."
+            },
             "email": {
-              "type": "string"
+              "type": "string",
+              "description": "Raw author email. Present only when showEmails is true (CLI --show-emails)."
             },
             "commits": {
               "type": "integer"
@@ -350,6 +361,48 @@
         },
         "graphHotspot": {
           "type": "boolean"
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "showEmails": {
+        "const": true
+      }
+    },
+    "required": [
+      "showEmails"
+    ]
+  },
+  "then": {
+    "properties": {
+      "busFactor": {
+        "items": {
+          "properties": {
+            "topAuthor": {
+              "required": [
+                "email"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "busFactor": {
+        "items": {
+          "properties": {
+            "topAuthor": {
+              "not": {
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
         }
       }
     }

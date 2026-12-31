@@ -4,3 +4,4 @@ export { readGitRangeNameStatus, isSafeGitRange, GitRangeError } from './git-ran
 export type { ChangeScopePayload } from './report.v1.types.js'
 
 export { readGitHistoryLog, type GitHistoryReadOptions, type GitHistoryReadResult } from './git-history-log.js'
+export { hashGitAuthorEmail, analyseGitInsight } from './analysers/git-insight.js'

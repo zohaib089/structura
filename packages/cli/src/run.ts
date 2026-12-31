@@ -100,7 +100,7 @@ function helpText(): string {
     `       ${CLI_BIN} export-html <scan-dir|graph.json> [--out <file.html>] [--stdout]`,
     `       ${CLI_BIN} export-sarif <scan-dir|report.json> [--out <file.sarif.json>] [--stdout]`,
     `       ${CLI_BIN} export-docs <scan-dir|graph.json> [--out <file.md>]`,
-    `       ${CLI_BIN} history [dir] [--since <days|date>] [--max-commits <n>] [--limit <n>] [--graph <graph.json>] [--no-graph] [--format text|json] [--out <path>]`,
+    `       ${CLI_BIN} history [dir] [--since <days|date>] [--max-commits <n>] [--limit <n>] [--graph <graph.json>] [--no-graph] [--format text|json] [--show-emails] [--out <path>]`,
     '',
     'Options:',
     '  --out <path>          Output directory, or a .json file path (default: <root>/' + OUT_DIR + ')',

@@ -91,7 +91,15 @@ export interface HistoryBusFactorRow {
   path: string
   commits: number
   authors: number
-  topAuthor: { name: string; email: string; commits: number; share: number }
+  topAuthor: {
+    name: string
+    /** Short hash of the normalised author email, identical to git-insight owner ids. Present when a hash function is supplied (CLI and MCP always supply it). */
+    id?: string
+    /** Raw email. Included only when the CLI explicitly requests --show-emails. */
+    email?: string
+    commits: number
+    share: number
+  }
 }
 
 export interface HistoryFixRow {
@@ -121,6 +129,8 @@ export interface HistoryInsights {
   filesAnalysed: number
   excludedPaths: number
   graphLoaded: boolean
+  /** True only when raw author emails were explicitly requested. */
+  showEmails: boolean
   projectBusFactor: number | null
   thresholds: {
     coChangeMinSupport: number
@@ -157,6 +167,10 @@ export interface HistoryInsightsOptions {
   shallow?: boolean
   warnings?: readonly HistoryWarning[]
   available?: boolean
+  /** Injected author-email hash (keeps this module browser-safe). */
+  hashAuthorEmail?: (email: string) => string
+  /** Include raw author emails. Default false. */
+  showEmails?: boolean
 }
 
 const defaultIgnore = IgnoreStack.create(DEFAULT_IGNORE_PATTERNS)
@@ -378,7 +392,13 @@ export function computeHistoryInsights(commits: readonly HistoryCommit[], option
       path,
       commits: a.commits,
       authors: a.authors.size,
-      topAuthor: { name: top[1].name, email: top[1].email, commits: top[1].commits, share: round3(share) }
+      topAuthor: {
+        name: top[1].name,
+        ...(options.hashAuthorEmail ? { id: options.hashAuthorEmail(top[1].email) } : {}),
+        ...(options.showEmails === true ? { email: top[1].email } : {}),
+        commits: top[1].commits,
+        share: round3(share)
+      }
     })
   }
   busFactor.sort((a, b) => b.commits - a.commits || b.topAuthor.share - a.topAuthor.share || compareStrings(a.path, b.path))
@@ -438,6 +458,7 @@ export function computeHistoryInsights(commits: readonly HistoryCommit[], option
     filesAnalysed: files.size,
     excludedPaths: excluded.size,
     graphLoaded: graph !== null,
+    showEmails: options.showEmails === true,
     projectBusFactor,
     thresholds: {
       coChangeMinSupport: minSupport,

@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { scanRepository, type HistoryInsights } from '@atlasmith/engine'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { analyseGitInsight, DEFAULT_SCAN_ANALYSIS_LIMITS } from '@atlasmith/scan-analysis'
+import { createGraphMcpServer } from './mcp/server.js'
 import { commitAll, gitIn, initRepo } from '../test-support/git-history.js'
 import { run } from './run.js'
 
@@ -78,7 +83,8 @@ test('history: churn, co-change without import, bus factor, fix hotspots, risky 
     assert.equal(ac.noImportEdge, false)
 
     const bus = new Map(result.busFactor.map(row => [row.path, row]))
-    assert.equal(bus.get('src/d.ts')?.topAuthor.email, 'bob@example.com')
+    assert.equal(bus.get('src/d.ts')?.topAuthor.name, 'Bob')
+    assert.equal('email' in (bus.get('src/d.ts')?.topAuthor ?? {}), false)
     assert.equal(bus.get('src/d.ts')?.topAuthor.share, 1)
     assert.equal(bus.has('src/e.ts'), false)
     assert.ok((result.projectBusFactor ?? 0) >= 1)
@@ -207,4 +213,110 @@ test('history: usage errors exit 2', async () => {
   }
 })
 
+test('history privacy: default text, JSON and MCP hash author emails; only CLI --show-emails reveals them', async () => {
+  const root = buildRepo()
+  try {
+    const scanned = await scanRepository(root, { noCache: true })
+    const insight = await analyseGitInsight({
+      rootDir: root,
+      hasGit: true,
+      limits: { ...DEFAULT_SCAN_ANALYSIS_LIMITS },
+      now: () => new Date()
+    })
+    assert.equal(insight.gitInsight.available, true, JSON.stringify(insight.status))
+    const owner = insight.gitInsight.files.find(file => file.path === 'src/d.ts')?.owners[0]
+    assert.ok(owner)
+    const expectedHash = createHash('sha256').update(BOB.email.trim().toLowerCase()).digest('hex').slice(0, 12)
+    assert.equal(owner.id, expectedHash)
 
+    const rawEmails = ['alice@example.com', BOB.email, CARA.email]
+    const assertPrivate = (output: string): void => {
+      for (const email of rawEmails) assert.equal(output.toLowerCase().includes(email.toLowerCase()), false, email)
+    }
+    const schema = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../schema/history-insights.v1.schema.json'), 'utf8'))
+    const validate = new Ajv2020({ strict: false }).compile(schema)
+    const assertPrivateJson = (result: HistoryInsights): void => {
+      assertPrivate(JSON.stringify(result))
+      assert.equal(result.showEmails, false)
+      assert.ok(result.busFactor.length > 0)
+      for (const row of result.busFactor) {
+        assert.equal('email' in row.topAuthor, false)
+        assert.match(row.topAuthor.id ?? '', /^[0-9a-f]{12}$/)
+      }
+      const bob = result.busFactor.find(row => row.path === 'src/d.ts')?.topAuthor
+      assert.deepEqual(bob, { name: 'Bob', id: owner.id, commits: 3, share: 1 })
+      assert.equal(validate(result), true, JSON.stringify(validate.errors))
+    }
+
+    const text = await cli(['history', root, '--limit', '50'], root)
+    assert.equal(text.code, 0, text.err)
+    assertPrivate(text.out)
+    assert.ok(text.out.includes('Bob <email-hash:' + owner.id + '>'))
+
+    const json = await historyJson(root, ['--limit', '50'])
+    assertPrivateJson(json)
+
+    const outPath = join(root, '..', basename(root) + '-history.json')
+    try {
+      const written = await cli(['history', root, '--limit', '50', '--json', '--out', outPath], root)
+      assert.equal(written.code, 0, written.err)
+      assertPrivateJson(JSON.parse(readFileSync(outPath, 'utf8')) as HistoryInsights)
+    } finally {
+      rmSync(outPath, { force: true })
+    }
+
+    const shownText = await cli(['history', root, '--limit', '50', '--show-emails'], root)
+    assert.equal(shownText.code, 0, shownText.err)
+    assert.ok(shownText.out.includes('Bob <bob@example.com>'))
+    const shown = await historyJson(root, ['--limit', '50', '--show-emails'])
+    assert.equal(shown.showEmails, true)
+    assert.deepEqual(shown.busFactor.find(row => row.path === 'src/d.ts')?.topAuthor, {
+      name: 'Bob', id: owner.id, email: BOB.email, commits: 3, share: 1
+    })
+    assert.equal(validate(shown), true, JSON.stringify(validate.errors))
+
+    const leaked = structuredClone(json)
+    const first = leaked.busFactor[0]
+    assert.ok(first)
+    first.topAuthor.email = BOB.email
+    assert.equal(validate(leaked), false)
+    const missing = structuredClone(shown)
+    delete missing.busFactor[0]?.topAuthor.email
+    assert.equal(validate(missing), false)
+
+    const server = createGraphMcpServer(scanned.graph, { root })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'history-privacy-test', version: '0.0.0' })
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+    try {
+      const { tools } = await client.listTools()
+      const tool = tools.find(item => item.name === 'git_history')
+      assert.ok(tool)
+      assert.equal(tool.annotations?.readOnlyHint, true)
+      assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}).sort(), ['limit', 'maxCommits', 'sinceDays'])
+
+      const parse = (response: Awaited<ReturnType<typeof client.callTool>>): HistoryInsights => {
+        assertPrivate(JSON.stringify(response))
+        assert.notEqual(response.isError, true)
+        const content = response.content as Array<{ text: string }>
+        return JSON.parse(content[0]?.text ?? '') as HistoryInsights
+      }
+      assertPrivateJson(parse(await client.callTool({ name: 'git_history', arguments: { limit: 50 } })))
+      for (const key of ['showEmails', 'show-emails', '--show-emails', 'show_emails']) {
+        try {
+          const response = await client.callTool({ name: 'git_history', arguments: { limit: 50, [key]: true } })
+          assertPrivate(JSON.stringify(response))
+          if (response.isError !== true) assertPrivateJson(parse(response))
+        } catch (error) {
+          if (error instanceof assert.AssertionError) throw error
+          assertPrivate(String(error))
+        }
+      }
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

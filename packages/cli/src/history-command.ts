@@ -14,14 +14,14 @@ import {
   type Graph,
   type HistoryInsights
 } from '@atlasmith/engine'
-import { readGitHistoryLog } from '@atlasmith/scan-analysis'
+import { hashGitAuthorEmail, readGitHistoryLog } from '@atlasmith/scan-analysis'
 import { UsageError, type RunIo } from './run.js'
 import { escapeTerminalMultiline } from './terminal.js'
 
 export function historyUsage(): string {
   return (
     `Usage: ${CLI_BIN} history [dir] [--since <days|date>] [--max-commits <n>] [--limit <n>] ` +
-    '[--graph <graph.json>] [--no-graph] [--format text|json] [--json] [--out <path>]'
+    '[--graph <graph.json>] [--no-graph] [--format text|json] [--json] [--show-emails] [--out <path>]'
   )
 }
 
@@ -33,6 +33,7 @@ export interface HistoryCommandOptions {
   limit: number
   graphPath?: string
   noGraph: boolean
+  showEmails: boolean
   format: 'text' | 'json'
   out?: string
 }
@@ -53,6 +54,7 @@ export function parseHistoryArgs(args: readonly string[], cwd: string): HistoryC
         graph: { type: 'string' },
         'no-graph': { type: 'boolean' },
         format: { type: 'string' },
+        'show-emails': { type: 'boolean' },
         json: { type: 'boolean' },
         out: { type: 'string' },
         help: { type: 'boolean', short: 'h' }
@@ -74,6 +76,7 @@ export function parseHistoryArgs(args: readonly string[], cwd: string): HistoryC
     maxCommits: positive(parsed.values['max-commits'], 'max-commits', HISTORY_DEFAULTS.maxCommits, 100_000),
     limit: positive(parsed.values.limit, 'limit', HISTORY_DEFAULTS.limit, 1000),
     noGraph: parsed.values['no-graph'] === true,
+    showEmails: parsed.values['show-emails'] === true,
     format: parsed.values.json ? 'json' : 'text'
   }
   if (parsed.values.format !== undefined) {
@@ -103,8 +106,7 @@ async function loadGraphIfPresent(path: string): Promise<Graph | null> {
   }
 }
 
-/** Compute history insights for a directory (shared by the CLI command and the MCP tool). */
-export async function buildHistoryInsights(options: {
+interface BuildHistoryOptions {
   dir: string
   sinceDays?: number
   since?: string
@@ -113,7 +115,14 @@ export async function buildHistoryInsights(options: {
   graphPath?: string
   noGraph?: boolean
   now?: () => Date
-}): Promise<HistoryInsights> {
+}
+
+/** Compute history insights with hashed author emails (shared by the CLI command and the MCP tool). */
+export async function buildHistoryInsights(options: BuildHistoryOptions): Promise<HistoryInsights> {
+  return loadHistoryInsights(options, false)
+}
+
+async function loadHistoryInsights(options: BuildHistoryOptions, showEmails: boolean): Promise<HistoryInsights> {
   const read = await readGitHistoryLog({
     dir: options.dir,
     ...(options.since !== undefined ? { since: options.since } : { sinceDays: options.sinceDays ?? HISTORY_DEFAULTS.windowDays }),
@@ -138,6 +147,8 @@ export async function buildHistoryInsights(options: {
     trackedFiles: read.trackedFiles ? new Set(read.trackedFiles) : null,
     graph,
     shallow: read.shallow,
+    hashAuthorEmail: hashGitAuthorEmail,
+    showEmails,
     warnings: read.warnings,
     available: read.available
   })
@@ -177,7 +188,7 @@ export function formatHistoryText(result: HistoryInsights): string {
   lines.push('', `Bus factor (one author >= ${pct(result.thresholds.busFactorShare)} of commits, >= ${result.thresholds.busFactorMinCommits} commits):`)
   if (result.busFactor.length === 0) lines.push('  (none)')
   for (const row of result.busFactor) {
-    lines.push(`  ${row.path}  ${row.topAuthor.name} <${row.topAuthor.email}> ${pct(row.topAuthor.share)} of ${row.commits} commits (${row.authors} author${row.authors === 1 ? '' : 's'})`)
+    lines.push(`  ${row.path}  ${row.topAuthor.name} <${row.topAuthor.email !== undefined ? row.topAuthor.email : 'email-hash:' + (row.topAuthor.id ?? '')}> ${pct(row.topAuthor.share)} of ${row.commits} commits (${row.authors} author${row.authors === 1 ? '' : 's'})`)
   }
   lines.push('', `Bug-fix hotspots (fix commits >= ${result.thresholds.fixMinCommits}):`)
   if (result.fixHotspots.length === 0) lines.push('  (none)')
@@ -195,7 +206,7 @@ export async function runHistory(args: readonly string[], io: RunIo): Promise<nu
     if (error instanceof UsageError) throw error
     throw new UsageError(`history: cannot read directory: ${options.dir}`)
   }
-  const result = await buildHistoryInsights(options)
+  const result = await loadHistoryInsights(options, options.showEmails)
   const output = options.format === 'json' ? JSON.stringify(result, null, 2) + '\n' : formatHistoryText(result)
   if (options.out !== undefined) {
     try {
