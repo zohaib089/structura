@@ -36,20 +36,20 @@ const subgraph = {
     { source: 'file:apps/web/src/App.vue', target: 'file:packages/engine/src/index.ts', type: 'imports', provenance: 'EXTRACTED', specifier: './x', span: { start: { line: 1, col: 1 }, end: { line: 1, col: 20 } } }
   ]
 }
-function moduleGraph(depth: number) {
-  const paths = ['apps/web', 'apps/api', 'packages/engine']
+function moduleGraph(depth: number, adapters = false) {
+  const paths = adapters ? ['adapters', 'analysis', 'architecture'] : ['apps/web', 'apps/api', 'packages/engine']
   return {
     level: 'module', depth, totalNodes: 60, totalEdges: 120, moduleCount: 3, interModuleEdgeCount: 2,
-    modules: paths.map((p, i) => ({ id: p, kind: 'module', name: p, path: p, fileCount: 10 + i, symbolCount: 20, nodeCount: 30, internalEdges: 5, findingCount: 0, highestSeverity: null, entryPaths: [], samplePaths: [] })),
+    modules: paths.map((p, i) => ({ id: 'module:' + p, kind: 'module', name: p, path: p, fileCount: 10 + i, symbolCount: 20, nodeCount: 30, internalEdges: 5, findingCount: 0, highestSeverity: null, entryPaths: [], samplePaths: [] })),
     edges: [
-      { source: 'apps/web', target: 'apps/api', weight: 6, edgeCount: 6, kinds: { imports: 6 } },
-      { source: 'apps/api', target: 'packages/engine', weight: 4, edgeCount: 4, kinds: { imports: 4 } }
+      { source: 'module:' + paths[0], target: 'module:' + paths[1], weight: 6, edgeCount: 6, kinds: { imports: 6 } },
+      { source: 'module:' + paths[1], target: 'module:' + paths[2], weight: 4, edgeCount: 4, kinds: { imports: 4 } }
     ]
   }
 }
 
 type Mode = 'ok' | '404' | '413'
-async function mockApi(page: Page, mode: Mode, log: string[]) {
+async function mockApi(page: Page, mode: Mode, log: string[], adapters = false) {
   await page.addInitScript(() => {
     localStorage.setItem('structura-auth-session-v2', JSON.stringify({
       token: 'e2e', expiresAt: new Date(Date.now() + 3600e3).toISOString(),
@@ -65,10 +65,28 @@ async function mockApi(page: Page, mode: Mode, log: string[]) {
     if (path.endsWith('/graph')) {
       const level = url.searchParams.get('level')
       log.push(url.search)
-      if (level === 'module') return json({ success: true, graph: moduleGraph(Number(url.searchParams.get('depth') ?? '2')) })
+      if (level === 'module') return json({ success: true, graph: moduleGraph(Number(url.searchParams.get('depth') ?? '2'), adapters) })
       if (level === 'subgraph') {
-        if (mode === '404') return json({ success: false, error: { code: 'MODULE_NOT_FOUND', message: 'Module not found.' } }, 404)
+        // Like the real API, ?module= takes a module path, never a prefixed node id.
+        const module = url.searchParams.get('module') ?? ''
+        const known = adapters ? ['adapters', 'analysis', 'architecture'] : ['apps/web', 'apps/api', 'packages/engine']
+        if (mode === '404' || !known.includes(module)) {
+          return json({ success: false, error: { code: 'MODULE_NOT_FOUND', message: 'Module not found.' } }, 404)
+        }
         if (mode === '413') return json({ success: false, error: { code: 'GRAPH_TOO_LARGE', message: 'Too large.' } }, 413)
+        if (adapters) {
+          const files = [module + '/http.ts', module + '/storage.ts', module + '/index.ts']
+          const graph = {
+            ...subgraph,
+            nodes: [...files.map(file), file('analysis/index.ts')],
+            edges: [
+              { ...subgraph.edges[0], source: 'file:' + files[2], target: 'file:' + files[0] },
+              { ...subgraph.edges[1], source: 'file:' + files[2], target: 'file:' + files[1] },
+              { ...subgraph.edges[2], source: 'file:' + files[0], target: 'file:analysis/index.ts' }
+            ]
+          }
+          return json({ success: true, graph, subgraph: { module, internalNodeCount: 3, boundaryNodeCount: 1, edgeCount: 3 } })
+        }
         return json({ success: true, graph: subgraph, subgraph: { module: url.searchParams.get('module'), internalNodeCount: 3, boundaryNodeCount: 1, edgeCount: 3 } })
       }
       return json({ success: true, graph: fullGraph })
@@ -111,7 +129,7 @@ test('Module overview -> Open module -> breadcrumb -> back preserves depth', asy
   await mockApi(page, 'ok', log)
   await openModuleOverview(page, 'en', 3)
   await expect(page.getByTestId('graph-open-module')).toContainText('Open module')
-  await expect(page.getByTestId('graph-open-module')).toContainText('apps/web')
+  await expect(page.getByTestId('graph-open-module').locator('bdi')).toHaveText('apps/web')
   await page.waitForTimeout(300)
   await snap(page, 'open-module-dark')
   await snapBar(page, 'open-module-trigger')
@@ -198,4 +216,64 @@ test('boundary node jumps straight to its neighbouring module', async ({ page })
   await jump.click()
   await expect(page.getByTestId('graph-module-chip')).toContainText('packages/engine')
   expect(log).toContain('?level=subgraph&module=packages%2Fengine')
+})
+
+test('graph search traps Tab and Shift+Tab and restores focus to its trigger', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockApi(page, 'ok', [], true)
+  await page.goto('/en/w/workspace-1/projects/project-1/graph')
+  await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
+  await page.getByTestId('graph-level-module').click()
+  await page.locator('.overview-node[data-node-id="module:adapters"]').click()
+  await expect(page.getByTestId('graph-open-module').locator('bdi')).toHaveText('adapters')
+  await page.getByTestId('graph-open-module').click()
+  await expect(page.getByTestId('graph-module-chip').locator('bdi')).toHaveText('adapters')
+  await expect(page.getByTestId('graph-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 })
+
+  const capture = process.env.DRILLDOWN_SEARCH_SHOTS
+  if (capture) {
+    await page.waitForTimeout(700)
+    await page.screenshot({ path: resolve(capture, '01-drilldown-adapters-dark.png'), animations: 'disabled' })
+  }
+
+  const trigger = page.getByTestId('graph-search-open')
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.locator('.palette[role="dialog"]')
+  const input = page.getByTestId('search-input')
+  await expect(dialog).toBeVisible()
+  await expect(input).toBeFocused()
+
+  // With no results, the input is the only focusable control.
+  await page.keyboard.press('Tab')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(input).toBeFocused()
+
+  await input.fill('adapters')
+  const results = dialog.getByTestId('search-results').locator('button')
+  await expect(results).toHaveCount(3)
+  await page.keyboard.press('Shift+Tab')
+  await expect(results.last()).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(results.first()).toBeFocused()
+
+  if (capture) {
+    await page.keyboard.press('Shift+Tab')
+    await expect(input).toBeFocused()
+    await page.screenshot({ path: resolve(capture, '02-search-dialog-focus.png'), animations: 'disabled' })
+  }
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  // Keyboard shortcut: Escape returns focus to the element that had it.
+  await page.keyboard.press('/')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
 })

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GraphTooLargeError, ModuleNotFoundError, getScanModuleSubgraph } from '../../src/api/scans'
+import { GraphTooLargeError, ModuleNotFoundError, getScanModuleGraph, getScanModuleSubgraph } from '../../src/api/scans'
 import { formatModuleSubgraphCounts, modulePathFromNodeId, parseModuleSubgraphSummary, resolveBoundaryModule } from '../../src/services/module-graph'
 import { scanMessages } from '../../src/services/scan-messages'
 
@@ -50,6 +50,36 @@ describe('getScanModuleSubgraph', () => {
     expect(url).toBe('/api/workspaces/ws%201/scans/scan-1/graph?level=subgraph&module=apps%2Fweb')
     expect(result.subgraph).toEqual({ module: 'apps/web', internalNodeCount: 1, boundaryNodeCount: 2, edgeCount: 3 })
     expect(result.graph.nodes).toHaveLength(1)
+  })
+  it('requests module=adapters from the real API module overview response', async () => {
+    const paths = ['adapters', '(root)']
+    const overview = {
+      level: 'module', depth: 1, totalNodes: 2, totalEdges: 1, moduleCount: 2, interModuleEdgeCount: 1,
+      modules: paths.map(path => ({
+        id: 'module:' + path, kind: 'module', name: path, path, fileCount: 1, symbolCount: 0, findingCount: 0, highestSeverity: null
+      })),
+      edges: [{ source: 'module:(root)', target: 'module:adapters', weight: 1, edgeCount: 1, kinds: { imports: 1 } }]
+    }
+    const fetchMock = stub(200, { success: true, graph: overview })
+    const doc = await getScanModuleGraph('ws', 'scan', 1)
+    expect(doc.nodes.map(n => n.id)).toEqual(['module:adapters', 'module:(root)'])
+    expect(doc.edges[0]).toMatchObject({ source: 'module:(root)', target: 'module:adapters' })
+    const selected = modulePathFromNodeId(doc.nodes[0]!.id)
+    expect(selected).toBe('adapters')
+    const neighbour = resolveBoundaryModule({ id: 'file:adapters/http.ts', kind: 'file', path: 'adapters/http.ts' }, 'analysis', 1)
+    expect(neighbour).toBe('adapters')
+
+    fetchMock.mockImplementation(async (...args: unknown[]) => {
+      const url = new URL(String(args[0]), 'http://localhost')
+      const module = url.searchParams.get('module')
+      if (module === 'adapters') {
+        return new Response(JSON.stringify({ success: true, graph, subgraph: { module, internalNodeCount: 1, boundaryNodeCount: 0, edgeCount: 0 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ success: false, error: { code: 'MODULE_NOT_FOUND', message: 'Module not found.' } }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+    })
+    const result = await getScanModuleSubgraph('ws', 'scan', selected!)
+    expect(String((fetchMock.mock.calls[1] as unknown[])[0])).toBe('/api/workspaces/ws/scans/scan/graph?level=subgraph&module=adapters')
+    expect(result.subgraph.module).toBe('adapters')
   })
   it('throws ModuleNotFoundError on 404 MODULE_NOT_FOUND', async () => {
     stub(404, { success: false, error: { code: 'MODULE_NOT_FOUND', message: 'nope' } })
