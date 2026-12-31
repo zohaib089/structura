@@ -4,7 +4,7 @@ Atlasmith can comment on pull requests in your own GitHub repository with what c
 
 ## Setup
 
-Add `.github/workflows/atlasmith-pr-feedback.yml`:
+Add this workflow file as `.github/workflows/atlasmith-pr-feedback.yml`:
 
 ```yaml
 on: pull_request
