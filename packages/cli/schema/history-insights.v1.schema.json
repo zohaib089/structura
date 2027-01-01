@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "history-insights.v1.schema.json",
+  "title": "Git-history insights 1.0.0",
+  "description": "Output of the history command and the git_history MCP tool. Computed locally from git log only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "available",
+    "root",
+    "window",
+    "shallow",
+    "truncated",
+    "commitsAnalysed",
+    "filesAnalysed",
+    "excludedPaths",
+    "graphLoaded",
+    "showEmails",
+    "projectBusFactor",
+    "thresholds",
+    "warnings",
+    "churn",
+    "coChange",
+    "busFactor",
+    "fixHotspots",
+    "riskyFiles"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "string"
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sinceDays",
+        "since",
+        "maxCommits"
+      ],
+      "properties": {
+        "sinceDays": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxCommits": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "shallow": {
+      "type": "boolean"
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "commitsAnalysed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "filesAnalysed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excludedPaths": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "graphLoaded": {
+      "type": "boolean"
+    },
+    "showEmails": {
+      "type": "boolean",
+      "description": "True only for CLI output produced with the explicit --show-emails option. Always false for the MCP git_history tool."
+    },
+    "projectBusFactor": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coChangeMinSupport",
+        "coChangeMinConfidence",
+        "maxFilesPerCommit",
+        "busFactorShare",
+        "busFactorMinCommits",
+        "fixMinCommits",
+        "graphHotspotThreshold"
+      ],
+      "properties": {
+        "coChangeMinSupport": {
+          "type": "integer"
+        },
+        "coChangeMinConfidence": {
+          "type": "number"
+        },
+        "maxFilesPerCommit": {
+          "type": "integer"
+        },
+        "busFactorShare": {
+          "type": "number"
+        },
+        "busFactorMinCommits": {
+          "type": "integer"
+        },
+        "fixMinCommits": {
+          "type": "integer"
+        },
+        "graphHotspotThreshold": {
+          "type": "integer"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "not-a-git-repo",
+              "git-unavailable",
+              "shallow-clone",
+              "history-truncated",
+              "graph-unavailable",
+              "git-failed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "churn": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/churn"
+      }
+    },
+    "coChange": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/coChange"
+      }
+    },
+    "busFactor": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/busFactor"
+      }
+    },
+    "fixHotspots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fix"
+      }
+    },
+    "riskyFiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/risky"
+      }
+    }
+  },
+  "$defs": {
+    "churn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "commits",
+        "added",
+        "deleted",
+        "linesChanged",
+        "lastTouched"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "commits": {
+          "type": "integer"
+        },
+        "added": {
+          "type": "integer"
+        },
+        "deleted": {
+          "type": "integer"
+        },
+        "linesChanged": {
+          "type": "integer"
+        },
+        "lastTouched": {
+          "type": "string"
+        }
+      }
+    },
+    "coChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "a",
+        "b",
+        "support",
+        "confidence",
+        "noImportEdge"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "support": {
+          "type": "integer"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "noImportEdge": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "busFactor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "commits",
+        "authors",
+        "topAuthor"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "commits": {
+          "type": "integer"
+        },
+        "authors": {
+          "type": "integer"
+        },
+        "topAuthor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "id",
+            "commits",
+            "share"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$",
+              "description": "First 12 hex characters of SHA-256 of the trimmed, lower-cased, mailmap-normalised author email. Same id as git-insight owners."
+            },
+            "email": {
+              "type": "string",
+              "description": "Raw author email. Present only when showEmails is true (CLI --show-emails)."
+            },
+            "commits": {
+              "type": "integer"
+            },
+            "share": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "commits",
+        "fixCommits",
+        "fixShare"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "commits": {
+          "type": "integer"
+        },
+        "fixCommits": {
+          "type": "integer"
+        },
+        "fixShare": {
+          "type": "number"
+        }
+      }
+    },
+    "risky": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "risk",
+        "commits",
+        "churnNorm",
+        "hotspotScore",
+        "graphHotspot"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "risk": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "commits": {
+          "type": "integer"
+        },
+        "churnNorm": {
+          "type": "number"
+        },
+        "hotspotScore": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "graphHotspot": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "showEmails": {
+        "const": true
+      }
+    },
+    "required": [
+      "showEmails"
+    ]
+  },
+  "then": {
+    "properties": {
+      "busFactor": {
+        "items": {
+          "properties": {
+            "topAuthor": {
+              "required": [
+                "email"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "busFactor": {
+        "items": {
+          "properties": {
+            "topAuthor": {
+              "not": {
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

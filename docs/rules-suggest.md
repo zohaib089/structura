@@ -20,3 +20,7 @@ Exit codes: 0 on success, 2 when `--write` would overwrite an existing file or t
 The MCP server (`atlasmith mcp`) exposes the same proposal as the read-only tool `propose_rules`, which returns the YAML plus a structured rationale: the modules, the layers, the allowed dependencies, and the flagged dependencies with reasons.
 
 The output is a suggestion. Review it before committing.
+
+## Limitation
+
+In v1, modules are top-level folders only, or the direct subfolders of monorepo container folders such as `apps/<name>` and `packages/<name>`. Nested dependencies inside one module, such as `src/ui` to `src/db`, get no module rules.
