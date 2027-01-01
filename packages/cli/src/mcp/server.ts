@@ -163,7 +163,7 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     {
       description:
         'List file nodes that transitively import the given file (reverse import chain among files only), bounded by depth and limit. ' +
-        'Sorted by distance then path; each file is tagged isTest.',
+        'Sorted by distance then path; each file is tagged isTest. impactedTests lists the affected test files with one shortest path each.',
       annotations: readOnly,
       inputSchema: {
         file: z.string().describe('Repo-relative file path or graph node id'),

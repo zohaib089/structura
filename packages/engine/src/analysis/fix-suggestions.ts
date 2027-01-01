@@ -3,6 +3,7 @@
  * Pure and browser-safe: reads a graph document, never touches files, never calls the network.
  */
 import { CONFIG_FILE } from '../brand.js'
+import { isTestPath as isSharedTestPath } from '../graph/test-path.js'
 import { collectFileCycles } from '../graph/quality.js'
 import type { ArchitectureFinding, FileNode, Graph, SymbolNode } from '../graph/types.js'
 
@@ -41,7 +42,7 @@ const KIND_ORDER: Record<FindingFixSuggestionKind, number> = {
   'unused-file': 3
 }
 const REF_TYPES = new Set(['imports', 'reexports', 'calls'])
-const TEST_RE = /(^|\/)(__tests__|tests?|__mocks__|fixtures?)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$/
+const TEST_RE = /(^|\/)(fixtures?)\//
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
@@ -53,7 +54,7 @@ function yamlQuote(value: string): string {
   return /^[A-Za-z0-9_./*-]+$/.test(value) && !/^[-*]/.test(value) ? value : JSON.stringify(value)
 }
 export function isTestPath(path: string): boolean {
-  return TEST_RE.test(path)
+  return isSharedTestPath(path) || TEST_RE.test(path)
 }
 
 function driftSuggestions(graph: Graph, findings: readonly ArchitectureFinding[]): FindingFixSuggestion[] {

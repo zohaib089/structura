@@ -9,6 +9,8 @@ import {
   collectFileCycles,
   compareStrings,
   fileId,
+  findImpactedTests,
+  isTestPath,
   indexNodes,
   parseUnifiedDiff,
   rankEntryCandidates,
@@ -20,6 +22,7 @@ import {
   type ChangeScopeResult,
   type Graph,
   type GraphEdge,
+  type ImpactedTestsResult,
   type GraphNode,
   type Provenance,
   type RankedEntryCandidate,
@@ -92,6 +95,8 @@ export interface ImpactLiteResult {
   limit: number
   truncated: boolean
   dependents: ImpactFile[]
+  /** Test files affected by a change to this file, with distance and one shortest path. */
+  impactedTests: ImpactedTestsResult
 }
 
 const IMPORT_TYPES = new Set(['imports', 'reexports'])
@@ -303,25 +308,7 @@ export function symbolLookup(
   return lookupOne(graph, nodesById, options.name, mode, max)
 }
 
-const TEST_DIR_SEGMENTS = new Set(['test', 'tests', '__tests__', 'spec', 'specs', 'testing', '__mocks__', 'e2e'])
-const TEST_FILE_PATTERNS: readonly RegExp[] = [
-  /[.](test|spec)[.][^/]+$/i,
-  /_test[.](go|py|dart|rs|rb|exs|cc|cpp|c)$/,
-  /^test_[^/]+[.]py$/,
-  /_spec[.]rb$/,
-  /(Test|Tests|IT|Spec)[.](java|kt|kts|scala|groovy|cs|swift)$/,
-  /^conftest[.]py$/
-]
-
-/** True when a repo-relative path follows a common test-file convention across supported languages. */
-export function isTestPath(path: string): boolean {
-  const parts = path.split('/')
-  const base = parts.at(-1) ?? path
-  for (const segment of parts.slice(0, -1)) {
-    if (TEST_DIR_SEGMENTS.has(segment.toLowerCase())) return true
-  }
-  return TEST_FILE_PATTERNS.some(pattern => pattern.test(base))
-}
+export { isTestPath }
 
 export interface EntryPointsResult {
   defaultEntry: RankedEntryCandidate | null
@@ -507,7 +494,8 @@ export function impactLite(
     depthLimit: depthMax,
     limit: resultLimit,
     truncated: walk.truncated,
-    dependents
+    dependents,
+    impactedTests: findImpactedTests(graph, [path], { depth: depthMax, limit: resultLimit })
   }
 }
 
