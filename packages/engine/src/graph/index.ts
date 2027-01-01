@@ -120,3 +120,5 @@ export {
   selectDefaultEntryPoint,
   type RankedEntryCandidate
 } from './entry-ranking.js'
+export * from './test-path.js'
+export * from './impacted-tests.js'

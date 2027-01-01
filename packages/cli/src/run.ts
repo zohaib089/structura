@@ -43,6 +43,7 @@ import { runExportHtml } from './export-html-command.js'
 import { runExportSarif } from './export-sarif-command.js'
 import { runExportDocs } from './export-docs.js'
 import { runHistory } from './history-command.js'
+import { runTestsFor } from './tests-for-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
 import { loadReceiptKey, receiptCommandExitCode, receiptSignerFrom, receiptTimeFrom, runVerify } from './receipt-command.js'
 import { resolveScanTarget } from './scan-target.js'
@@ -78,6 +79,7 @@ function helpText(): string {
     `       ${CLI_BIN} explain <graph.json> <id|path> [--json]`,
     `       ${CLI_BIN} export --format <mermaid|structurizr|likec4|obsidian|svg> [--graph <path>] [--out <path>]`,
     `       ${CLI_BIN} impact <file|symbol> [--depth <n>] [--graph <path>] [--json]`,
+    `       ${CLI_BIN} tests-for (<file>... | --base <ref>) [--depth <n>] [--limit <n>] [--graph <path>] [--format text|json|paths] [--json]`,
     `       ${CLI_BIN} change-scope [<path|glob>...] [--plan <file>] (--diff <file> | --range <base..head>) [--graph <path>] [--base-graph <graph.json> | --base <ref>] [--depth <n>] [--top <n>] [--json] [--warn-only]`,
     `       ${CLI_BIN} diff --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--json] [--max-edges <n>] [--fail-on-new-cycles] [--fail-on-new-violations]`,
     `       ${CLI_BIN} fix [dir] [--rule <id>|--cycle] [--diff|--apply] [--json]`,
@@ -212,6 +214,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'explain') return await runExplain(rest, io)
     if (command === 'export') return await runExport(rest, io)
     if (command === 'impact') return await runImpact(rest, io)
+    if (command === 'tests-for') return await runTestsFor(rest, io)
     if (command === 'change-scope') return await runChangeScope(rest, io)
     if (command === 'diff') return await runDiff(rest, io)
     if (command === 'ci') return await runCi(rest, io)
@@ -227,7 +230,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'export-docs') return await runExportDocs(rest, io)
     if (command === 'history') return await runHistory(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, rules, fix, compare, export-html, export-sarif, export-docs, history`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, rules, fix, compare, export-html, export-sarif, export-docs, history, tests-for`)
     }
     checkScanNumericArgs(rest)
     let parsed

@@ -9,13 +9,18 @@ import {
   PRODUCT_NAME,
   PRODUCT_SLUG,
   diffGraphs,
+  findImpactedTests,
+  parseGitNameStatus,
   readGraph,
   buildFixPlans,
   scanRepository,
   type ArchitectureFinding,
   type Graph,
-  type GraphDiffFinding
+  type GraphDiffFinding,
+  type ImpactedTestsResult
 } from '@atlasmith/engine'
+import { readGitBaseChanges } from '@atlasmith/scan-analysis'
+import { impactedTestsFromChanges } from './tests-for-command.js'
 import { code, explainFinding } from './pr-comment.js'
 import { EXIT, UsageError, type RunIo } from './cli-io.js'
 
@@ -46,6 +51,7 @@ export interface PrFeedback {
   headConfig: string
   /** First step of the fix plan for each new issue, keyed by module pair, sorted cycle members, or hotspot path. */
   suggestedFixes: { ruleBreaks: Record<string, string>; cycles: Record<string, string>; hotspots: Record<string, string> }
+  impactedTests?: ImpactedTestsResult
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -184,6 +190,19 @@ export function renderPrFeedback(feedback: PrFeedback): string {
   improved.push(...capped(feedback.resolvedHotspots, item => [`- No longer a hotspot: ${code(item.path)} (score ${scoreText(item.base)} → ${scoreText(item.head)})`]))
   if (improved.length === 0) lines.push('Nothing was resolved.')
   else lines.push(...improved)
+  if (feedback.impactedTests) {
+    const impacted = feedback.impactedTests
+    if (impacted.total === 0) {
+      lines.push('', '**Impacted tests (0)**')
+    } else {
+      lines.push('', '<details><summary>Impacted tests (' + String(impacted.total) + ')</summary>', '')
+      const listed = impacted.tests.slice(0, MAX_LISTED)
+      for (const item of listed) lines.push('- ' + code(item.test) + ' (distance ' + String(item.distance) + ')')
+      if (impacted.total > listed.length) lines.push('- ...and ' + String(impacted.total - listed.length) + ' more')
+      lines.push('', '</details>')
+    }
+  }
+
   if (q) {
     const word = q.delta > 0 ? 'improved' : q.delta < 0 ? 'dropped' : 'unchanged'
     lines.push('', `Quality score: ${q.base} (${q.baseGrade}) → ${q.head} (${q.headGrade}), ${word}${q.delta === 0 ? '' : ` by ${Math.abs(q.delta)}`} (${signed(q.delta)}).`)
@@ -231,6 +250,45 @@ async function loadGraphInput(spec: string, flag: string, cwd: string): Promise<
   }
 }
 
+/** Fallback for graph/directory inputs: files whose graph metadata, symbols or dependencies differ. */
+function changedFilesBetweenGraphs(base: Graph, head: Graph): string[] {
+  const signatures = (graph: Graph): Map<string, string[]> => {
+    const out = new Map<string, string[]>()
+    const owner = new Map<string, string>()
+    for (const node of graph.nodes) {
+      if (node.kind === 'file') {
+        owner.set(node.id, node.path)
+        out.set(node.path, [JSON.stringify([node.language, node.lineCount, node.parse])])
+      }
+    }
+    for (const node of graph.nodes) {
+      if (node.kind !== 'symbol') continue
+      const file = owner.get(node.file)
+      if (file !== undefined) {
+        owner.set(node.id, file)
+        out.get(file)?.push(JSON.stringify(node))
+      }
+    }
+    for (const edge of graph.edges) {
+      if (edge.type !== 'imports' && edge.type !== 'reexports') continue
+      const source = owner.get(edge.source)
+      const target = owner.get(edge.target) ?? edge.target
+      if (source !== undefined) out.get(source)?.push(JSON.stringify([edge.type, target]))
+      const targetFile = owner.get(edge.target)
+      if (targetFile !== undefined && targetFile !== source) out.get(targetFile)?.push('in:' + JSON.stringify([edge.type, source ?? edge.source]))
+    }
+    for (const list of out.values()) list.sort(cmp)
+    return out
+  }
+  const a = signatures(base)
+  const b = signatures(head)
+  const changed: string[] = []
+  for (const path of new Set([...a.keys(), ...b.keys()])) {
+    if (JSON.stringify(a.get(path)) !== JSON.stringify(b.get(path))) changed.push(path)
+  }
+  return changed.sort(cmp)
+}
+
 const USAGE = `usage: ${CLI_BIN} ci --base <ref|dir|graph.json> [--head <ref|dir|graph.json>] [--out <file>] [--fail-on-rule-breaks]`
 
 export async function runCi(argv: readonly string[], io: RunIo): Promise<number> {
@@ -255,6 +313,21 @@ export async function runCi(argv: readonly string[], io: RunIo): Promise<number>
   const base = await loadGraphInput(parsed.values.base, '--base', io.cwd)
   const head = await loadGraphInput(parsed.values.head ?? '.', '--head', io.cwd)
   const feedback = buildPrFeedback(base, head)
+  const baseSpec = parsed.values.base
+  const headSpec = parsed.values.head ?? '.'
+  const baseIsGit = !existsSync(resolve(io.cwd, baseSpec))
+  const headIsGit = !existsSync(resolve(io.cwd, headSpec))
+  let fromGit = false
+  if (baseIsGit && (headIsGit || parsed.values.head === undefined)) {
+    try {
+      const raw = await readGitBaseChanges(io.cwd, baseSpec, headIsGit ? headSpec : undefined)
+      feedback.impactedTests = impactedTestsFromChanges(head, parseGitNameStatus(raw), { limit: MAX_LISTED })
+      fromGit = true
+    } catch {
+      // The comment is still useful without git metadata; fall back to comparing the two graphs.
+    }
+  }
+  if (!fromGit) feedback.impactedTests = findImpactedTests(head, changedFilesBetweenGraphs(base, head), { limit: MAX_LISTED })
   const body = renderPrFeedback(feedback)
   if (parsed.values.out !== undefined) {
     try {
