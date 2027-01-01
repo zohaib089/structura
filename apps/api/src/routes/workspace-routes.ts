@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 
 import type { WorkspaceDatabase } from '../db/types.js'
-import { hasProjectAccess, isTruthyFlag } from '../services/project-access.js'
+import { hasProjectAccess, isProjectRole, isTruthyFlag, type ProjectRole } from '../services/project-access.js'
 import { checkFeature } from '../services/entitlements.js'
 import { lockAndCheckSeat, type SeatLimitError } from '../services/seats.js'
 import {
@@ -155,10 +155,35 @@ async function deleteProjectMemberships(
   )
 }
 
+type ProjectAccessGrant = { userId: string; role: ProjectRole }
+
+function readProjectGrants(body: Record<string, unknown>): ProjectAccessGrant[] | null {
+  if (body.grants !== undefined) {
+    if (!Array.isArray(body.grants)) return null
+    const grants: ProjectAccessGrant[] = []
+    const seen = new Set<string>()
+    for (const item of body.grants) {
+      const record = readRecord(item)
+      const userId = typeof record?.user_id === 'string' ? record.user_id.trim() : ''
+      const role = record?.role
+      if (!userId || !isProjectRole(role)) return null
+      if (!seen.has(userId)) {
+        seen.add(userId)
+        grants.push({ userId, role })
+      }
+    }
+    return grants
+  }
+  const memberIds = readMemberIds(body.member_ids)
+  if (!memberIds) return null
+  return memberIds.map(userId => ({ userId, role: 'editor' }))
+}
+
 function serializeAccessMembers(rows: Array<Record<string, unknown>>) {
   return rows.map(row => ({
     id: row.id,
     role: row.role,
+    project_role: isProjectRole(row.project_role) ? row.project_role : 'editor',
     created_at: row.created_at
   }))
 }
@@ -521,7 +546,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
       }
 
       const listed = await database.query(
-        `SELECT wm.user_id AS id, wm.role, pm.created_at
+        `SELECT wm.user_id AS id, wm.role, pm.role AS project_role, pm.created_at
          FROM project_members pm
          JOIN workspace_members wm
            ON wm.user_id = pm.user_id AND wm.workspace_id = $1
@@ -552,13 +577,17 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           message: 'restricted must be true or false.'
         })
       }
-      const memberIds = readMemberIds(body.member_ids)
-      if (!memberIds) {
+      const grants = readProjectGrants(body)
+      if (!grants) {
         return reply.code(400).send({
           success: false,
-          message: 'member_ids must be an array of member ids.'
+          message: body.grants !== undefined
+            ? 'grants must be an array of { user_id, role } with role viewer or editor.'
+            : 'member_ids must be an array of member ids.'
         })
       }
+      const memberIds = grants.map(grant => grant.userId)
+      const memberRoles = grants.map(grant => grant.role)
       const restricted = body.restricted
       const rbacFeature = await checkFeature(database.query, request.params.workspaceId, 'rbac')
       if (!rbacFeature.ok) return reply.code(403).send(rbacFeature.error)
@@ -631,15 +660,15 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         )
         if (memberIds.length > 0) {
           await query(
-            `INSERT INTO project_members (project_id, user_id)
-             SELECT $1, user_id
-             FROM unnest($2::text[]) AS user_id`,
-            [request.params.projectId, memberIds]
+            `INSERT INTO project_members (project_id, user_id, role)
+             SELECT $1, t.user_id, t.role
+             FROM unnest($2::text[], $3::text[]) AS t(user_id, role)`,
+            [request.params.projectId, memberIds, memberRoles]
           )
         }
 
         const listed = await query(
-          `SELECT wm.user_id AS id, wm.role, pm.created_at
+          `SELECT wm.user_id AS id, wm.role, pm.role AS project_role, pm.created_at
            FROM project_members pm
            JOIN workspace_members wm
              ON wm.user_id = pm.user_id AND wm.workspace_id = $1
@@ -657,6 +686,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
             restricted,
             previous_restricted: previousRestricted,
             member_ids: memberIds,
+            grants: grants.map(grant => ({ user_id: grant.userId, role: grant.role })),
             previous_member_ids: previousMembers.rows.map(row => String(row.user_id))
           }
         })
@@ -838,13 +868,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           message: 'A member id is required.'
         })
       }
-      if (body?.stayAsAdmin !== undefined && typeof body.stayAsAdmin !== 'boolean') {
-        return reply.code(400).send({
-          success: false,
-          message: 'stayAsAdmin must be true or false.'
-        })
-      }
-      const stayAsAdmin = body?.stayAsAdmin !== false
+      // The previous owner always becomes an admin. Legacy flags such as stayAsAdmin are ignored.
       if (memberId === userId) {
         return reply.code(400).send({
           success: false,
@@ -876,9 +900,15 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         if (!targetRole) {
           return { status: 404 as const, message: 'Member not found.' }
         }
+        if (targetRole !== 'admin') {
+          return {
+            status: 400 as const,
+            message: 'Ownership can only be transferred to an existing admin.'
+          }
+        }
 
         // Promote the new owner first so last-owner protection holds when the
-        // acting owner is then demoted to admin or removed in this transaction.
+        // acting owner is then demoted to admin in this transaction.
         const updated = await query(
           `UPDATE workspace_members
            SET role = $3
@@ -891,30 +921,16 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           return { status: 404 as const, message: 'Member not found.' }
         }
 
-        if (stayAsAdmin) {
-          const demoted = await query(
-            `UPDATE workspace_members
-             SET role = $3
-             WHERE workspace_id = $1 AND user_id = $2
-             RETURNING user_id, role, created_at`,
-            [request.params.workspaceId, userId, 'admin']
-          )
-          if (!demoted.rows[0]) {
-            return { status: 404 as const, message: 'Workspace not found.' }
-          }
-        } else {
-          const removed = await query(
-            `DELETE FROM workspace_members
-             WHERE workspace_id = $1 AND user_id = $2
-             RETURNING user_id`,
-            [request.params.workspaceId, userId]
-          )
-          if (removed.rows.length === 0) {
-            return { status: 404 as const, message: 'Workspace not found.' }
-          }
-          await deleteProjectMemberships(query, request.params.workspaceId, userId)
+        const demoted = await query(
+          `UPDATE workspace_members
+           SET role = $3
+           WHERE workspace_id = $1 AND user_id = $2
+           RETURNING user_id, role, created_at`,
+          [request.params.workspaceId, userId, 'admin']
+        )
+        if (!demoted.rows[0]) {
+          return { status: 404 as const, message: 'Workspace not found.' }
         }
-
         await recordAuditEvent(query, {
           workspaceId: request.params.workspaceId,
           actorUserId: userId,
@@ -925,14 +941,14 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
             from_user_id: userId,
             to_user_id: memberId,
             previous_role: targetRole,
-            stay_as_admin: stayAsAdmin,
-            left: !stayAsAdmin
+            stay_as_admin: true,
+            left: false
           }
         })
         return {
           status: 200 as const,
           member: { id: member.user_id, role: member.role, created_at: member.created_at },
-          left: !stayAsAdmin
+          left: false
         }
       })
 

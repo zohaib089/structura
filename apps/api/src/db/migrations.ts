@@ -708,6 +708,14 @@ const migrations: Migration[] = [
       ALTER TABLE user_auth_events ADD CONSTRAINT user_auth_events_action_check
         CHECK (action IN ('auth.github_login', 'auth.google_login', 'auth.gitlab_login', 'auth.identity_linked', 'auth.identity_unlinked'));
     `
+  },
+  {
+    version: '035_project_member_roles',
+    sql: `
+      ALTER TABLE project_members
+        ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'editor'
+        CHECK (role IN ('viewer', 'editor'));
+    `
   }
 ]
 

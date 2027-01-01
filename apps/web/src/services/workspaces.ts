@@ -29,9 +29,17 @@ export interface Project {
   latestScanAt?: string | null
 }
 
+export type ProjectRole = 'viewer' | 'editor'
+
+export interface ProjectAccessGrant {
+  user_id: string
+  role: ProjectRole
+}
+
 export interface ProjectAccessMember {
   id: string
   role: Workspace['role']
+  project_role?: ProjectRole
   created_at: string
 }
 
@@ -145,9 +153,14 @@ function parseProjectAccessMember(value: unknown): ProjectAccessMember {
   ) {
     throw new Error('The project access response was invalid.')
   }
+  const projectRole =
+    value.project_role === 'viewer' || value.project_role === 'editor'
+      ? value.project_role
+      : undefined
   return {
     id: value.id,
     role: value.role,
+    ...(projectRole ? { project_role: projectRole } : {}),
     created_at: value.created_at
   }
 }
@@ -414,13 +427,12 @@ export async function removeWorkspaceMember(workspaceId: string, memberId: strin
 
 export async function transferWorkspaceOwnership(
   workspaceId: string,
-  memberId: string,
-  stayAsAdmin: boolean
+  memberId: string
 ): Promise<{ member: Pick<WorkspaceMember, 'id' | 'role' | 'created_at'>; left: boolean }> {
   const result = await request(
     `/workspaces/${encodeURIComponent(workspaceId)}/transfer-ownership`,
     'POST',
-    { memberId, stayAsAdmin }
+    { memberId }
   )
   if (typeof result.left !== 'boolean') {
     throw new Error('The ownership transfer response was invalid.')
@@ -446,7 +458,7 @@ export async function getProjectAccess(workspaceId: string, projectId: string): 
 export async function updateProjectAccess(
   workspaceId: string,
   projectId: string,
-  access: { restricted: boolean; member_ids: string[] }
+  access: { restricted: boolean; member_ids?: string[]; grants?: ProjectAccessGrant[] }
 ): Promise<ProjectAccess> {
   const result = await request(
     `/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/access`,

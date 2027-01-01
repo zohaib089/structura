@@ -144,10 +144,41 @@ describe('ProjectAccessPanel', () => {
     await flushPromises()
     expect(updateProjectAccess).toHaveBeenCalledWith('workspace-1', 'project-1', {
       restricted: true,
-      member_ids: ['user-3']
+      member_ids: ['user-3'],
+      grants: [{ user_id: 'user-3', role: 'viewer' }]
     })
     expect(wrapper.get('[data-testid="project-access-success"]').text()).toContain('Access settings saved.')
     expect(wrapper.get('[data-testid="project-access-save"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('supports granting a member Viewer/Editor roles, switching roles, and removing access', async () => {
+    getProjectAccess.mockResolvedValue({
+      restricted: true,
+      members: [{ id: 'user-3', role: 'member', project_role: 'viewer', created_at: '2026-03-10T00:00:00.000Z' }]
+    })
+    const wrapper = await mountPanel()
+    const roleSelect = wrapper.get('[data-testid="project-access-role"]')
+    expect((roleSelect.element as HTMLSelectElement).value).toBe('viewer')
+
+    await roleSelect.setValue('editor')
+    updateProjectAccess.mockResolvedValue({
+      restricted: true,
+      members: [{ id: 'user-3', role: 'member', project_role: 'editor', created_at: '2026-03-10T00:00:00.000Z' }]
+    })
+    await wrapper.get('[data-testid="project-access-save"]').trigger('click')
+    await flushPromises()
+    expect(updateProjectAccess).toHaveBeenCalledWith('workspace-1', 'project-1', {
+      restricted: true,
+      member_ids: ['user-3'],
+      grants: [{ user_id: 'user-3', role: 'editor' }]
+    })
+
+    // Remove access via Remove button
+    await wrapper.get('[data-testid="project-access-remove"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="project-access-role"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="project-access-grant"]').exists()).toBe(true)
     wrapper.unmount()
   })
 

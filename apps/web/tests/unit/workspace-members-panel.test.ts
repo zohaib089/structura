@@ -54,6 +54,14 @@ function invitation(): WorkspaceInvitation {
   }
 }
 
+const admin: WorkspaceMember = {
+  id: 'user-3',
+  full_name: 'Morgan Admin',
+  email: 'morgan@example.test',
+  role: 'admin',
+  created_at: '2026-02-10T00:00:00.000Z'
+}
+
 describe('WorkspaceMembersPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -215,10 +223,11 @@ describe('WorkspaceMembersPanel', () => {
     wrapper.unmount()
   })
 
-  it('asks to transfer ownership when an owner is chosen, and stays on as an admin by default', async () => {
+  it('asks to transfer ownership when an owner is chosen, and the previous owner becomes an admin', async () => {
+    listWorkspaceMembers.mockResolvedValue([owner, { ...member, role: 'admin' }])
     const wrapper = await mountPanel()
     const roleSelect = wrapper.findAll('select').find(select =>
-      (select.element as HTMLSelectElement).value === 'member'
+      (select.element as HTMLSelectElement).value === 'admin'
     )
     expect(roleSelect).toBeTruthy()
     await roleSelect!.setValue('owner')
@@ -226,9 +235,8 @@ describe('WorkspaceMembersPanel', () => {
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement | null
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('Make Jordan Writer the owner?')
-    expect(dialog?.textContent).toContain("You'll stay on as an admin.")
-    const checkbox = dialog?.querySelector('input[type="checkbox"]') as HTMLInputElement | null
-    expect(checkbox?.checked).toBe(true)
+    expect(dialog?.textContent).toContain("The selected admin will become the owner of this workspace, and you will become an admin.")
+    expect(dialog?.querySelector('input[type="checkbox"]')).toBeNull()
     expect(transferWorkspaceOwnership).not.toHaveBeenCalled()
 
     transferWorkspaceOwnership.mockResolvedValue({
@@ -242,41 +250,25 @@ describe('WorkspaceMembersPanel', () => {
     expect(confirm?.className).not.toContain('confirm-danger')
     confirm!.click()
     await flushPromises()
-    expect(transferWorkspaceOwnership).toHaveBeenCalledWith('workspace-1', 'user-2', true)
+    expect(transferWorkspaceOwnership).toHaveBeenCalledWith('workspace-1', 'user-2')
     expect(updateWorkspaceMemberRole).not.toHaveBeenCalled()
     expect(wrapper.emitted('roleChanged')).toEqual([['admin']])
     expect(wrapper.text()).toContain('Admin')
     wrapper.unmount()
   })
 
-  it('lets the owner leave instead of staying on as an admin', async () => {
-    const wrapper = await mountPanel()
-    const roleSelect = wrapper.findAll('select').find(select =>
-      (select.element as HTMLSelectElement).value === 'member'
-    )
-    await roleSelect!.setValue('owner')
-    await flushPromises()
-    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
-    const checkbox = dialog.querySelector('input[type="checkbox"]') as HTMLInputElement
-    checkbox.checked = false
-    checkbox.dispatchEvent(new Event('input', { bubbles: true }))
-    checkbox.dispatchEvent(new Event('change', { bubbles: true }))
-    await flushPromises()
-    expect(dialog.textContent).toContain("You'll leave this workspace.")
-
+  it('shows Transfer ownership only for existing admins and opens a confirm dialog naming them', async () => {
+    listWorkspaceMembers.mockResolvedValue([owner, admin, member])
     transferWorkspaceOwnership.mockResolvedValue({
-      member: { id: 'user-2', role: 'owner', created_at: member.created_at },
-      left: true
+      member: { id: 'user-3', role: 'owner', created_at: '2026-02-10T00:00:00.000Z' },
+      left: false
     })
-    const confirm = document.body.querySelector('[data-testid="confirm-accept"]') as HTMLButtonElement | null
-    expect(confirm?.textContent?.trim()).toBe('Make owner')
-    expect(confirm?.className).toContain('primary-button')
-    expect(confirm?.className).not.toContain('confirm-danger')
-    confirm!.click()
+    const wrapper = await mountPanel()
+    const transferButtons = wrapper.findAll('[data-testid="transfer-ownership-button"]')
+    expect(transferButtons).toHaveLength(1)
+    await transferButtons[0].trigger('click')
     await flushPromises()
-    expect(transferWorkspaceOwnership).toHaveBeenCalledWith('workspace-1', 'user-2', false)
-    expect(wrapper.emitted('left')).toHaveLength(1)
+    expect(document.body.textContent).toContain('Make Morgan Admin the owner?')
     wrapper.unmount()
   })
-
 })

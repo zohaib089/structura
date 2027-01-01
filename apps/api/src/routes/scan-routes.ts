@@ -13,7 +13,7 @@ import {
   enqueueWorkspaceScan
 } from '../workers/scan-worker.js'
 import { closePendingScanJob, enqueueScanJob } from '../workers/scan-queue.js'
-import { canAccessProjectScan, hasProjectAccess } from '../services/project-access.js'
+import { canAccessProjectScan, canEditProject, hasProjectAccess } from '../services/project-access.js'
 import { checkFeature, reserveServerScan, upgradeRequired, workspacePlan, type PlanError } from '../services/entitlements.js'
 import { PLAN_CONFIG } from '../config/plans.js'
 import { loadScanFileMeta } from '../services/scan-file-meta.js'
@@ -96,20 +96,23 @@ async function resolveAccessibleProject(
   projectId: string,
   userId: string,
   role: string
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; canEdit: boolean } | null> {
   const result = await query(
     `SELECT p.id, p.access_restricted,
-            EXISTS (
-              SELECT 1 FROM project_members pm
-              WHERE pm.project_id = p.id AND pm.user_id = $3
-            ) AS is_listed
+            (pm.user_id IS NOT NULL) AS is_listed,
+            pm.role AS project_role
      FROM projects p
+     LEFT JOIN project_members pm
+       ON pm.project_id = p.id AND pm.user_id = $3
      WHERE p.id = $1 AND p.workspace_id = $2`,
     [projectId, workspaceId, userId]
   )
   const project = result.rows[0]
   if (!project || !hasProjectAccess(role, project.access_restricted, project.is_listed)) return null
-  return { id: String(project.id) }
+  return {
+    id: String(project.id),
+    canEdit: canEditProject(role, project.access_restricted, project.project_role ?? (project.is_listed ? 'editor' : null))
+  }
 }
 
 async function insertScanWithOptionalProject(
@@ -120,7 +123,7 @@ async function insertScanWithOptionalProject(
   projectId: string | null,
   options: { gate?: boolean },
   insert: (query: WorkspaceQuery, resolvedProjectId: string | null) => ReturnType<WorkspaceQuery>
-): Promise<{ denied: true; notFound?: true } | { denied: false; row: Record<string, unknown> } | { planError: PlanError }> {
+): Promise<{ denied: true; notFound?: true; forbidden?: true } | { denied: false; row: Record<string, unknown> } | { planError: PlanError }> {
   return database.transaction(async query => {
     if (options.gate !== false) {
       // Plan gate and monthly quota, counted atomically with the scan insert.
@@ -135,6 +138,7 @@ async function insertScanWithOptionalProject(
       }
       const project = await resolveAccessibleProject(query, workspaceId, resolved, userId, role)
       if (!project) return { denied: true as const }
+      if (!project.canEdit) return { denied: true as const, forbidden: true as const }
       resolved = project.id
     }
     const inserted = await insert(query, resolved)
@@ -155,12 +159,11 @@ async function loadAccessibleScan(
             s.error_message, s.created_at, s.updated_at, s.started_at, s.finished_at, s.project_id,
             s.graph_json, s.report_json, s.receipt_json,
             p.access_restricted AS project_access_restricted,
-            EXISTS (
-              SELECT 1 FROM project_members pm
-              WHERE pm.project_id = s.project_id AND pm.user_id = $3
-            ) AS project_is_listed
+            (pm.user_id IS NOT NULL) AS project_is_listed,
+            pm.role AS project_member_role
      FROM workspace_scans s
      LEFT JOIN projects p ON p.id = s.project_id
+     LEFT JOIN project_members pm ON pm.project_id = s.project_id AND pm.user_id = $3
      WHERE s.workspace_id = $1 AND s.id = $2`,
     [workspaceId, scanId, userId]
   )
@@ -279,6 +282,9 @@ export function registerWorkspaceScanRoutes(
       )
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       if (inserted.denied) {
+        if (inserted.forbidden) {
+          return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Project editor access is required to start scans.' })
+        }
         return reply.code(404).send(inserted.notFound ? PROJECT_NOT_FOUND : { success: false, message: 'Project not found.' })
       }
       enqueueWorkspaceScan(id, worker)
@@ -410,6 +416,17 @@ export function registerWorkspaceScanRoutes(
       )
       if (!scan) {
         return reply.code(404).send({ success: false, message: 'Scan not found.' })
+      }
+      if (
+        scan.project_id != null &&
+        scan.project_id !== '' &&
+        !canEditProject(membership.role, scan.project_access_restricted, scan.project_member_role ?? (scan.project_is_listed ? 'editor' : null))
+      ) {
+        return reply.code(403).send({
+          success: false,
+          code: 'FORBIDDEN',
+          message: 'Project editor access is required to cancel scans.'
+        })
       }
 
       const status = String(scan.status)
@@ -1102,6 +1119,9 @@ async function createUploadScan(
   )
   if ('planError' in inserted) return reply.code(403).send(inserted.planError)
   if (inserted.denied) {
+    if (inserted.forbidden) {
+      return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Project editor access is required to start scans.' })
+    }
     return reply.code(404).send(inserted.notFound ? PROJECT_NOT_FOUND : { success: false, message: 'Project not found.' })
   }
   enqueueWorkspaceScan(id, worker)

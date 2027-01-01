@@ -71,6 +71,9 @@ function createProjectAccessApi() {
   const projectMembers = new Map<string, Map<string, string>>([
     ['project-restricted', new Map([['member-1', NOW]])]
   ])
+  const projectMemberRoles = new Map<string, Map<string, string>>([
+    ['project-restricted', new Map([['member-1', 'editor']])]
+  ])
 
   const membersIn = (workspaceId: string) =>
     [...memberships.entries()]
@@ -83,7 +86,7 @@ function createProjectAccessApi() {
       .flatMap(([userId, createdAt]) => {
         const role = memberships.get(`${workspaceId}:${userId}`)
         if (!role) return []
-        return [{ id: userId, role, created_at: createdAt }]
+        return [{ id: userId, role, project_role: projectMemberRoles.get(projectId)?.get(userId) ?? 'editor', created_at: createdAt }]
       })
       .sort((a, b) => a.id.localeCompare(b.id))
   }
@@ -171,6 +174,7 @@ function createProjectAccessApi() {
 
     if (text.startsWith('DELETE FROM project_members WHERE project_id = $1')) {
       projectMembers.delete(String(params[0]))
+      projectMemberRoles.delete(String(params[0]))
       return { rows: [] }
     }
 
@@ -188,9 +192,15 @@ function createProjectAccessApi() {
     if (text.includes('INSERT INTO project_members')) {
       const projectId = String(params[0])
       const ids = Array.isArray(params[1]) ? params[1].map(String) : []
+      const roles = Array.isArray(params[2]) ? params[2].map(String) : []
       const listed = projectMembers.get(projectId) ?? new Map<string, string>()
-      for (const userId of ids) listed.set(userId, NOW)
+      const roleMap = projectMemberRoles.get(projectId) ?? new Map<string, string>()
+      ids.forEach((userId, index) => {
+        listed.set(userId, NOW)
+        roleMap.set(userId, roles[index] ?? 'editor')
+      })
       projectMembers.set(projectId, listed)
+      projectMemberRoles.set(projectId, roleMap)
       return { rows: ids.map(user_id => ({ project_id: projectId, user_id })) }
     }
 
@@ -475,6 +485,54 @@ test('removes project access when a workspace member is removed', async () => {
     })
     assert.equal(removed.statusCode, 200)
     assert.equal(api.projectMembers.get('project-restricted')?.has('member-1'), false)
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('persists viewer and editor grants via PUT /access and rejects invalid grant roles', async () => {
+  const api = createProjectAccessApi()
+  try {
+    const saved = await api.app.inject({
+      method: 'PUT',
+      url: accessPath,
+      headers: { authorization: 'Bearer owner-session' },
+      payload: {
+        restricted: true,
+        grants: [
+          { user_id: 'member-1', role: 'viewer' },
+          { user_id: 'member-2', role: 'editor' }
+        ]
+      }
+    })
+    assert.equal(saved.statusCode, 200)
+    assert.deepEqual(
+      saved.json().access.members.map((m: { id: string; project_role: string }) => [m.id, m.project_role]),
+      [['member-1', 'viewer'], ['member-2', 'editor']]
+    )
+
+    const fetched = await api.app.inject({
+      method: 'GET',
+      url: accessPath,
+      headers: { authorization: 'Bearer admin-session' }
+    })
+    assert.equal(fetched.statusCode, 200)
+    assert.deepEqual(
+      fetched.json().access.members.map((m: { id: string; project_role: string }) => [m.id, m.project_role]),
+      [['member-1', 'viewer'], ['member-2', 'editor']]
+    )
+
+    const invalidRole = await api.app.inject({
+      method: 'PUT',
+      url: accessPath,
+      headers: { authorization: 'Bearer owner-session' },
+      payload: {
+        restricted: true,
+        grants: [{ user_id: 'member-1', role: 'superadmin' }]
+      }
+    })
+    assert.equal(invalidRole.statusCode, 400)
+    assert.match(invalidRole.json().message, /viewer or editor/)
   } finally {
     await api.app.close()
   }

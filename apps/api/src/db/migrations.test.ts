@@ -99,7 +99,8 @@ test('applies the versioned auth, workspace, invitation, and analysis metadata m
     '031_api_token_rotated_audit',
     '032_user_identities',
     '033_google_gitlab_auth_events',
-    '034_connected_accounts'
+    '034_connected_accounts',
+    '035_project_member_roles'
   ])
   assert.deepEqual(secondRun, [])
   assert.match(database.statements.join('\n'), /ADD COLUMN IF NOT EXISTS provider_login TEXT/)

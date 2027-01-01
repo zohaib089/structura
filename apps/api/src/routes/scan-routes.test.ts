@@ -25,6 +25,7 @@ function createScanApi(options: {
   }
   const projects = new Map<string, { id: string; workspace_id: string; access_restricted: boolean }>()
   const projectMembers = new Set<string>()
+  const projectMemberRoles = new Map<string, string>()
 
   const query: WorkspaceQuery = async (text, params = []) => {
     if (text.startsWith('SELECT user_id FROM auth_sessions')) {
@@ -39,8 +40,10 @@ function createScanApi(options: {
     if (text.includes('FROM projects p') && text.includes('WHERE p.id = $1 AND p.workspace_id = $2')) {
       const project = projects.get(String(params[0]))
       if (!project || project.workspace_id !== String(params[1])) return { rows: [] }
-      const isListed = projectMembers.has(`${project.id}:${String(params[2])}`)
-      return { rows: [{ id: project.id, access_restricted: project.access_restricted, is_listed: isListed }] }
+      const key = `${project.id}:${String(params[2])}`
+      const isListed = projectMembers.has(key)
+      const projectRole = projectMemberRoles.get(key) ?? (isListed ? 'editor' : null)
+      return { rows: [{ id: project.id, access_restricted: project.access_restricted, is_listed: isListed, project_role: projectRole }] }
     }
     if (text.startsWith('INSERT INTO workspace_scans')) {
       const isGit = text.includes("'git'")
@@ -67,12 +70,15 @@ function createScanApi(options: {
       const scan = scans.get(String(params[1]))
       if (!scan || scan.workspace_id !== String(params[0])) return { rows: [] }
       const project = typeof scan.project_id === 'string' ? projects.get(scan.project_id) : undefined
-      const isListed = typeof scan.project_id === 'string' && projectMembers.has(`${scan.project_id}:${String(params[2])}`)
+      const key = typeof scan.project_id === 'string' ? `${scan.project_id}:${String(params[2])}` : ''
+      const isListed = Boolean(key) && projectMembers.has(key)
+      const projectMemberRole = key ? (projectMemberRoles.get(key) ?? (isListed ? 'editor' : null)) : null
       return {
         rows: [{
           ...scan,
           project_access_restricted: project?.access_restricted ?? null,
-          project_is_listed: isListed
+          project_is_listed: isListed,
+          project_member_role: projectMemberRole
         }]
       }
     }
@@ -140,7 +146,7 @@ function createScanApi(options: {
 
   const app = Fastify()
   registerWorkspaceScanRoutes(app, database, { maxFullGraphResponseBytes: options.maxFullGraphResponseBytes })
-  return { app, scans, fileMeta, projects, projectMembers }
+  return { app, scans, fileMeta, projects, projectMembers, projectMemberRoles }
 }
 
 function createProjectScopedScanApi() {
@@ -1355,5 +1361,59 @@ test('graph route supports ?level=subgraph&module=<path>, validates module, hand
     assert.equal(res.json().error.suggestedLevel, 'module')
   } finally {
     await tight.app.close()
+  }
+})
+
+test('project viewer can read scans and graph but receives 403 on rescan and cancel while editor succeeds', async () => {
+  const api = createProjectScopedScanApi()
+  api.projectMembers.add('restricted-1:user-denied')
+  api.projectMemberRoles.set('restricted-1:user-denied', 'viewer')
+  try {
+    // Editor (user-granted) can create a scan on the restricted project
+    const editorCreate = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer granted-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo', project_id: 'restricted-1' }
+    })
+    assert.equal(editorCreate.statusCode, 202)
+    const scanId = editorCreate.json().scan.id as string
+
+    // Viewer (user-denied, granted viewer) can read the scan
+    const viewerRead = await api.app.inject({
+      method: 'GET',
+      url: `/api/workspaces/workspace-1/scans/${scanId}`,
+      headers: { authorization: 'Bearer denied-session' }
+    })
+    assert.equal(viewerRead.statusCode, 200)
+
+    // Viewer cannot start a new scan -> 403
+    const viewerCreate = await api.app.inject({
+      method: 'POST',
+      url: '/api/workspaces/workspace-1/scans',
+      headers: { authorization: 'Bearer denied-session' },
+      payload: { source: 'git', url: 'https://github.com/org/repo', project_id: 'restricted-1' }
+    })
+    assert.equal(viewerCreate.statusCode, 403)
+    assert.equal(viewerCreate.json().code, 'FORBIDDEN')
+
+    // Viewer cannot cancel a scan -> 403
+    const viewerCancel = await api.app.inject({
+      method: 'POST',
+      url: `/api/workspaces/workspace-1/scans/${scanId}/cancel`,
+      headers: { authorization: 'Bearer denied-session' }
+    })
+    assert.equal(viewerCancel.statusCode, 403)
+    assert.equal(viewerCancel.json().code, 'FORBIDDEN')
+
+    // Editor can cancel the scan -> 200
+    const editorCancel = await api.app.inject({
+      method: 'POST',
+      url: `/api/workspaces/workspace-1/scans/${scanId}/cancel`,
+      headers: { authorization: 'Bearer granted-session' }
+    })
+    assert.equal(editorCancel.statusCode, 200)
+  } finally {
+    await api.app.close()
   }
 })

@@ -506,7 +506,36 @@ test('member removal role matrix: owner removes admin/member, admin removes memb
 
 const transferOwnership = '/api/workspaces/workspace-1/transfer-ownership'
 
-test('an owner can transfer ownership and stay on as an admin', async () => {
+test('an owner can transfer ownership to an existing admin and stay on as an admin', async () => {
+  const api = createMemberApi([
+    { userId: 'owner-1', role: 'owner' },
+    { userId: 'admin-1', role: 'admin' }
+  ])
+  try {
+    const transferred = await api.app.inject({
+      method: 'POST',
+      url: transferOwnership,
+      headers: { authorization: 'Bearer owner-session' },
+      payload: { memberId: 'admin-1', stayAsAdmin: true }
+    })
+    assert.equal(transferred.statusCode, 200)
+    assert.deepEqual(transferred.json(), {
+      success: true,
+      member: {
+        id: 'admin-1',
+        role: 'owner',
+        created_at: '2026-10-20T00:00:00.000Z'
+      },
+      left: false
+    })
+    assert.equal(api.memberships.get('workspace-1:admin-1'), 'owner')
+    assert.equal(api.memberships.get('workspace-1:owner-1'), 'admin')
+  } finally {
+    await api.app.close()
+  }
+})
+
+test('ownership transfer rejects transferring to a non-admin member', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
     { userId: 'member-1', role: 'member' }
@@ -518,24 +547,16 @@ test('an owner can transfer ownership and stay on as an admin', async () => {
       headers: { authorization: 'Bearer owner-session' },
       payload: { memberId: 'member-1', stayAsAdmin: true }
     })
-    assert.equal(transferred.statusCode, 200)
-    assert.deepEqual(transferred.json(), {
-      success: true,
-      member: {
-        id: 'member-1',
-        role: 'owner',
-        created_at: '2026-10-20T00:00:00.000Z'
-      },
-      left: false
-    })
-    assert.equal(api.memberships.get('workspace-1:member-1'), 'owner')
-    assert.equal(api.memberships.get('workspace-1:owner-1'), 'admin')
+    assert.equal(transferred.statusCode, 400)
+    assert.equal(transferred.json().message, 'Ownership can only be transferred to an existing admin.')
+    assert.equal(api.memberships.get('workspace-1:owner-1'), 'owner')
+    assert.equal(api.memberships.get('workspace-1:member-1'), 'member')
   } finally {
     await api.app.close()
   }
 })
 
-test('an owner can transfer ownership and leave the workspace', async () => {
+test('transfer ignores the legacy stayAsAdmin false flag and keeps the old owner as admin', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
     { userId: 'admin-1', role: 'admin' }
@@ -549,10 +570,10 @@ test('an owner can transfer ownership and leave the workspace', async () => {
     })
     assert.equal(transferred.statusCode, 200)
     assert.equal(transferred.json().success, true)
-    assert.equal(transferred.json().left, true)
+    assert.equal(transferred.json().left, false)
     assert.equal(transferred.json().member.role, 'owner')
     assert.equal(api.memberships.get('workspace-1:admin-1'), 'owner')
-    assert.equal(api.memberships.has('workspace-1:owner-1'), false)
+    assert.equal(api.memberships.get('workspace-1:owner-1'), 'admin')
   } finally {
     await api.app.close()
   }
