@@ -1,0 +1,101 @@
+{
+  "generatedAt": "2027-01-01T22:21:58.173Z",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "cores": 8,
+    "ramGiB": 15.63,
+    "os": "linux 6.12.115+",
+    "node": "v24.24.0",
+    "atlasmithCommit": "4ea264548ecd9687dd53e582cf175c905775f3d8"
+  },
+  "results": [
+    {
+      "name": "zustand",
+      "size": "small",
+      "language": "TypeScript",
+      "repo": "pmndrs/zustand",
+      "ref": "v5.0.16",
+      "sha": "382d29c485e67018c06e75ec7235130d0968522c",
+      "files": 142,
+      "loc": 10297,
+      "nodes": 412,
+      "edges": 1338,
+      "graphBytes": 613837,
+      "cold": {
+        "wallMs": 950,
+        "peakRssMiB": 207
+      },
+      "warm": {
+        "wallMs": 590,
+        "peakRssMiB": 149
+      },
+      "warmGraphBytes": 613837
+    },
+    {
+      "name": "express",
+      "size": "medium",
+      "language": "JavaScript",
+      "repo": "expressjs/express",
+      "ref": "HEAD@2027-01-01",
+      "sha": "2b40687138943154feb41dbf378b3c795db54c72",
+      "files": 222,
+      "loc": 22824,
+      "nodes": 925,
+      "edges": 1576,
+      "graphBytes": 865792,
+      "cold": {
+        "wallMs": 1280,
+        "peakRssMiB": 204
+      },
+      "warm": {
+        "wallMs": 680,
+        "peakRssMiB": 184
+      },
+      "warmGraphBytes": 865792
+    },
+    {
+      "name": "requests",
+      "size": "medium",
+      "language": "Python",
+      "repo": "psf/requests",
+      "ref": "HEAD@2027-01-01",
+      "sha": "c184a0aa7339f34552864ca8adcd1b9b5191e9ea",
+      "files": 123,
+      "loc": 12085,
+      "nodes": 1288,
+      "edges": 2011,
+      "graphBytes": 1165496,
+      "cold": {
+        "wallMs": 850,
+        "peakRssMiB": 181
+      },
+      "warm": {
+        "wallMs": 640,
+        "peakRssMiB": 149
+      },
+      "warmGraphBytes": 1165496
+    },
+    {
+      "name": "gin",
+      "size": "medium",
+      "language": "Go",
+      "repo": "gin-gonic/gin",
+      "ref": "HEAD@2027-01-01",
+      "sha": "1e0a90bbf5ab102f80f1a133fbe9bd7c2f1c4295",
+      "files": 134,
+      "loc": 27483,
+      "nodes": 217,
+      "edges": 966,
+      "graphBytes": 408977,
+      "cold": {
+        "wallMs": 550,
+        "peakRssMiB": 160
+      },
+      "warm": {
+        "wallMs": 560,
+        "peakRssMiB": 165
+      },
+      "warmGraphBytes": 408977
+    }
+  ]
+}

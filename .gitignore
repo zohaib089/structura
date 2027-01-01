@@ -40,3 +40,6 @@ tmp/
 
 # Local-first engine working directory (scan cache)
 .atlasmith/
+
+# Scale benchmark repo cache, if placed inside the repo
+.scale-bench-cache/
