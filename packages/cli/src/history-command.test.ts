@@ -108,7 +108,7 @@ test('history: churn, co-change without import, bus factor, fix hotspots, risky 
 test('history: JSON output validates against history-insights.v1 schema; text output is multi-line', async () => {
   const root = buildRepo()
   try {
-    const result = await historyJson(root)
+    const result = await historyJson(root, ['--since', '2026-01-01'])
     const schema = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../schema/history-insights.v1.schema.json'), 'utf8'))
     const validate = new Ajv2020({ strict: false }).compile(schema)
     assert.equal(validate(result), true, JSON.stringify(validate.errors))
@@ -119,7 +119,7 @@ test('history: JSON output validates against history-insights.v1 schema; text ou
     assert.ok(text.out.includes('Risky files'))
     assert.ok(text.out.includes('Warning [graph-unavailable]'))
     const outPath = join(root, 'out', 'history.json')
-    const written = await cli(['history', root, '--format', 'json', '--out', outPath], root)
+    const written = await cli(['history', root, '--since', '2026-01-01', '--format', 'json', '--out', outPath], root)
     assert.equal(written.code, 0)
     assert.deepEqual(JSON.parse(readFileSync(outPath, 'utf8')), result)
   } finally {
@@ -130,8 +130,8 @@ test('history: JSON output validates against history-insights.v1 schema; text ou
 test('history: deterministic output, time window and commit cap', async () => {
   const root = buildRepo()
   try {
-    const first = await historyJson(root)
-    const second = await historyJson(root)
+    const first = await historyJson(root, ['--since', '2026-01-01'])
+    const second = await historyJson(root, ['--since', '2026-01-01'])
     assert.deepEqual(first, second)
     const capped = await historyJson(root, ['--max-commits', '2', '--limit', '50'])
     assert.equal(capped.commitsAnalysed, 2)
