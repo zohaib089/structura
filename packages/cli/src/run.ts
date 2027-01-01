@@ -43,6 +43,7 @@ import { fixSuggestionsFor, formatFixSuggestions } from './fix-suggestions-outpu
 import { runExportHtml } from './export-html-command.js'
 import { runExportSarif } from './export-sarif-command.js'
 import { runExportDocs } from './export-docs.js'
+import { runDocs } from './docs-command.js'
 import { runHistory } from './history-command.js'
 import { runTestsFor } from './tests-for-command.js'
 import { mcpCommandExitCode, runMcp } from './mcp-command.js'
@@ -94,6 +95,7 @@ function helpText(): string {
     `       ${CLI_BIN} compare <base> <head> [--format markdown|json] [--fail-on-new-findings]`,
     `       ${CLI_BIN} export-html <scan-dir|graph.json> [--out <file.html>] [--stdout]`,
     `       ${CLI_BIN} export-sarif <scan-dir|report.json> [--out <file.sarif.json>] [--stdout]`,
+    `       ${CLI_BIN} docs [dir] [--out <docs-dir>] [--check] [--json]`,
     `       ${CLI_BIN} export-docs <scan-dir|graph.json> [--out <file.md>]`,
     `       ${CLI_BIN} history [dir] [--since <days|date>] [--max-commits <n>] [--limit <n>] [--graph <graph.json>] [--no-graph] [--format text|json] [--show-emails] [--out <path>]`,
     '',
@@ -231,9 +233,10 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'export-html') return await runExportHtml(rest, io)
     if (command === 'export-sarif') return await runExportSarif(rest, io)
     if (command === 'export-docs') return await runExportDocs(rest, io)
+    if (command === 'docs') return await runDocs(rest, io)
     if (command === 'history') return await runHistory(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, init-agent, rules, fix, compare, export-html, export-sarif, export-docs, history, tests-for`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, init-agent, rules, fix, compare, export-html, export-sarif, export-docs, docs, history, tests-for`)
     }
     checkScanNumericArgs(rest)
     let parsed

@@ -351,3 +351,5 @@ Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 `rules suggest` proposes a starter `atlasmith.yml` from the current code. See [docs/rules-suggest.md](docs/rules-suggest.md).
 
 `fix` prints fix plans for rule breaks, cycles and hotspots, and mechanical patches with `--diff` or `--apply`. See [docs/fix-suggestions.md](docs/fix-suggestions.md).
+
+`docs` writes living Markdown architecture docs with a freshness stamp per page, and `docs --check` lists stale pages and hand-written references that no longer exist. See [docs/living-docs.md](docs/living-docs.md).

@@ -1,9 +1,11 @@
+import { resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CLI_BIN, CONFIG_FILE, GRAPH_FILE, PRODUCT_NAME, buildFixPlans, rulesSuggestionRationale, suggestRules, type Graph } from '@atlasmith/engine'
 import { z } from 'zod'
 import { buildHistoryInsights } from '../history-command.js'
 import { buildFixPatches } from '../fix-command.js'
+import { DEFAULT_DOCS_DIR, docsStatus } from '../docs-command.js'
 import { PLAN_IMPORTS_MAX_ENTRIES, planImports } from './plan-imports.js'
 import {
   architectureFindings,
@@ -268,6 +270,27 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
         const plans = buildFixPlans(graph).filter(plan => kind === undefined || plan.kind === kind)
         const patches = root ? buildFixPatches(root, graph, plans).map(({ after: _after, ...rest }) => rest) : []
         return jsonText({ plans, patches, note: 'Read-only. Review and apply patches yourself; this tool never writes files.' })
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'docs_status',
+    {
+      description:
+        'Freshness of the living architecture docs: which generated pages are fresh, stale or missing compared with the current graph, ' +
+        'plus hand-written Markdown references to files or symbols that no longer exist. Read-only: never writes files.',
+      annotations: readOnly,
+      inputSchema: {
+        docsDir: z.string().optional().describe(`Docs directory relative to the repository root (default ${DEFAULT_DOCS_DIR})`)
+      }
+    },
+    async ({ docsDir }) => {
+      try {
+        if (!root) return toolError('docs_status needs the repository root; start the server with --root <dir> or a graph in the default output folder')
+        return jsonText(docsStatus(root, resolve(root, docsDir ?? DEFAULT_DOCS_DIR), graph))
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }
