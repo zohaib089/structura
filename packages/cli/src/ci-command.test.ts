@@ -51,6 +51,18 @@ test('ci reports new rule breaks, a new circular link, a new hotspot and resolve
   assert.match(better, /Resolved rule break: module `ui` → module `data` \(`allow-list`\) in `src\/ui\/legacy\.ts`/)
   assert.match(better, /Resolved circular link: `src\/core\/a\.ts` ↔ `src\/core\/b\.ts`/)
   assert.match(result.out, /Quality score: 89 \(B\) → 83 \(B\), dropped by 6 \(-6\)\./)
+  assert.match(rules, /Suggested fix: Move the import behind an allowed layer, interface, or re-export: ui may depend on core\./)
+  assert.match(section(result.out, 'New circular links'), /Suggested fix: Break the weakest edge: src\/core\/helper\.ts line 1 imports src\/core\/service\.ts/)
+  assert.match(section(result.out, 'New hotspots'), /Suggested fix: Extract run \(line 5, 1 lines\)/)
+})
+
+test('ci suggested fix lines are deterministic and absent when nothing is new', async () => {
+  const first = await feedback(join(diffMini, 'base'), join(diffMini, 'head'))
+  const second = await feedback(join(diffMini, 'base'), join(diffMini, 'head'))
+  assert.equal(first.out, second.out)
+  assert.equal((first.out.match(/Suggested fix:/g) ?? []).length, 4)
+  const same = await feedback(join(prCheck, 'base'), join(prCheck, 'base'))
+  assert.doesNotMatch(same.out, /Suggested fix:/)
 })
 
 test('ci reports a resolved hotspot and an improved quality score in the reverse comparison', async () => {

@@ -349,3 +349,5 @@ The **static viewer** loads `graph.json` locally and does not upload it. The **b
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 `rules suggest` proposes a starter `atlasmith.yml` from the current code. See [docs/rules-suggest.md](docs/rules-suggest.md).
+
+`fix` prints fix plans for rule breaks, cycles and hotspots, and mechanical patches with `--diff` or `--apply`. See [docs/fix-suggestions.md](docs/fix-suggestions.md).

@@ -30,4 +30,5 @@ export {
   type FindingFixSuggestionOptions,
   type UnusedExportInput
 } from './analysis/fix-suggestions.js'
+export { buildFixPlans, formatFixPlans, HOTSPOT_FIX_THRESHOLD, type FixPlan, type FixLocation, type ReexportCandidate } from './analysis/fix-plans.js'
 export * from './analysis/git-history.js'

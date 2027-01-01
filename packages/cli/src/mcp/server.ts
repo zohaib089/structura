@@ -1,8 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { CLI_BIN, CONFIG_FILE, GRAPH_FILE, PRODUCT_NAME, rulesSuggestionRationale, suggestRules, type Graph } from '@atlasmith/engine'
+import { CLI_BIN, CONFIG_FILE, GRAPH_FILE, PRODUCT_NAME, buildFixPlans, rulesSuggestionRationale, suggestRules, type Graph } from '@atlasmith/engine'
 import { z } from 'zod'
 import { buildHistoryInsights } from '../history-command.js'
+import { buildFixPatches } from '../fix-command.js'
 import { PLAN_IMPORTS_MAX_ENTRIES, planImports } from './plan-imports.js'
 import {
   architectureFindings,
@@ -245,6 +246,28 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
       try {
         const suggestion = suggestRules(graph)
         return jsonText({ yaml: suggestion.yaml, rationale: rulesSuggestionRationale(suggestion) })
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'suggest_fixes',
+    {
+      description:
+        'Deterministic fix plans for architecture rule breaks, import cycles, and hotspots, plus unified diffs for mechanical cases ' +
+        '(rewriting an import to an allowed re-export). Read-only: never writes files. Apply a returned diff yourself after reviewing it.',
+      annotations: readOnly,
+      inputSchema: {
+        kind: z.enum(['rule-break', 'cycle', 'hotspot']).optional().describe('Only return plans of this kind')
+      }
+    },
+    async ({ kind }) => {
+      try {
+        const plans = buildFixPlans(graph).filter(plan => kind === undefined || plan.kind === kind)
+        const patches = root ? buildFixPatches(root, graph, plans).map(({ after: _after, ...rest }) => rest) : []
+        return jsonText({ plans, patches, note: 'Read-only. Review and apply patches yourself; this tool never writes files.' })
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }
