@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "atlasmith": {
+      "type": "stdio",
+      "command": "atlasmith",
+      "args": [
+        "mcp",
+        "--graph",
+        "${workspaceFolder}/.atlasmith/graph.json"
+      ]
+    }
+  }
+}

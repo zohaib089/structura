@@ -1,0 +1,11 @@
+{
+  "name": "atlasmith",
+  "version": "0.1.0",
+  "description": "Local architecture checks, impact analysis, and architecture rules with Atlasmith.",
+  "license": "ISC",
+  "keywords": [
+    "architecture",
+    "mcp",
+    "dependencies"
+  ]
+}
