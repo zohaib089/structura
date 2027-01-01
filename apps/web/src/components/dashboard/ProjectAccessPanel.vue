@@ -618,9 +618,13 @@ watch(
 
 .dash-select {
   appearance: none;
+  box-sizing: border-box;
+  min-inline-size: 7.5rem;
   padding-block: 0.375rem;
   padding-inline-start: 0.75rem;
-  padding-inline-end: 2rem;
+  padding-inline-end: 2.5rem !important;
+  text-align: start;
+  text-overflow: ellipsis;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--r-sm);
   background: var(--color-surface-raised);
@@ -636,16 +640,17 @@ watch(
   box-shadow: var(--focus-ring);
 }
 
-.dash-select-wrap::after {
-  content: '';
-  position: absolute;
-  inset-inline-end: 0.65rem;
-  inline-size: 0.45rem;
-  block-size: 0.45rem;
-  border-inline-end: 1.5px solid var(--color-text-secondary);
-  border-block-end: 1.5px solid var(--color-text-secondary);
-  transform: translateY(-15%) rotate(45deg);
-  pointer-events: none;
+.project-role-field .dash-select-wrap::after {
+  inset-inline-end: 0.75rem;
+  inset-block-start: 50%;
+  inline-size: 1rem;
+  block-size: 1rem;
+  transform: translateY(-50%);
+}
+
+[dir='rtl'] .project-role-field .dash-select-wrap::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0.75rem;
 }
 
 .member-role {

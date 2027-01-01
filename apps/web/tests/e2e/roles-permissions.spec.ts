@@ -126,12 +126,12 @@ async function setupMock(
       return json({ success: true, invitations: [] })
     }
     if (path === '/api/workspaces/workspace-1/transfer-ownership' && req.method() === 'POST') {
-      const body = req.postDataJSON() as { memberId: string; stayAsAdmin: boolean }
+      const body = req.postDataJSON() as { memberId: string }
       state.transferPayloads.push(body)
       return json({
         success: true,
         member: { id: body.memberId, role: 'owner', created_at: now },
-        left: !body.stayAsAdmin
+        left: false
       })
     }
     return json({ success: true, projects: [project], members, invitations: [], events: [], scans: [] })
@@ -252,9 +252,11 @@ test('ownership transfer shows control only for existing admins and opens confir
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('Make Morgan Admin the owner?')
+  await expect(dialog).toContainText('The selected admin will become the owner of this workspace, and you will become an admin.')
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await snap(page, '05-transfer-confirm-dialog')
 
   await dialog.getByTestId('confirm-accept').click()
   await expect(dialog).toBeHidden()
-  expect(state.transferPayloads).toEqual([{ memberId: 'user-admin', stayAsAdmin: true }])
+  expect(state.transferPayloads).toEqual([{ memberId: 'user-admin' }])
 })

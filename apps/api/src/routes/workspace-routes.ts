@@ -868,13 +868,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           message: 'A member id is required.'
         })
       }
-      if (body?.stayAsAdmin !== undefined && typeof body.stayAsAdmin !== 'boolean') {
-        return reply.code(400).send({
-          success: false,
-          message: 'stayAsAdmin must be true or false.'
-        })
-      }
-      const stayAsAdmin = body?.stayAsAdmin !== false
+      // The previous owner always becomes an admin. Legacy flags such as stayAsAdmin are ignored.
       if (memberId === userId) {
         return reply.code(400).send({
           success: false,
@@ -914,7 +908,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
         }
 
         // Promote the new owner first so last-owner protection holds when the
-        // acting owner is then demoted to admin or removed in this transaction.
+        // acting owner is then demoted to admin in this transaction.
         const updated = await query(
           `UPDATE workspace_members
            SET role = $3
@@ -927,30 +921,16 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
           return { status: 404 as const, message: 'Member not found.' }
         }
 
-        if (stayAsAdmin) {
-          const demoted = await query(
-            `UPDATE workspace_members
-             SET role = $3
-             WHERE workspace_id = $1 AND user_id = $2
-             RETURNING user_id, role, created_at`,
-            [request.params.workspaceId, userId, 'admin']
-          )
-          if (!demoted.rows[0]) {
-            return { status: 404 as const, message: 'Workspace not found.' }
-          }
-        } else {
-          const removed = await query(
-            `DELETE FROM workspace_members
-             WHERE workspace_id = $1 AND user_id = $2
-             RETURNING user_id`,
-            [request.params.workspaceId, userId]
-          )
-          if (removed.rows.length === 0) {
-            return { status: 404 as const, message: 'Workspace not found.' }
-          }
-          await deleteProjectMemberships(query, request.params.workspaceId, userId)
+        const demoted = await query(
+          `UPDATE workspace_members
+           SET role = $3
+           WHERE workspace_id = $1 AND user_id = $2
+           RETURNING user_id, role, created_at`,
+          [request.params.workspaceId, userId, 'admin']
+        )
+        if (!demoted.rows[0]) {
+          return { status: 404 as const, message: 'Workspace not found.' }
         }
-
         await recordAuditEvent(query, {
           workspaceId: request.params.workspaceId,
           actorUserId: userId,
@@ -961,14 +941,14 @@ export function registerWorkspaceRoutes(app: FastifyInstance, database: Workspac
             from_user_id: userId,
             to_user_id: memberId,
             previous_role: targetRole,
-            stay_as_admin: stayAsAdmin,
-            left: !stayAsAdmin
+            stay_as_admin: true,
+            left: false
           }
         })
         return {
           status: 200 as const,
           member: { id: member.user_id, role: member.role, created_at: member.created_at },
-          left: !stayAsAdmin
+          left: false
         }
       })
 

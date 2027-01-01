@@ -62,7 +62,6 @@ const upgradeMemberId = ref<string | null>(null)
 const upgradeCopy = computed(() => memberUpgradeMessages(props.locale))
 const rolesCopy = computed(() => projectRolesMessages(props.locale))
 const upgradeParts = computed(() => upgradeCopy.value.adminRoles.split('{plan}'))
-const stayAsAdmin = ref(true)
 
 const dialogTitle = computed(() => {
   if (!pending.value) return ''
@@ -81,9 +80,7 @@ const dialogBody = computed(() => {
     )
   }
   if (pending.value.type === 'transfer') {
-    return stayAsAdmin.value
-      ? messages.value.confirmTransferBodyStay
-      : messages.value.confirmTransferBodyLeave
+    return messages.value.confirmTransferBodyStay
   }
   if (pending.value.type === 'remove') return messages.value.confirmRemoveBody(pending.value.member.full_name)
   return messages.value.confirmLeaveBody
@@ -127,7 +124,6 @@ function canTransferOwnership(member: WorkspaceMember) {
 
 function askTransfer(member: WorkspaceMember) {
   if (!canTransferOwnership(member)) return
-  stayAsAdmin.value = true
   pending.value = { type: 'transfer', member }
 }
 
@@ -193,7 +189,6 @@ function onRoleInput(member: WorkspaceMember, event: Event) {
     return
   }
   if (value === 'owner' && member.id !== props.currentUserId && props.currentRole === 'owner') {
-    stayAsAdmin.value = true
     pending.value = { type: 'transfer', member }
     return
   }
@@ -225,17 +220,7 @@ async function confirmPending() {
       )
       showToast(messages.value.roleChanged)
     } else if (action.type === 'transfer') {
-      const transferred = await transferWorkspaceOwnership(
-        props.workspaceId,
-        action.member.id,
-        stayAsAdmin.value
-      )
-      if (transferred.left) {
-        pending.value = null
-        showToast(messages.value.ownershipTransferred)
-        emit('left')
-        return
-      }
+      const transferred = await transferWorkspaceOwnership(props.workspaceId, action.member.id)
       members.value = members.value.map(member => {
         if (member.id === transferred.member.id) {
           return { ...member, role: transferred.member.role, created_at: transferred.member.created_at }
@@ -448,12 +433,7 @@ watch(() => props.workspaceId, () => {
       :busy="submitting"
       @confirm="confirmPending"
       @cancel="cancelPending"
-    >
-      <label v-if="pending?.type === 'transfer'" class="stay-admin">
-        <input v-model="stayAsAdmin" type="checkbox" :disabled="submitting">
-        {{ messages.stayAsAdminLabel }}
-      </label>
-    </ConfirmDialog>
+    />
   </section>
 </template>
 
@@ -780,19 +760,6 @@ watch(() => props.workspaceId, () => {
   border-color: color-mix(in srgb, var(--color-danger) var(--alpha-40), var(--color-border));
 }
 
-.stay-admin {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  color: var(--color-text-primary);
-  font-size: var(--text-14);
-  line-height: var(--text-14-lh);
-}
-
-.stay-admin input {
-  margin-block: 0.2em 0;
-  accent-color: var(--color-accent-primary);
-}
 
 .sr-only {
   position: absolute;

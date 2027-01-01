@@ -556,7 +556,7 @@ test('ownership transfer rejects transferring to a non-admin member', async () =
   }
 })
 
-test('an owner can transfer ownership and leave the workspace', async () => {
+test('transfer ignores the legacy stayAsAdmin false flag and keeps the old owner as admin', async () => {
   const api = createMemberApi([
     { userId: 'owner-1', role: 'owner' },
     { userId: 'admin-1', role: 'admin' }
@@ -570,10 +570,10 @@ test('an owner can transfer ownership and leave the workspace', async () => {
     })
     assert.equal(transferred.statusCode, 200)
     assert.equal(transferred.json().success, true)
-    assert.equal(transferred.json().left, true)
+    assert.equal(transferred.json().left, false)
     assert.equal(transferred.json().member.role, 'owner')
     assert.equal(api.memberships.get('workspace-1:admin-1'), 'owner')
-    assert.equal(api.memberships.has('workspace-1:owner-1'), false)
+    assert.equal(api.memberships.get('workspace-1:owner-1'), 'admin')
   } finally {
     await api.app.close()
   }
