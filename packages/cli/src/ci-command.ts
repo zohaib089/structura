@@ -12,6 +12,7 @@ import {
   findImpactedTests,
   parseGitNameStatus,
   readGraph,
+  buildFixPlans,
   scanRepository,
   type ArchitectureFinding,
   type Graph,
@@ -48,6 +49,8 @@ export interface PrFeedback {
   quality: { base: number; head: number; delta: number; baseGrade: string; headGrade: string } | null
   rulesDeclared: { base: boolean; head: boolean }
   headConfig: string
+  /** First step of the fix plan for each new issue, keyed by module pair, sorted cycle members, or hotspot path. */
+  suggestedFixes: { ruleBreaks: Record<string, string>; cycles: Record<string, string>; hotspots: Record<string, string> }
   impactedTests?: ImpactedTestsResult
 }
 
@@ -92,8 +95,29 @@ export function buildPrFeedback(base: Graph, head: Graph): PrFeedback {
       ? { base: bq.score, head: hq.score, delta: hq.score - bq.score, baseGrade: bq.grade, headGrade: hq.grade }
       : null,
     rulesDeclared: { base: base.architecture !== undefined, head: head.architecture !== undefined },
-    headConfig: head.architecture?.config ?? CONFIG_FILE
+    headConfig: head.architecture?.config ?? CONFIG_FILE,
+    suggestedFixes: suggestedFixes(head)
   }
+}
+
+function cycleKey(paths: readonly string[]): string {
+  return [...paths].sort(cmp).join('\u0000')
+}
+
+function suggestedFixes(head: Graph): PrFeedback['suggestedFixes'] {
+  const out: PrFeedback['suggestedFixes'] = { ruleBreaks: {}, cycles: {}, hotspots: {} }
+  for (const plan of buildFixPlans(head)) {
+    const step = plan.steps[0]
+    if (step === undefined) continue
+    if (plan.kind === 'rule-break') out.ruleBreaks[plan.id.slice('rule-break:'.length)] = step
+    else if (plan.kind === 'cycle') out.cycles[cycleKey(plan.id.slice('cycle:'.length).split('|'))] = step
+    else out.hotspots[plan.id.slice('hotspot:'.length)] = step
+  }
+  return out
+}
+
+function suggestedLine(text: string | undefined): string[] {
+  return text === undefined ? [] : [`  - Suggested fix: ${text.replace(/`/g, "'")}`]
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -145,17 +169,18 @@ export function renderPrFeedback(feedback: PrFeedback): string {
   if (feedback.newRuleBreaks.length === 0) lines.push('None.')
   else lines.push(...capped(feedback.newRuleBreaks, item => {
     const explanation = explainFinding(asFinding(item), feedback.headConfig)
-    return [`- ${explanation.summary}`, `  - Why it matters: ${explanation.why}`, `  - How to fix: ${explanation.fix}`]
+    return [`- ${explanation.summary}`, `  - Why it matters: ${explanation.why}`, `  - How to fix: ${explanation.fix}`, ...suggestedLine(feedback.suggestedFixes.ruleBreaks[`${item.from}->${item.to}`])]
   }))
 
   lines.push('', '### New circular links', '')
   if (feedback.newCycles.length === 0) lines.push('None.')
-  else lines.push(...capped(feedback.newCycles, cycle => [`- ${cycleText(cycle)}`]))
+  else lines.push(...capped(feedback.newCycles, cycle => [`- ${cycleText(cycle)}`, ...suggestedLine(feedback.suggestedFixes.cycles[cycleKey(cycle)])]))
 
   lines.push('', '### New hotspots', '')
   if (feedback.newHotspots.length === 0) lines.push(`None. A hotspot is a file with a hotspot score of ${HOTSPOT_THRESHOLD} or more.`)
   else lines.push(...capped(feedback.newHotspots, item => [
-    `- ${code(item.path)} hotspot score ${scoreText(item.base)} → ${scoreText(item.head)}. Many files depend on it or it depends on many, so changes here ripple widely.`
+    `- ${code(item.path)} hotspot score ${scoreText(item.base)} → ${scoreText(item.head)}. Many files depend on it or it depends on many, so changes here ripple widely.`,
+    ...suggestedLine(feedback.suggestedFixes.hotspots[item.path])
   ]))
 
   lines.push('', '### What got better', '')
