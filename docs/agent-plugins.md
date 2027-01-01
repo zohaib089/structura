@@ -44,7 +44,7 @@ The corresponding rule is [integrations/cursor/rules/atlasmith.mdc](../integrati
 | Project command | Behavior |
 | --- | --- |
 | `/atlasmith-check` | Reports architecture rule breaks and cycles for the current change, and lists `impactedTests` from `impact_lite`. |
-| `/atlasmith-fix` | Uses `suggest_fixes` when the server provides it. Otherwise uses `atlasmith scan . --fixes`, `architecture_findings`, `file_deps`, and `path_between`. |
+| `/atlasmith-fix` | Calls `suggest_fixes`, optionally filtered by `kind` (`rule-break`, `cycle`, or `hotspot`), and reviews the returned fix plans and patches. See [fix suggestions](fix-suggestions.md). |
 | `/atlasmith-rules` | Shows the result of `propose_rules` for review. |
 
 The MCP server loads its graph at startup. After changing code, run `atlasmith scan .` and reconnect the server to see the new graph. There is no automatic post-edit hook: each current check needs a rescan, and `change_scope_check` needs the agent's original plan. The check workflow calls `change_scope_check` when that plan is known.
