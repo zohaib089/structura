@@ -171,7 +171,9 @@ export function renderPrFeedback(feedback: PrFeedback): string {
       lines.push('', '**Impacted tests (0)**')
     } else {
       lines.push('', '<details><summary>Impacted tests (' + String(impacted.total) + ')</summary>', '')
-      lines.push(...capped(impacted.tests, item => ['- ' + code(item.test) + ' (distance ' + String(item.distance) + ')']))
+      const listed = impacted.tests.slice(0, MAX_LISTED)
+      for (const item of listed) lines.push('- ' + code(item.test) + ' (distance ' + String(item.distance) + ')')
+      if (impacted.total > listed.length) lines.push('- ...and ' + String(impacted.total - listed.length) + ' more')
       lines.push('', '</details>')
     }
   }
