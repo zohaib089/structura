@@ -30,3 +30,4 @@ export {
   type FindingFixSuggestionOptions,
   type UnusedExportInput
 } from './analysis/fix-suggestions.js'
+export * from './analysis/git-history.js'

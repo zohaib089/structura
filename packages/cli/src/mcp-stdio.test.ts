@@ -30,6 +30,7 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
       'change_scope_check',
       'entry_points',
       'file_deps',
+      'git_history',
       'impact_lite',
       'list_modules',
       'path_between',

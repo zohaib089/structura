@@ -10,6 +10,11 @@ import type {
 } from '../types.js'
 import { join } from 'node:path'
 
+/** Short hash of the (mailmap-normalised) author email. Both git-insight and history insights use this id. */
+export function hashGitAuthorEmail(email: string): string {
+  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 12)
+}
+
 export interface GitInsightResult {
   status: AnalyserStatus
   gitInsight: GitInsightPayload
@@ -149,7 +154,7 @@ export async function analyseGitInsight(options: {
       if (line.startsWith('\x01')) {
         const [email = '', ...nameParts] = line.slice(1).split('\t')
         const name = nameParts.join('\t').trim() || 'Unknown'
-        author = { id: createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 12), name }
+        author = { id: hashGitAuthorEmail(email), name }
         touched = new Set()
         commitsAnalysed += 1
         continue
