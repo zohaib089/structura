@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import Fastify from 'fastify'
 import pg from 'pg'
@@ -15,10 +17,7 @@ const url = process.env.PG_SCAN_QUEUE_TEST_URL
 const suite = url ? test : test.skip
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
-const VALID_GRAPH = JSON.stringify({
-  nodes: [{ id: 'src/index.ts', path: 'src/index.ts', type: 'file', language: 'typescript' }],
-  edges: []
-})
+const VALID_GRAPH = readFileSync(join(process.cwd(), '../../packages/test-fixtures/esm-reexport/expected/graph.json'), 'utf8')
 
 async function createHarness() {
   const admin = new pg.Client({ connectionString: url })
@@ -97,9 +96,9 @@ async function createHarness() {
     [pRestricted, pOpen, wsId]
   )
   await pool.query(
-    `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status, graph_json) VALUES
-       ($1, $3, 'u-owner', 'browser', $4, 'succeeded', $5::jsonb),
-       ($2, $3, 'u-owner', 'git', $4, 'queued', NULL)`,
+    `INSERT INTO workspace_scans (id, workspace_id, requested_by, source, project_id, status, graph_json, source_url) VALUES
+       ($1, $3, 'u-owner', 'browser', $4, 'succeeded', $5::jsonb, NULL),
+       ($2, $3, 'u-owner', 'git', $4, 'queued', NULL, 'https://github.com/zohaib089/structura.git')`,
     [sRestricted, sQueued, wsId, pRestricted, VALID_GRAPH]
   )
 
@@ -216,7 +215,7 @@ suite('per-project roles (viewer/editor) and ownership transfer on real PostgreS
 
     // Viewer edit rules -> 403
     const viewerRules = await h.call('u-viewer', 'PUT', `${base}/projects/${h.pRestricted}/rules`, {
-      rulesYaml: 'version: 1\nrules: []\n'
+      rulesYaml: 'architecture:\n  modules:\n    - name: api\n      paths: ["apps/api/**"]\n'
     })
     assert.equal(viewerRules.statusCode, 403, viewerRules.body)
 
@@ -236,7 +235,7 @@ suite('per-project roles (viewer/editor) and ownership transfer on real PostgreS
     assert.equal(editorBrowserScan.statusCode, 201, editorBrowserScan.body)
 
     const editorRules = await h.call('u-editor', 'PUT', `${base}/projects/${h.pRestricted}/rules`, {
-      rulesYaml: 'version: 1\nrules: []\n'
+      rulesYaml: 'architecture:\n  modules:\n    - name: api\n      paths: ["apps/api/**"]\n'
     })
     assert.equal(editorRules.statusCode, 200, editorRules.body)
 
