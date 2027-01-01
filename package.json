@@ -22,6 +22,7 @@
     "test:all": "npm test && npm test -w apps/api -w packages/skills && npm run test:unit -w apps/web",
     "corpus:update": "node scripts/corpus/update-corpus.mjs",
     "corpus:check": "node scripts/corpus/check-corpus.mjs",
-    "check:browser-bundle": "npm run build -w packages/engine && node scripts/ci/check-browser-bundle.mjs"
+    "check:browser-bundle": "npm run build -w packages/engine && node scripts/ci/check-browser-bundle.mjs",
+    "bench": "node scripts/bench/run.mjs"
   }
 }
