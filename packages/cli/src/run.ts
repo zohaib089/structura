@@ -37,6 +37,7 @@ import { runRules } from './rules-suggest-command.js'
 import { runFix } from './fix-command.js'
 import { impactCommandExitCode, runImpact } from './impact-command.js'
 import { runInitConfig } from './init-config-command.js'
+import { runInitAgent } from './init-agent-command.js'
 import { runCompare } from './compare-command.js'
 import { fixSuggestionsFor, formatFixSuggestions } from './fix-suggestions-output.js'
 import { runExportHtml } from './export-html-command.js'
@@ -90,6 +91,7 @@ function helpText(): string {
     `       ${CLI_BIN} bench --questions <file.json> [--graph <graph.json>] [--dry-run]`,
     `       ${CLI_BIN} mcp [--graph <path>]`,
     `       ${CLI_BIN} init-config [dir] [--out <path>] [--stdout] [--force]`,
+    `       ${CLI_BIN} init-agent --cursor|--claude [dir] [--force]`,
     `       ${CLI_BIN} compare <base> <head> [--format markdown|json] [--fail-on-new-findings]`,
     `       ${CLI_BIN} export-html <scan-dir|graph.json> [--out <file.html>] [--stdout]`,
     `       ${CLI_BIN} export-sarif <scan-dir|report.json> [--out <file.sarif.json>] [--stdout]`,
@@ -224,6 +226,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'bench') return await runBench(rest, io)
     if (command === 'mcp') return await runMcp(rest, io)
     if (command === 'init-config') return await runInitConfig(rest, io)
+    if (command === 'init-agent') return await runInitAgent(rest, io)
     if (command === 'rules') return await runRules(rest, io)
     if (command === 'fix') return await runFix(rest, io)
     if (command === 'compare') return await runCompare(rest, io)
@@ -233,7 +236,7 @@ export async function run(argv: readonly string[], io: RunIo = {
     if (command === 'docs') return await runDocs(rest, io)
     if (command === 'history') return await runHistory(rest, io)
     if (command !== 'scan') {
-      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, rules, fix, compare, export-html, export-sarif, export-docs, docs, history, tests-for`)
+      throw new UsageError(`unknown command "${command}". Expected: scan, query, explain, export, impact, change-scope, diff, ci, verify, bench, mcp, init-config, init-agent, rules, fix, compare, export-html, export-sarif, export-docs, docs, history, tests-for`)
     }
     checkScanNumericArgs(rest)
     let parsed

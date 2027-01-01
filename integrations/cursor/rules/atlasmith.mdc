@@ -1,0 +1,17 @@
+---
+description: Use Atlasmith to check architecture before and after cross-module edits.
+globs:
+alwaysApply: true
+---
+
+# Atlasmith architecture checks
+
+Before editing code that crosses module boundaries, call the Atlasmith MCP tools:
+
+- Use `list_modules`, `file_deps`, or `symbol_lookup` to understand the affected modules and files.
+- Call `plan_imports` before adding imports, and avoid architecture rule breaks and new cycles.
+- Call `impact_lite` to find dependent files and `impactedTests`.
+
+After the edit, run `npx atlasmith scan .` and check `architecture_findings` and `project_health`. The MCP server loads the graph at startup, so restart it after rescanning to refresh its results.
+
+To address architecture rule breaks, cycles, or hotspots, call `suggest_fixes` (optionally with `kind`: `rule-break`, `cycle`, or `hotspot`). Review the returned plans and patches before applying any changes.

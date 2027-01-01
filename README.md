@@ -235,6 +235,8 @@ Each entry is a module specifier as written in source or a repo-relative target 
 }
 ```
 
+For the Claude Code plugin and automatic setup, see [Claude Code and Cursor integrations](docs/agent-plugins.md).
+
 **Codex CLI** — `~/.codex/config.toml`:
 
 ```toml
