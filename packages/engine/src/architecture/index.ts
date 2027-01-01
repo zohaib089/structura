@@ -17,3 +17,4 @@ export {
   type ResolvedArchitecture
 } from './types.js'
 export { formatIssues, resolveArchitectureConfig } from './validate-config.js'
+export * from './rules-suggest.js'

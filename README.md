@@ -345,3 +345,5 @@ The **static viewer** loads `graph.json` locally and does not upload it. The **b
 ## Licence
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+
+`rules suggest` proposes a starter `atlasmith.yml` from the current code. See [docs/rules-suggest.md](docs/rules-suggest.md).
