@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { WorkspaceDatabase, WorkspaceQuery } from '../db/types.js'
-import { hasProjectAccess } from '../services/project-access.js'
+import { hasProjectAccess, isProjectRole } from '../services/project-access.js'
 import { PROJECT_NOT_FOUND, PROJECT_UUID_RE } from '../services/project-ownership.js'
 import { recordAuditEvent } from '../services/workspace-audit.js'
 import { checkRulesYaml, toRulesResponse } from '../services/workspace-rules.js'
@@ -45,16 +45,20 @@ async function caller(database: WorkspaceDatabase, params: Params, authorization
   }
   const project = (await database.query(
     `SELECT p.access_restricted,
-            EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
-     FROM projects p WHERE p.id = $1 AND p.workspace_id = $2`,
+            (pm.user_id IS NOT NULL) AS is_listed,
+            pm.role AS project_role
+     FROM projects p
+     LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $3
+     WHERE p.id = $1 AND p.workspace_id = $2`,
     [params.projectId, params.workspaceId, actor.userId ?? '']
   )).rows[0]
   if (!project || !hasProjectAccess(role, project.access_restricted, project.is_listed)) {
     await reply.code(404).send(PROJECT_NOT_FOUND)
     return null
   }
-  if (write && role !== 'owner' && role !== 'admin') {
-    await reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Only workspace owners and admins can change project architecture rules.' })
+  const isExplicitProjectEditor = isProjectRole(project.project_role) && project.project_role === 'editor'
+  if (write && role !== 'owner' && role !== 'admin' && !isExplicitProjectEditor) {
+    await reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Project editor or workspace admin access is required to change project architecture rules.' })
     return null
   }
   return actor

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { serializeScan } from '../workers/scan-contracts.js'
-import { hasProjectAccess } from '../services/project-access.js'
+import { canEditProject, hasProjectAccess } from '../services/project-access.js'
 import { checkSavedBrowserScanCap } from '../services/entitlements.js'
 import { generateBrowserScanReport } from '../services/browser-scan-report.js'
 import {
@@ -172,16 +172,26 @@ async function membershipRole(database: WorkspaceDatabase, workspaceId: string, 
   return typeof role === 'string' && role.length > 0 ? role : null
 }
 
-async function projectAccessible(query: WorkspaceQuery, workspaceId: string, projectId: string, userId: string, role: string): Promise<boolean> {
+async function projectWriteAccess(
+  query: WorkspaceQuery,
+  workspaceId: string,
+  projectId: string,
+  userId: string,
+  role: string
+): Promise<'ok' | 'not-found' | 'forbidden'> {
   const result = await query(
     `SELECT p.access_restricted,
-            EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = p.id AND pm.user_id = $3) AS is_listed
+            (pm.user_id IS NOT NULL) AS is_listed,
+            pm.role AS project_role
      FROM projects p
+     LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $3
      WHERE p.id = $1 AND p.workspace_id = $2`,
     [projectId, workspaceId, userId]
   )
   const project = result.rows[0]
-  return Boolean(project) && hasProjectAccess(role, project!.access_restricted, project!.is_listed)
+  if (!project || !hasProjectAccess(role, project.access_restricted, project.is_listed)) return 'not-found'
+  if (!canEditProject(role, project.access_restricted, project.project_role ?? (project.is_listed ? 'editor' : null))) return 'forbidden'
+  return 'ok'
 }
 
 const SCAN_COLUMNS = `id, workspace_id, requested_by, source, source_url, source_branch, status, step,
@@ -415,7 +425,11 @@ export function registerBrowserScanRoutes(
       })
       const inserted = await database.transaction(async query => {
         if (projectId && !(await projectBelongsToWorkspace(query, workspaceId, projectId))) return 'not-found' as const
-        if (projectId && !(await projectAccessible(query, workspaceId, projectId, userId, role))) return null
+        if (projectId) {
+          const access = await projectWriteAccess(query, workspaceId, projectId, userId, role)
+          if (access === 'not-found') return null
+          if (access === 'forbidden') return 'forbidden' as const
+        }
         if (durable && rawKey) {
           // Lock the workspace row so concurrent duplicate Idempotency-Key requests serialize cleanly.
           await query('SELECT id FROM workspaces WHERE id = $1 FOR UPDATE', [workspaceId])
@@ -458,6 +472,7 @@ export function registerBrowserScanRoutes(
         return created
       })
       if (inserted === 'not-found') return reply.code(404).send(PROJECT_NOT_FOUND)
+      if (inserted === 'forbidden') return reply.code(403).send({ success: false, code: 'FORBIDDEN', message: 'Project editor access is required to save scans.' })
       if (!inserted) return fail(reply, 404, 'Project not found.')
       if ('planError' in inserted) return reply.code(403).send(inserted.planError)
       const scan = serializeScan(inserted.rows[0] as never)

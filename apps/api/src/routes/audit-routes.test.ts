@@ -479,6 +479,7 @@ test('writes in-transaction audit events for member, ownership, access and invit
       restricted: true,
       previous_restricted: false,
       member_ids: ['member-1'],
+      grants: [{ user_id: 'member-1', role: 'editor' }],
       previous_member_ids: ['member-1']
     })
     assert.equal(api.events[4]?.details.email, 'invitee@example.test')

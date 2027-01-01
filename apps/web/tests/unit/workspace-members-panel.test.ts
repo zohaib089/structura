@@ -54,6 +54,14 @@ function invitation(): WorkspaceInvitation {
   }
 }
 
+const admin: WorkspaceMember = {
+  id: 'user-3',
+  full_name: 'Morgan Admin',
+  email: 'morgan@example.test',
+  role: 'admin',
+  created_at: '2026-02-10T00:00:00.000Z'
+}
+
 describe('WorkspaceMembersPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -216,9 +224,10 @@ describe('WorkspaceMembersPanel', () => {
   })
 
   it('asks to transfer ownership when an owner is chosen, and stays on as an admin by default', async () => {
+    listWorkspaceMembers.mockResolvedValue([owner, { ...member, role: 'admin' }])
     const wrapper = await mountPanel()
     const roleSelect = wrapper.findAll('select').find(select =>
-      (select.element as HTMLSelectElement).value === 'member'
+      (select.element as HTMLSelectElement).value === 'admin'
     )
     expect(roleSelect).toBeTruthy()
     await roleSelect!.setValue('owner')
@@ -250,9 +259,10 @@ describe('WorkspaceMembersPanel', () => {
   })
 
   it('lets the owner leave instead of staying on as an admin', async () => {
+    listWorkspaceMembers.mockResolvedValue([owner, { ...member, role: 'admin' }])
     const wrapper = await mountPanel()
     const roleSelect = wrapper.findAll('select').find(select =>
-      (select.element as HTMLSelectElement).value === 'member'
+      (select.element as HTMLSelectElement).value === 'admin'
     )
     await roleSelect!.setValue('owner')
     await flushPromises()
@@ -279,4 +289,19 @@ describe('WorkspaceMembersPanel', () => {
     wrapper.unmount()
   })
 
+
+  it('shows Transfer ownership only for existing admins and opens a confirm dialog naming them', async () => {
+    listWorkspaceMembers.mockResolvedValue([owner, admin, member])
+    transferWorkspaceOwnership.mockResolvedValue({
+      member: { id: 'user-3', role: 'owner', created_at: '2026-02-10T00:00:00.000Z' },
+      left: false
+    })
+    const wrapper = await mountPanel()
+    const transferButtons = wrapper.findAll('[data-testid="transfer-ownership-button"]')
+    expect(transferButtons).toHaveLength(1)
+    await transferButtons[0].trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Make Morgan Admin the owner?')
+    wrapper.unmount()
+  })
 })

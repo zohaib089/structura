@@ -5,6 +5,7 @@ import ErrorState from '../ui/ErrorState.vue'
 import HexLoader from '../ui/HexLoader.vue'
 import { useToast } from '../../composables/useToast'
 import { dashboardMessages } from '../../services/dashboard-messages'
+import { projectRolesMessages } from '../../services/project-roles-messages'
 import type { WebLocale } from '../../services/locale'
 import {
   getProject,
@@ -13,6 +14,8 @@ import {
   updateProjectAccess,
   WorkspaceApiError,
   type Project,
+  type ProjectAccessMember,
+  type ProjectRole,
   type Workspace,
   type WorkspaceMember
 } from '../../services/workspaces'
@@ -26,6 +29,7 @@ const props = defineProps<{
 }>()
 
 const messages = computed(() => dashboardMessages(props.locale))
+const rolesCopy = computed(() => projectRolesMessages(props.locale))
 const toast = useToast()
 const loading = ref(false)
 const saving = ref(false)
@@ -35,8 +39,10 @@ const project = ref<Project | null>(null)
 const members = ref<WorkspaceMember[]>([])
 const restricted = ref(false)
 const selectedIds = ref<string[]>([])
+const memberRoles = ref<Record<string, ProjectRole>>({})
 const savedRestricted = ref(false)
 const savedSelectedIds = ref<string[]>([])
+const savedMemberRoles = ref<Record<string, ProjectRole>>({})
 
 const canEdit = computed(() => props.currentRole === 'owner' || props.currentRole === 'admin')
 const titleName = computed(() => project.value?.name || props.projectName || '')
@@ -49,14 +55,20 @@ function selectableIds(list: WorkspaceMember[]) {
   return list.filter(member => !isAlwaysOn(member)).map(member => member.id)
 }
 
-function sameIds(left: string[], right: string[]) {
-  if (left.length !== right.length) return false
-  const rightSet = new Set(right)
-  return left.every(id => rightSet.has(id))
+function sameGrants(
+  leftIds: string[],
+  leftRoles: Record<string, ProjectRole>,
+  rightIds: string[],
+  rightRoles: Record<string, ProjectRole>
+) {
+  if (leftIds.length !== rightIds.length) return false
+  const rightSet = new Set(rightIds)
+  return leftIds.every(id => rightSet.has(id) && (leftRoles[id] ?? 'editor') === (rightRoles[id] ?? 'editor'))
 }
 
 const dirty = computed(() =>
-  restricted.value !== savedRestricted.value || !sameIds(selectedIds.value, savedSelectedIds.value)
+  restricted.value !== savedRestricted.value ||
+  !sameGrants(selectedIds.value, memberRoles.value, savedSelectedIds.value, savedMemberRoles.value)
 )
 
 const listedMembers = computed(() => {
@@ -75,6 +87,14 @@ function roleLabel(role: Workspace['role']) {
   return messages.value.roleMember
 }
 
+function projectRoleLabel(role: ProjectRole) {
+  return role === 'viewer' ? rolesCopy.value.roleViewer : rolesCopy.value.roleEditor
+}
+
+function memberProjectRole(memberId: string): ProjectRole {
+  return memberRoles.value[memberId] ?? 'editor'
+}
+
 function isSelected(member: WorkspaceMember) {
   return isAlwaysOn(member) || selectedIds.value.includes(member.id)
 }
@@ -88,12 +108,22 @@ function friendlyError(cause: unknown, fallback: string) {
   return cause instanceof Error ? cause.message : fallback
 }
 
-function applyAccess(accessRestricted: boolean, accessMemberIds: string[]) {
-  const allowed = new Set(accessMemberIds)
+function applyAccess(accessRestricted: boolean, accessMembers: ProjectAccessMember[]) {
+  const allowed = new Map<string, ProjectRole>()
+  for (const item of accessMembers) {
+    allowed.set(item.id, item.project_role ?? 'editor')
+  }
+  const nextIds = selectableIds(members.value).filter(id => allowed.has(id))
+  const nextRoles: Record<string, ProjectRole> = {}
+  for (const id of nextIds) {
+    nextRoles[id] = allowed.get(id) ?? 'editor'
+  }
   restricted.value = accessRestricted
-  selectedIds.value = selectableIds(members.value).filter(id => allowed.has(id))
+  selectedIds.value = nextIds
+  memberRoles.value = nextRoles
   savedRestricted.value = accessRestricted
-  savedSelectedIds.value = [...selectedIds.value]
+  savedSelectedIds.value = [...nextIds]
+  savedMemberRoles.value = { ...nextRoles }
 }
 
 async function loadAccess() {
@@ -109,7 +139,7 @@ async function loadAccess() {
     ])
     project.value = loadedProject
     members.value = loadedMembers
-    applyAccess(access.restricted, access.members.map(member => member.id))
+    applyAccess(access.restricted, access.members)
   } catch (cause) {
     error.value = friendlyError(cause, messages.value.projectAccessLoadError)
   } finally {
@@ -128,9 +158,23 @@ function toggleMember(member: WorkspaceMember) {
   success.value = ''
   if (selectedIds.value.includes(member.id)) {
     selectedIds.value = selectedIds.value.filter(id => id !== member.id)
+    const { [member.id]: _removed, ...rest } = memberRoles.value
+    memberRoles.value = rest
   } else {
     selectedIds.value = [...selectedIds.value, member.id]
+    memberRoles.value = { ...memberRoles.value, [member.id]: memberRoles.value[member.id] ?? 'viewer' }
   }
+}
+
+function onProjectRoleChange(member: WorkspaceMember, event: Event) {
+  if (!canEdit.value || saving.value || isAlwaysOn(member) || !restricted.value) return
+  const value = (event.target as HTMLSelectElement).value
+  if (value !== 'viewer' && value !== 'editor') return
+  success.value = ''
+  if (!selectedIds.value.includes(member.id)) {
+    selectedIds.value = [...selectedIds.value, member.id]
+  }
+  memberRoles.value = { ...memberRoles.value, [member.id]: value }
 }
 
 async function saveAccess() {
@@ -139,11 +183,16 @@ async function saveAccess() {
   error.value = ''
   success.value = ''
   try {
+    const grants = selectedIds.value.map(id => ({
+      user_id: id,
+      role: memberRoles.value[id] ?? 'editor'
+    }))
     const access = await updateProjectAccess(props.workspaceId, props.projectId, {
       restricted: restricted.value,
-      member_ids: selectedIds.value
+      member_ids: selectedIds.value,
+      grants
     })
-    applyAccess(access.restricted, access.members.map(member => member.id))
+    applyAccess(access.restricted, access.members)
     success.value = messages.value.projectAccessSaved
     toast.success(messages.value.projectAccessSaved, { dismissLabel: messages.value.dismissNotification })
   } catch (cause) {
@@ -163,27 +212,26 @@ watch(
 </script>
 
 <template>
-  <section class="access-page" data-testid="project-access-page">
+  <section class="access-page" data-testid="project-access-page" :lang="locale">
     <header class="access-header">
       <p v-if="titleName" class="eyebrow">{{ titleName }}</p>
       <p class="access-copy">{{ messages.projectAccessDescription }}</p>
     </header>
 
     <ErrorState
-      v-if="error && !members.length && !loading"
+      v-if="error"
+      :title="messages.projectAccessTitle"
       :message="error"
       :retry-label="messages.retry"
       data-testid="project-access-error"
       @retry="loadAccess"
     />
-    <div v-else-if="loading" class="state-card" role="status">
+
+    <div v-else-if="loading" class="access-card" role="status">
       <HexLoader size="sm" :label="messages.loadingWorkspaces" inline />
-      {{ messages.loadingWorkspaces }}
     </div>
 
     <div v-else class="access-body">
-      <p v-if="error" class="access-alert" role="alert">{{ error }}</p>
-
       <template v-if="canEdit">
         <div class="access-card">
           <button
@@ -204,30 +252,82 @@ watch(
           <p class="access-hint">
             {{ restricted ? messages.projectAccessRestrictedHint : messages.projectAccessOpenHint }}
           </p>
+          <p v-if="restricted" class="access-hint">{{ rolesCopy.projectRolesHint }}</p>
         </div>
 
-        <section v-if="restricted" class="access-card" aria-labelledby="access-members-heading">
+        <section
+          v-if="restricted"
+          class="access-card"
+          aria-labelledby="project-access-members-heading"
+        >
           <header class="access-card__header">
-            <h3 id="access-members-heading">{{ messages.projectAccessMembersHeading }}</h3>
+            <h3 id="project-access-members-heading">{{ messages.projectAccessMembersHeading }}</h3>
           </header>
           <ul class="team-list" data-testid="project-access-list">
             <li v-for="member in members" :key="member.id" class="team-item">
-              <label class="member-card" :class="{ 'member-card--disabled': isAlwaysOn(member) }">
-                <input
-                  type="checkbox"
-                  :checked="isSelected(member)"
-                  :disabled="saving || isAlwaysOn(member)"
-                  :aria-label="messages.projectAccessMemberLabel(member.full_name)"
-                  @change="toggleMember(member)"
-                >
-                <span class="member-avatar" aria-hidden="true">{{ initials(member.full_name) }}</span>
-                <span class="member-copy">
-                  <strong>{{ member.full_name }}</strong>
-                  <span>{{ member.email }}</span>
-                  <span v-if="isAlwaysOn(member)" class="member-reason">{{ messages.projectAccessAlwaysOnReason }}</span>
-                </span>
-                <span class="member-role">{{ roleLabel(member.role) }}</span>
-              </label>
+              <div class="member-card" :class="{ 'member-card--disabled': isAlwaysOn(member) }">
+                <label class="member-card__select">
+                  <input
+                    type="checkbox"
+                    :checked="isSelected(member)"
+                    :disabled="saving || isAlwaysOn(member)"
+                    :aria-label="messages.projectAccessMemberLabel(member.full_name)"
+                    @change="toggleMember(member)"
+                  >
+                  <span class="member-avatar" aria-hidden="true">{{ initials(member.full_name) }}</span>
+                  <span class="member-copy">
+                    <strong>{{ member.full_name }}</strong>
+                    <span><bdi dir="ltr">{{ member.email }}</bdi></span>
+                    <span v-if="isAlwaysOn(member)" class="member-reason">{{ messages.projectAccessAlwaysOnReason }}</span>
+                  </span>
+                </label>
+
+                <div class="member-controls">
+                  <span v-if="isAlwaysOn(member)" class="member-role">{{ roleLabel(member.role) }}</span>
+                  <template v-else-if="isSelected(member)">
+                    <label class="project-role-field">
+                      <span class="sr-only">{{ rolesCopy.projectRoleLabel(member.full_name) }}</span>
+                      <span class="dash-select-wrap">
+                        <select
+                          class="dash-select"
+                          data-testid="project-access-role"
+                          :value="memberProjectRole(member.id)"
+                          :disabled="saving"
+                          @change="onProjectRoleChange(member, $event)"
+                        >
+                          <option value="viewer">{{ rolesCopy.roleViewer }}</option>
+                          <option value="editor">{{ rolesCopy.roleEditor }}</option>
+                        </select>
+                      </span>
+                    </label>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      data-testid="project-access-remove"
+                      :disabled="saving"
+                      :aria-label="rolesCopy.removeAccessLabel(member.full_name)"
+                      @click="toggleMember(member)"
+                    >
+                      {{ rolesCopy.removeAccess }}
+                    </Button>
+                  </template>
+                  <template v-else>
+                    <span class="member-role">{{ roleLabel(member.role) }}</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      data-testid="project-access-grant"
+                      :disabled="saving"
+                      :aria-label="rolesCopy.grantAccessLabel(member.full_name)"
+                      @click="toggleMember(member)"
+                    >
+                      {{ rolesCopy.grantAccess }}
+                    </Button>
+                  </template>
+                </div>
+              </div>
             </li>
           </ul>
         </section>
@@ -265,10 +365,12 @@ watch(
                 <span class="member-avatar" aria-hidden="true">{{ initials(member.full_name) }}</span>
                 <span class="member-copy">
                   <strong>{{ member.full_name }}</strong>
-                  <span>{{ member.email }}</span>
+                  <span><bdi dir="ltr">{{ member.email }}</bdi></span>
                   <span v-if="isAlwaysOn(member)" class="member-reason">{{ messages.projectAccessAlwaysOnReason }}</span>
                 </span>
-                <span class="member-role">{{ roleLabel(member.role) }}</span>
+                <span class="member-role">
+                  {{ isAlwaysOn(member) ? roleLabel(member.role) : projectRoleLabel(memberProjectRole(member.id)) }}
+                </span>
               </div>
             </li>
           </ul>
@@ -433,17 +535,25 @@ watch(
 
 .member-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
+}
+
+.member-card__select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 16rem;
   cursor: pointer;
 }
 
-.member-card--readonly {
-  cursor: default;
-}
-
-.member-card--disabled {
+.member-card--readonly,
+.member-card--disabled,
+.member-card--disabled .member-card__select {
   cursor: default;
 }
 
@@ -487,6 +597,57 @@ watch(
   overflow-wrap: anywhere;
 }
 
+.member-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
+.project-role-field {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dash-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dash-select {
+  appearance: none;
+  padding-block: 0.375rem;
+  padding-inline-start: 0.75rem;
+  padding-inline-end: 2rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  cursor: pointer;
+}
+
+.dash-select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.dash-select-wrap::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0.65rem;
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-inline-end: 1.5px solid var(--color-text-secondary);
+  border-block-end: 1.5px solid var(--color-text-secondary);
+  transform: translateY(-15%) rotate(45deg);
+  pointer-events: none;
+}
+
 .member-role {
   flex: 0 0 auto;
   padding: var(--space-1) var(--space-2);
@@ -518,37 +679,33 @@ watch(
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--text-14);
-  line-height: var(--text-14-lh);
 }
 
-.access-alert,
-.state-card {
-  margin: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--r-md);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.access-alert {
-  border-color: color-mix(in srgb, var(--color-danger) var(--alpha-40), var(--color-border));
-  color: var(--color-text-primary);
+.access-page:lang(ur),
+.access-page:lang(hi),
+.access-page:lang(ur) *,
+.access-page:lang(hi) * {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.state-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.access-page:lang(ur) {
+  line-height: 1.85;
 }
 
-@media (max-width: 720px) {
-  .member-card {
-    align-items: flex-start;
-  }
-
-  .member-role {
-    margin-block-start: 0.15rem;
-  }
+.access-page:lang(hi) {
+  line-height: 1.7;
 }
 </style>

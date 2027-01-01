@@ -6,6 +6,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import { RouterLink } from 'vue-router'
 import { workspaceBillingPath } from '../../services/dashboard-routes'
 import { memberUpgradeMessages } from '../../services/member-upgrade-messages'
+import { projectRolesMessages } from '../../services/project-roles-messages'
 import { PLAN_NAMES } from '../../config/pricing'
 import { useToast } from '../../composables/useToast'
 import { dashboardMessages } from '../../services/dashboard-messages'
@@ -59,6 +60,7 @@ type PendingAction =
 const pending = ref<PendingAction>(null)
 const upgradeMemberId = ref<string | null>(null)
 const upgradeCopy = computed(() => memberUpgradeMessages(props.locale))
+const rolesCopy = computed(() => projectRolesMessages(props.locale))
 const upgradeParts = computed(() => upgradeCopy.value.adminRoles.split('{plan}'))
 const stayAsAdmin = ref(true)
 
@@ -117,6 +119,16 @@ function canChangeRole(member: WorkspaceMember) {
 
 function canRemove(member: WorkspaceMember) {
   return member.id !== props.currentUserId && canManageWorkspaceMember(props.currentRole, member.role)
+}
+
+function canTransferOwnership(member: WorkspaceMember) {
+  return props.currentRole === 'owner' && member.role === 'admin' && member.id !== props.currentUserId
+}
+
+function askTransfer(member: WorkspaceMember) {
+  if (!canTransferOwnership(member)) return
+  stayAsAdmin.value = true
+  pending.value = { type: 'transfer', member }
 }
 
 function showToast(message: string) {
@@ -270,7 +282,7 @@ watch(() => props.workspaceId, () => {
 </script>
 
 <template>
-  <section class="members-page" data-testid="members-page">
+  <section class="members-page" data-testid="members-page" :lang="locale">
     <header class="members-header">
       <div class="members-intro">
         <p class="eyebrow">{{ workspaceName }}</p>
@@ -324,7 +336,7 @@ watch(() => props.workspaceId, () => {
                 {{ member.full_name }}
                 <span v-if="member.id === currentUserId" class="you-badge">{{ messages.youLabel }}</span>
               </strong>
-              <span>{{ member.email }}</span>
+              <span><bdi dir="ltr">{{ member.email }}</bdi></span>
               <span>{{ messages.joinedOn }} {{ joinedDate(member.created_at) }}</span>
             </div>
             <div class="member-actions">
@@ -347,6 +359,18 @@ watch(() => props.workspaceId, () => {
                 </span>
               </label>
               <span v-else class="member-role">{{ roleLabel(member.role) }}</span>
+              <Button
+                v-if="canTransferOwnership(member)"
+                variant="secondary"
+                size="sm"
+                type="button"
+                data-testid="transfer-ownership-button"
+                :disabled="submitting"
+                :aria-label="rolesCopy.transferOwnershipLabel(member.full_name)"
+                @click="askTransfer(member)"
+              >
+                {{ rolesCopy.transferOwnership }}
+              </Button>
               <Button
                 v-if="canRemove(member)"
                 variant="danger"
@@ -838,5 +862,21 @@ watch(() => props.workspaceId, () => {
     min-inline-size: 0;
     width: auto;
   }
+}
+
+.members-page:lang(ur),
+.members-page:lang(hi),
+.members-page:lang(ur) *,
+.members-page:lang(hi) * {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.members-page:lang(ur) {
+  line-height: 1.85;
+}
+
+.members-page:lang(hi) {
+  line-height: 1.7;
 }
 </style>

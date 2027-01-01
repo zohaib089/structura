@@ -6,11 +6,13 @@ import {
 } from '../../src/services/workspace-members'
 
 describe('workspace member permissions', () => {
-  it('lets owners manage any role, including promoting someone to owner', () => {
-    expect(canManageWorkspaceMember('owner', 'member', 'owner')).toBe(true)
+  it('lets owners manage anyone, and transfer ownership only to existing admins', () => {
+    expect(canManageWorkspaceMember('owner', 'admin', 'owner')).toBe(true)
+    expect(canManageWorkspaceMember('owner', 'member', 'owner')).toBe(false)
     expect(canManageWorkspaceMember('owner', 'admin')).toBe(true)
     expect(canManageWorkspaceMember('owner', 'owner', 'member')).toBe(true)
     expect(roleOptionsFor('owner', 'admin')).toEqual(['owner', 'admin', 'member'])
+    expect(roleOptionsFor('owner', 'member')).toEqual(['admin', 'member'])
   })
 
   it('lets admins manage members and other admins, but not owners', () => {
