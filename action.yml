@@ -1,0 +1,94 @@
+name: Atlasmith PR feedback
+description: Compare a pull request's base and head with Atlasmith and keep one plain-English architecture feedback comment up to date.
+author: Atlasmith
+
+# Reference by repository:
+#   uses: zohaib089/structura@<ref>
+#
+# The Atlasmith CLI is not published to npm, so this action installs and builds
+# the CLI from its own checkout (${{ github.action_path }}), never from the pull
+# request. Pull request code is only read by the scanner.
+#
+# Fork safety: use the pull_request trigger, never pull_request_target. Fork and
+# Dependabot pull requests get a read-only token; the comment is then skipped
+# and the same text is written to the job summary.
+
+inputs:
+  fail-on-rule-breaks:
+    description: Fail the job when the head adds new atlasmith.yml rule breaks compared with the base.
+    required: false
+    default: "false"
+  github-token:
+    description: Token used to post the sticky comment.
+    required: false
+    default: ${{ github.token }}
+  working-directory:
+    description: Directory inside the repository to run the comparison from (git refs are resolved there).
+    required: false
+    default: "."
+  base:
+    description: Base to compare against. Defaults to the pull request base commit.
+    required: false
+    default: ""
+  head:
+    description: Head to compare. Defaults to the pull request head commit.
+    required: false
+    default: ""
+  post-comment:
+    description: Post or update the sticky comment. Skipped gracefully when the token cannot write.
+    required: false
+    default: "true"
+
+outputs:
+  comment-file:
+    description: Path of the rendered Markdown comment.
+    value: ${{ steps.feedback.outputs.comment_file }}
+  new-rule-breaks:
+    description: "true when the comparison exited 4 with fail-on-rule-breaks enabled."
+    value: ${{ steps.feedback.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check out the pull request with full history
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+
+    - name: Setup Node.js 22
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 22
+
+    - name: Compare base and head
+      id: feedback
+      shell: bash
+      env:
+        NPM_CONFIG_UPDATE_NOTIFIER: "false"
+        ATLASMITH_ACTION_PATH: ${{ github.action_path }}
+        ATLASMITH_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        ATLASMITH_FAIL_ON_RULE_BREAKS: ${{ inputs.fail-on-rule-breaks }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_HEAD: ${{ inputs.head }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: bash "${{ github.action_path }}/scripts/pr-feedback/run.sh"
+
+    - name: Post sticky comment
+      if: ${{ inputs.post-comment == 'true' && steps.feedback.outputs.comment_file != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        COMMENT_FILE: ${{ steps.feedback.outputs.comment_file }}
+        SKIP_COMMENT: ${{ github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]' }}
+      run: bash "${{ github.action_path }}/scripts/pr-feedback/post-comment.sh"
+
+    - name: Enforce no new rule breaks
+      if: ${{ steps.feedback.outputs.failed == 'true' }}
+      shell: bash
+      run: |
+        echo "::error::This pull request adds new architecture rule breaks compared with the base. See the feedback comment or the job summary."
+        exit 1

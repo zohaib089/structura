@@ -137,6 +137,8 @@ atlasmith compare <base> <head> [--format markdown|json] [--fail-on-new-findings
 
 `compare` compares two scans offline: file and edge changes in `graph.json`, and finding changes in `report.json`. A directory argument reads that directory's `graph.json` and optional `report.json`; a file argument is treated as a graph only.
 
+`ci` renders a plain-English pull request feedback comment (new and resolved rule breaks, circular links and hotspots, quality score change). To post it on pull requests from your own GitHub Actions, see [docs/pr-feedback.md](docs/pr-feedback.md).
+
 ### `export-html`, `export-sarif` and `export-docs`
 
 ```sh

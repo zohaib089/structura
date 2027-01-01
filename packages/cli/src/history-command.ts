@@ -15,7 +15,7 @@ import {
   type HistoryInsights
 } from '@atlasmith/engine'
 import { hashGitAuthorEmail, readGitHistoryLog } from '@atlasmith/scan-analysis'
-import { UsageError, type RunIo } from './run.js'
+import { UsageError, type RunIo } from './cli-io.js'
 import { escapeTerminalMultiline } from './terminal.js'
 
 export function historyUsage(): string {
