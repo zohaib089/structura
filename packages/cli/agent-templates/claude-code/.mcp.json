@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "atlasmith": {
+      "command": "atlasmith",
+      "args": [
+        "mcp",
+        "--graph",
+        "${CLAUDE_PROJECT_DIR:-.}/.atlasmith/graph.json"
+      ]
+    }
+  }
+}
