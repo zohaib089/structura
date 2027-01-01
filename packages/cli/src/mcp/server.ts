@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { CLI_BIN, GRAPH_FILE, PRODUCT_NAME, type Graph } from '@atlasmith/engine'
+import { CLI_BIN, CONFIG_FILE, GRAPH_FILE, PRODUCT_NAME, rulesSuggestionRationale, suggestRules, type Graph } from '@atlasmith/engine'
 import { z } from 'zod'
 import { PLAN_IMPORTS_MAX_ENTRIES, planImports } from './plan-imports.js'
 import {
@@ -223,6 +223,26 @@ export function createGraphMcpServer(graph: Graph, options: GraphMcpServerOption
     async ({ file, imports }) => {
       try {
         return jsonText(await planImports(graph, file, imports, options))
+      } catch (error) {
+        return toolError(toolErrorFromUnknown(error).message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'propose_rules',
+    {
+      description:
+        `Propose a starter architecture config (${CONFIG_FILE}) from the loaded graph: modules from the folder structure, ` +
+        'the dependencies observed today as allow lists, layer ordering, and dependencies flagged as likely violations ' +
+        '(minority reverse edges and cycle-closing edges). Returns the YAML plus a structured rationale. Deterministic, read-only, no model.',
+      annotations: readOnly,
+      inputSchema: {}
+    },
+    async () => {
+      try {
+        const suggestion = suggestRules(graph)
+        return jsonText({ yaml: suggestion.yaml, rationale: rulesSuggestionRationale(suggestion) })
       } catch (error) {
         return toolError(toolErrorFromUnknown(error).message)
       }

@@ -35,6 +35,7 @@ test('stdio initialize, tools/list, and tools/call list_modules', async () => {
       'path_between',
       'plan_imports',
       'project_health',
+      'propose_rules',
       'symbol_lookup'
     ])
     const result = CallToolResultSchema.parse(
