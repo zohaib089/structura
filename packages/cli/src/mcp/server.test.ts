@@ -53,3 +53,22 @@ test('MCP server registers entry_points and the upgraded tools as read-only', as
     await server.close()
   }
 })
+
+test('MCP impact_lite returns an impactedTests section', async () => {
+  const graph = readGraph(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../engine/schema-fixtures/v1.0.0.graph.json'), 'utf8')).graph
+  const file = graph.nodes.find(node => node.kind === 'file')
+  assert.ok(file && file.kind === 'file')
+  const server = createGraphMcpServer(graph)
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'impacted-tests', version: '0.0.0' })
+  await Promise.all([server.connect(a), client.connect(b)])
+  try {
+    const response = await client.callTool({ name: 'impact_lite', arguments: { file: file.path } })
+    const parsed = JSON.parse((response.content as Array<{ text: string }>)[0]?.text ?? '') as { impactedTests: { schemaVersion: string; tests: unknown[] } }
+    assert.equal(parsed.impactedTests.schemaVersion, '1.0.0')
+    assert.ok(Array.isArray(parsed.impactedTests.tests))
+  } finally {
+    await client.close()
+    await server.close()
+  }
+})
